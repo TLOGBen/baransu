@@ -2,6 +2,14 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [8.59.0] - 2026-12-04
+
+### Added（模型表加回 Gemini）
+- Antigravity 在 2026-12-01 改寫了條款第 6 節：從別的 harness 把沒改過的 `agy` 當工具或 subagent 呼叫、用 headless 的 `agy -p`、透過 ACP 接第三方介面，現在都允許。8.58.0 因舊條款寫下的「不派 Gemini」因此拿掉。
+- `_shared/models.md` 加上 Gemini 這一家：用 `agy -p "<brief>" --model <id> --mode plan` 呼叫，effort 編在 id 裡（`-low` … `-xhigh`）。表上寫明只能跑沒改過的 `agy`、登入憑證不離開 `agy`，條款仍禁止的就是這兩件事。
+- Gemini 的方案額度最小，只接它寫得最好的那一列：給人讀的文字改成第一選 Gemini（`gemini-4-neon-high`）；其他工作照舊。要「另一家」時，改成挑一家沒寫過這份工作的。
+- 開跑前對照的清單多一個 `agy models`。Codex 版同步。
+
 ## [8.58.0] - 2026-11-27
 
 ### Added（共用模型表）
