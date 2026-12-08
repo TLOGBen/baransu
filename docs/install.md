@@ -47,4 +47,4 @@ plugin 有快取：只有版本號變了，使用者才會拿到新內容。每�
 /plugin validate
 ```
 
-開發流程見 [開發指南](development.md)。
+開發流程見 [AGENTS.md](../AGENTS.md)。

@@ -133,4 +133,4 @@ codex plugin add baransu@baransu
 
 ## 更多
 
-[文件索引](docs/README.md) · [安裝](docs/install.md) · [開發指南](docs/development.md) · [CHANGELOG](CHANGELOG.md) · [授權與第三方來源](docs/README.md#授權與第三方來源)
+[文件索引](docs/README.md) · [安裝](docs/install.md) · [開發指南](AGENTS.md) · [CHANGELOG](CHANGELOG.md) · [授權與第三方來源](docs/README.md#授權與第三方來源)

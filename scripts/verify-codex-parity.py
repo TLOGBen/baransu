@@ -10,7 +10,7 @@ Codex 版（codex/plugins/baransu/）是手動維護的；本腳本只檢查「�
   3. Codex 版的 hooks/lint.mjs 第一行記的原始碼雜湊，等於 lint 引擎與 Codex adapter 現在的原始碼
      （plugins/baransu/hooks/{engine,util,adapters/codex}/ 的 .ts）；不等就是改了原始碼沒重跑 make codex-lint。
 
-內容是否正確移植不在本腳本範圍——那是 /codex-skill-transfer 稽核的工作（慣例見 docs/development.md）。
+內容是否正確移植不在本腳本範圍——那是 /codex-skill-transfer 稽核的工作（慣例見 AGENTS.md）。
 
 用法：
   python3 scripts/verify-codex-parity.py                       # repo 預設路徑

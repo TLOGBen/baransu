@@ -1,5 +1,5 @@
-# Stable verification entrypoint. This plugin ships no unit tests (see
-# CLAUDE.md § Verification): `make test` runs only the structural verifier,
+# Stable verification entrypoint. This plugin ships no unit tests:
+# `make test` runs only the structural verifier,
 # which is the mechanism anchor the principles bind to, not a unit test.
 
 # The scripts print emoji and Chinese; a Windows console on cp950 raises

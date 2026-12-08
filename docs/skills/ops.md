@@ -170,7 +170,7 @@ Claude Code：`/baransu:codex-skill-transfer`　Codex：`$baransu:codex-skill-tr
 | Port | 依要求修改 Codex 版，改完再做一次 Audit |
 | Question | 回答單一對照問題，附來源 |
 
-**做法**　先列出來源實際有哪些元件，記下 `claude --version` 和 Codex 最新 release tag；每種元件去對應的官方頁查，官方文件沒寫的去讀該 tag 的 Codex 原始碼；照 repo 自己的鏡像慣例（baransu 寫在 [開發指南](../development.md#本-repo-的鏡像慣例)）；只改結構、不改內容，防慣性的停點要搬到 Codex 也停得住的地方。每條規則都附網址或 `path@tag`，查不到就標待查，不憑記憶補。
+**做法**　先列出來源實際有哪些元件，記下 `claude --version` 和 Codex 最新 release tag；每種元件去對應的官方頁查，官方文件沒寫的去讀該 tag 的 Codex 原始碼；照 repo 自己的鏡像慣例（baransu 寫在 [AGENTS.md](../../AGENTS.md#codex-copy-conventions)）；只改結構、不改內容，防慣性的停點要搬到 Codex 也停得住的地方。每條規則都附網址或 `path@tag`，查不到就標待查，不憑記憶補。
 
 **產出**　繁中對照報告（一致／需修正／刻意省略／降級風險／待查），以及依要求修改後的 Codex 版。
 

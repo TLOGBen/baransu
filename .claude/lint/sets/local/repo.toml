@@ -83,3 +83,100 @@ on = ["pre:skill:wrap"]
 severity = "error"
 run = ["python", ".claude/verify/run.py", "status"]
 message = "驗證沒有全部通過且跟上目前的程式，不能收尾；先在 session 外跑 python .claude/verify/run.py quick，照 status 輸出：1 修程式，2 重跑或修檢查；synced 之後過時的，先 /baransu:hypothesis --maintain 或 prove-it --maintain，再 run.py sync"
+
+[check.version-bump]
+on = ["pre:commit"]
+severity = "check"
+scope = "diff"
+folder = ["plugins/baransu", "codex/plugins/baransu"]
+run = ["python", ".claude/lint/scripts/version-bump.py"]
+message = "發出去的檔有改動就升版：plugin 有快取，不升版使用者拿不到；三份 manifest 同一個版本，CHANGELOG.md 寫這一版"
+
+[check.codex-parity]
+on = ["pre:commit"]
+severity = "check"
+scope = "diff"
+folder = ["plugins/baransu", "codex/plugins/baransu"]
+run = ["python", "scripts/verify-codex-parity.py"]
+message = "Claude 版的改動同一次變更同步到 codex/plugins/baransu/（逐檔對應）；改了 hooks 的 engine、util 或 adapters/codex 就跑 make codex-lint 重新打包 lint.mjs 一起 commit"
+
+[check.commit-subject]
+on = ["around:commit"]
+severity = "error"
+forbid = '^(?!(feat|fix|refactor|docs|chore|merge)(\([^)]*\))?!?: )'
+message = "commit 標題用 conventional commits：feat／fix／refactor／docs／chore，可加 (範圍)，再接冒號；用 git commit --amend 改標題"
+
+[check.codex-invocation]
+on = ["post:edit", "pre:commit"]
+severity = "error"
+scope = "diff"
+folder = "codex/plugins/baransu/skills"
+ignores = ["**/NOTICE.md"]
+forbid = '/baransu:'
+message = "Codex 版叫 skill 寫 $baransu:x，不寫 /baransu:x；references 和 scripts 裡的字串也一樣"
+
+[check.codex-frontmatter]
+on = ["post:edit", "pre:commit"]
+severity = "error"
+scope = "diff"
+file = ["codex/plugins/baransu/skills/*/SKILL.md"]
+forbid = '^(argument-hint|disable-model-invocation|user-invocable|when_to_use|allowed-tools|model|context):'
+message = "Codex 只讀 name、description、metadata.short-description；拿掉 Claude 專用的 key，when_to_use 的觸發詞一個不少地併進 description"
+
+[check.codex-no-runtime-names]
+on = ["post:edit", "pre:commit"]
+severity = "error"
+scope = "diff"
+folder = "codex/plugins/baransu/skills"
+ignores = ["codex/plugins/baransu/skills/codex-skill-transfer/**"]
+forbid = 'spawn_agent|fork_turns|request_user_input|Port Adapter'
+message = "Codex 版不寫執行環境的工具名或 Port Adapter 段：派 agent 寫出 TOML 路徑、說開一個看不到對話的 subagent；停點用一句白話寫「停下來等使用者回答」"
+
+[check.show-me-user-only]
+on = ["post:edit", "pre:commit"]
+severity = "error"
+scope = "diff"
+file = ["plugins/baransu/skills/show-me/SKILL.md"]
+run = ["git", "grep", "-q", "--untracked", "^disable-model-invocation: true", "--", "plugins/baransu/skills/show-me/SKILL.md"]
+message = "/show-me 只能由使用者叫：Claude 版 frontmatter 保留 disable-model-invocation: true"
+
+[check.what-now-user-only]
+on = ["post:edit", "pre:commit"]
+severity = "error"
+scope = "diff"
+file = ["plugins/baransu/skills/what-now/SKILL.md"]
+run = ["git", "grep", "-q", "--untracked", "^disable-model-invocation: true", "--", "plugins/baransu/skills/what-now/SKILL.md"]
+message = "/what-now 只能由使用者叫：Claude 版 frontmatter 保留 disable-model-invocation: true"
+
+[check.lint-state-not-module]
+on = ["post:edit", "pre:commit"]
+severity = "error"
+scope = "diff"
+folder = ["plugins/baransu/hooks/engine", "plugins/baransu/hooks/util", "plugins/baransu/hooks/adapters/claude-code"]
+ext = ["ts"]
+forbid = '^(export\s+)?(let|var)\s'
+message = "lint mod 跨事件的狀態放 $.state，不放模組變數：mod 重新載入時模組變數會歸零；改了狀態就重跑 /baransu:hypothesis --maintain lint-mod-state"
+
+[check.wrap-allowlist]
+on = ["post:edit", "pre:commit"]
+severity = "error"
+scope = "diff"
+file = ["plugins/baransu/skills/wrap/SKILL.md", "codex/plugins/baransu/skills/wrap/SKILL.md"]
+run = ["python", ".claude/lint/scripts/wrap-allowlist.py"]
+message = "/wrap 的 Step 1 ARCHIVE_DIRS 和 Step 2 Archive allowlist 要一模一樣，順序也一樣"
+
+[check.wrap-keeps-products]
+on = ["post:edit", "pre:commit"]
+severity = "error"
+scope = "diff"
+file = ["plugins/baransu/skills/wrap/SKILL.md", "codex/plugins/baransu/skills/wrap/SKILL.md"]
+forbid = '^ARCHIVE_DIRS="[^"]*\b(hypothesis|verify|lint|dogfood|prove-it(?!/records))\b'
+message = "/wrap 只歸檔 prove-it/records；prove-it 的 recipe、features、replays，以及 hypothesis、verify、lint 都是要留在原處的產物"
+
+[check.runner-version]
+on = ["post:edit", "pre:commit"]
+severity = "error"
+scope = "diff"
+file = ["plugins/baransu/skills/_shared/scripts/verify-run.py", "codex/plugins/baransu/skills/_shared/scripts/verify-run.py", ".claude/verify/run.py"]
+run = ["python", ".claude/lint/scripts/runner-version.py"]
+message = "驗證執行器改了就升它的 VERSION，三份副本保持一樣；專案裡的副本只看 VERSION 決定要不要整份換新"

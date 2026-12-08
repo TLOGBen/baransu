@@ -3,8 +3,7 @@
 """verify-skills.py — baransu 結構驗證器（一條命令證明 C1/C2/C3/C6）。
 
 Repo mode（無參數）執行全部檢查：
-  1. plugins/baransu/skills/ 技能目錄（_shared/ 除外）每個都有 SKILL.md，且與
-     CLAUDE.md「## Skills」表列出的 skill 一一對應
+  1. plugins/baransu/skills/ 技能目錄（_shared/ 除外）每個都有 SKILL.md
   2. SKILL.md frontmatter 可解析（think 極簡式 / read-learn 完整式皆容納）
      ＋官方細目：name ≤64 字元小寫連字符、name == 目錄名、name 無保留字
      （anthropic/claude）、description 非空 ≤1024、第三人稱啟發式、
@@ -63,7 +62,6 @@ SKILLS_DIR = REPO_ROOT / "plugins" / "baransu" / "skills"
 AGENTS_DIR = REPO_ROOT / "plugins" / "baransu" / "agents"
 PLUGIN_MANIFEST = REPO_ROOT / "plugins" / "baransu" / ".claude-plugin" / "plugin.json"
 MARKETPLACE_MANIFEST = REPO_ROOT / ".claude-plugin" / "marketplace.json"
-CLAUDE_MD = REPO_ROOT / "CLAUDE.md"
 CODEX_MANIFEST = REPO_ROOT / "codex" / "plugins" / "baransu" / ".codex-plugin" / "plugin.json"
 
 BODY_LINE_ADVISORY_LIMIT = 500
@@ -595,37 +593,6 @@ def check_philosophy_anchors() -> list[str]:
     return v
 
 
-SKILL_TABLE_ROW_RE = re.compile(r"^\|\s*`/([a-z0-9-]+)`\s*\|")
-
-
-def check_skill_table(skills: list[Path]) -> list[str]:
-    """技能目錄與 CLAUDE.md「## Skills」表一一對應（檢查 1）。
-
-    只比對集合是否相同：新增或退役 skill 時，目錄與表要在
-    同一次變更裡一起改。"""
-    try:
-        lines = CLAUDE_MD.read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeDecodeError) as exc:
-        raise Structural(f"{CLAUDE_MD}: 無法讀取（{exc}）")
-    start = next((i for i, l in enumerate(lines) if l.strip() == "## Skills"), None)
-    if start is None:
-        return ["CLAUDE.md 缺「## Skills」段（skill 表是技能清單的對照基準）"]
-    listed: set[str] = set()
-    for l in lines[start + 1:]:
-        if l.startswith("## "):
-            break
-        m = SKILL_TABLE_ROW_RE.match(l.strip())
-        if m:
-            listed.add(m.group(1))
-    on_disk = {d.name for d in skills}
-    v = []
-    for name in sorted(on_disk - listed):
-        v.append(f"技能目錄 {name}/ 不在 CLAUDE.md skill 表")
-    for name in sorted(listed - on_disk):
-        v.append(f"CLAUDE.md skill 表列了 /{name}，但 plugins/baransu/skills/ 沒有這個目錄")
-    return v
-
-
 def discover_skills(root: Path) -> list[Path]:
     if not root.is_dir():
         raise Structural(f"{root}: 技能根目錄不存在")
@@ -647,10 +614,6 @@ def main(argv: list[str]) -> int:
 
     try:
         skills = [] if flag_mode else discover_skills(skills_root)
-
-        if repo_mode:
-            tv = check_skill_table(skills)
-            violations += tv
 
         for skill in skills:
             sv, body_count, listing_chars = check_skill(skill)
@@ -698,10 +661,6 @@ def main(argv: list[str]) -> int:
                 print(
                     "✅ loop-pauses 註冊表完備"
                     "（drivable/assisted 檔案＋註冊列、無孤兒、無死鏈）"
-                )
-            if not tv:
-                print(
-                    f"✅ 技能目錄與 CLAUDE.md skill 表一致（{len(skills)} 個）"
                 )
 
     except Structural as exc:
