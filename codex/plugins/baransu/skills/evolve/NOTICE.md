@@ -1,4 +1,4 @@
-# Third-party notice — /baransu:evolve
+# Third-party notice — $baransu:evolve
 
 Parts of `/evolve` are concept-aligned with two upstreams, in this skill's own words; no upstream text is copied (the per-item record is `references/provenance.md`):
 

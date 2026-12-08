@@ -2,6 +2,11 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [8.61.1] - 2026-12-08
+
+### Fixed（Codex 版叫 skill 的寫法）
+- Codex 版還有 7 處寫成 Claude 的 `/baransu:x`，改成 Codex 的 `$baransu:x`：health 和 evolve 說子代理人不能叫 skill 的那幾句、evolve 的派工說明、`rules/anti-patterns.md`，以及 draw、evolve、hypothesis、swarm 的 NOTICE 標題。
+
 ## [8.61.0] - 2026-12-08
 
 ### Added（/health 可選的最後一步：證明哪些說明文字值得佔 context）

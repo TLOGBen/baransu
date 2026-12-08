@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "バランス — a Claude Code plugin marketplace",
-    "version": "8.61.0"
+    "version": "8.61.1"
   },
   "plugins": [
     {
@@ -25,7 +25,7 @@
         "write",
         "wrap"
       ],
-      "version": "8.61.0"
+      "version": "8.61.1"
     }
   ]
 }

@@ -1,4 +1,4 @@
-# Third-party notice — /baransu:swarm
+# Third-party notice — $baransu:swarm
 
 `$baransu:swarm` is this repo's own design. Its decision log (the "The decision log" section, the audit and the reviewer on another model in "Report", and `scripts/log.mjs`) is adapted from the `show-me-your-work` skill in Cursor's pstack plugin ([cursor/plugins](https://github.com/cursor/plugins), `pstack/skills/show-me-your-work/`, as of commit `2f87c85`, 2026-11-16), by Lauren Tan, under the MIT License reproduced below.
 
