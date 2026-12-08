@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-// verify-page.mjs — screenshot a component (<slug>.html) or a diagram the way a reviewer sees it.
-//
-//   node verify-page.mjs <slug>.html [--out shots] [--selector "figure, .fig"] [--phone 400]
-//
-// For light and dark colour schemes: screenshots every element matching
-// --selector (default: figures) and the full page; then a phone-width full page.
-// Prints JSON: console errors, page errors, horizontal overflow, figure count.
-// Exit 1 when the page errors or scrolls sideways at phone width — those are
-// the two defects a reviewer never forgives.
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';

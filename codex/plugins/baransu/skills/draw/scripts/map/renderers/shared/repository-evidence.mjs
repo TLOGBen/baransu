@@ -21,11 +21,9 @@ function evidenceFailure(code, message, { subject = {}, evidence = {}, supported
 }
 
 function runGit(repoRoot, args) {
-  // 固定 SHA 的来源必须读取原始对象，不能使用本地 replacement refs 的替换内容。
   const result = spawnSync('git', ['--no-replace-objects', '-C', repoRoot, ...args], {
     encoding: 'utf8',
     maxBuffer: MAX_SOURCE_BYTES,
-    // Older Git may ignore NO_LAZY_FETCH; no transport is needed for local reads.
     env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: '' },
   });
   if (result.error) evidenceFailure('repository-evidence/git-unavailable', `Could not run Git: ${result.error.message}`, {
@@ -35,8 +33,6 @@ function runGit(repoRoot, args) {
   return result;
 }
 
-// Check types in one session, then read only blobs whose cited lines need
-// verification. Path-only references never require loading the file contents.
 function prefetchBlobs(repoRoot, objectNeedsContent) {
   const blobs = readBatchObjects(repoRoot, [...objectNeedsContent.keys()], false);
   if (!blobs) return null;
@@ -46,8 +42,6 @@ function prefetchBlobs(repoRoot, objectNeedsContent) {
   }).map(([object]) => object);
   const contents = readBatchObjects(repoRoot, readable, true);
   if (contents) for (const [object, blob] of contents) blobs.set(object, blob);
-  // Failed or oversized reads fall back in source order to the original
-  // per-file path, preserving its size limit and diagnostic behavior.
   return blobs;
 }
 
@@ -92,13 +86,11 @@ function gitValue(repoRoot, args, failure) {
     evidence: { gitArgs: args, exitCode: result.status },
     supportedFixes: ['use the intended local Git repository and verify its origin and revision'],
   });
-  // Remove Git's record terminator without changing whitespace in a path.
   return result.stdout.replace(/\n$/, '');
 }
 
 function verifiedSourcePath(value, where) {
   const sourcePath = String(value || '');
-  // path-contract-allow: git-path -- Git tree entries use repository-relative POSIX syntax.
   if (!sourcePath || sourcePath.startsWith('/') || sourcePath.includes('\\') || CONTROL_CHARACTER_RE.test(sourcePath)) {
     evidenceFailure('repository-evidence/path-invalid', `${where} must be a repo-relative POSIX path.`, {
       subject: { path: where },
@@ -123,10 +115,6 @@ function sourceLineCount(content) {
   return lines.length - (/(?:\r\n|\n|\r)$/.test(content) ? 1 : 0);
 }
 
-// Every diagram type carries its nodes under a different property name, and
-// source evidence is authored on those nodes. One table keeps the verification
-// below identical for all five types instead of branching per type: the only
-// per-type fact is which array to read and which JSON pointer to quote back.
 const EVIDENCE_NODE_COLLECTIONS = {
   architecture: 'components',
   workflow: 'nodes',
@@ -170,8 +158,6 @@ export function verifyRepositoryEvidence(diagramType, diagram, repoRootInput) {
   }
   const location = parseRepositoryRemote(repository.url, { authored: true, provider: repository.provider });
   if (!location) {
-    // A filesystem path is the common authoring mistake: the field carries the
-    // remote origin identity, which `git remote get-url origin` reports.
     const filesystemPath = /^(?:[\\/]|~|\.{1,2}(?:[\\/]|$)|[A-Za-z]:[\\/])/.test(String(repository.url ?? ''));
     evidenceFailure('repository-evidence/url-invalid', '/meta/repository/url must be a credential-free HTTP(S) or Git SSH repository address without query, fragment, or dot segments.', {
       subject: { path: '/meta/repository/url' },
@@ -187,7 +173,6 @@ export function verifyRepositoryEvidence(diagramType, diagram, repoRootInput) {
       supportedFixes: ['use the matching provider or omit provider and select link_mode: local-only'],
     });
   }
-  // GitLab projects may sit in nested groups; GitHub and Gitee are owner/repository.
   const webPath = location.provider === 'gitlab' ? /^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)+$/ : /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
   if (linkMode === 'web' && (!location.provider || location.protocol !== 'https:' || location.endpoint !== 'standard' || !webPath.test(location.path))) {
     evidenceFailure('repository-evidence/links-unsupported', 'Web source links require a canonical GitHub, Gitee, or GitLab HTTPS repository URL.', {
@@ -249,9 +234,6 @@ export function verifyRepositoryEvidence(diagramType, diagram, repoRootInput) {
     });
   }
 
-  // The batch is an optimization only: every path, line-range, file and line
-  // check still runs in source order in the verification loop below, so a
-  // citation the batch cannot answer for never reorders the diagnostics.
   const citedObjects = new Map();
   for (const [nodeIndex, node] of authoredNodes.entries()) {
     if (!Array.isArray(node.sources) || node.sources.length === 0) continue;
@@ -274,8 +256,6 @@ export function verifyRepositoryEvidence(diagramType, diagram, repoRootInput) {
   let referenceCount = 0;
   for (const [nodeIndex, node] of authoredNodes.entries()) {
     if (!Array.isArray(node.sources) || node.sources.length === 0) continue;
-    // `componentId` shipped with the architecture-only path; keep it beside the
-    // type-neutral `nodeId` so existing agent handling stays valid.
     const nodeSubject = collection === 'components'
       ? { diagramType, collection, nodeId: node.id, componentId: node.id }
       : { diagramType, collection, nodeId: node.id };
@@ -312,8 +292,6 @@ export function verifyRepositoryEvidence(diagramType, diagram, repoRootInput) {
             return type.status === 0 && type.stdout.trim() === 'blob';
           })();
         if (!objectIsBlob) {
-          // A promisor blob can exist in the pinned tree without being stored
-          // locally. Do not tell the caller to change a correct source path.
           const tree = runGit(realRoot, ['ls-tree', '-z', revision, '--', source.path]);
           const knownBlob = tree.status === 0 && tree.stdout.split('\0').some((entry) => {
             const separator = entry.indexOf('\t');
@@ -355,12 +333,8 @@ export function verifyRepositoryEvidence(diagramType, diagram, repoRootInput) {
         verified.push({ ...source, ...(linkMode === 'web' ? { href: repositorySourceHref(location.provider, location.url, revision, source) } : {}) });
         referenceCount += 1;
       } catch (error) {
-        // Independent citations can be repaired together. Keep the first
-        // diagnostic and source order; an invalid reference never verifies.
         if (!error?.archifyDiagnostics?.length) throw error;
         sourceDiagnostics.push(...error.archifyDiagnostics);
-        // An unavailable Git process or an oversized read is not a bad
-        // citation. Stop rather than repeat that failure for every source.
         if (error.archifyDiagnostics.some(({ code }) => code === 'repository-evidence/git-unavailable')) {
           throwDiagnosticError(sourceDiagnostics[0].message, sourceDiagnostics);
         }

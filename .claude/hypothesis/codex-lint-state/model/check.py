@@ -1,13 +1,3 @@
-# /// script
-# requires-python = ">=3.10"
-# ///
-"""Run every TLC configuration the README's questions need, with a time and memory limit each.
-
-usage: python check.py            # every run
-       python check.py NAME ...   # only these runs
-Each run: its own scratch directory (deleted afterwards), -workers 1, -Xmx, a time limit; prints
-expected / got / states / seconds. The whole list must fit BUDGET seconds.
-"""
 import os, re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 
@@ -19,12 +9,10 @@ XMX = "-Xmx2g"
 DESIGN = dict(LockMode='"pid"', Order='"outfirst"', GiveUpDeny="FALSE", GiveUpOn="TRUE", MaxKills="1",
               Stalls="0", WriteGuard="TRUE")
 ANSWERING = {**DESIGN, "GiveUpOn": "FALSE", "MaxKills": "0"}
-# The lock as adapters/codex/store.ts writes it (8.49.0): two-step reaping under a reap lock, heartbeat, write guard.
 CODE = {**DESIGN, "LockMode": '"code"'}
 ALL = ["C1", "C2", "C3", "C4", "C5", "C6"]
 NOT_C4 = ["C1", "C2", "C3", "C5", "C6"]
 
-# name: (constants, invariants, expected) -- expected "held" or the invariant that must break
 RUNS = {
     "design":          (DESIGN, NOT_C4, "held"),
     "design-c4":       (DESIGN, ["C4"], "C4"),
@@ -38,7 +26,6 @@ RUNS = {
     "no-reclaim":      ({**DESIGN, "LockMode": '"noreclaim"'}, ["C6"], "C6"),
     "write-first-c3":  ({**DESIGN, "Order": '"writefirst"'}, ["C3"], "C3"),
     "giveup-deny":     ({**DESIGN, "GiveUpDeny": "TRUE"}, ["C5"], "C5"),
-    # the code's lock (README Q2, --maintain 2026-11-18)
     "code":            (CODE, NOT_C4, "held"),
     "code-c4":         (CODE, ["C4"], "C4"),
     "code-answering":  ({**CODE, "GiveUpOn": "FALSE", "MaxKills": "0"}, ALL, "held"),
@@ -48,13 +35,11 @@ RUNS = {
     "code-stall-noguard": ({**CODE, "Stalls": "1", "WriteGuard": "FALSE"}, ["C1"], "C1"),
 }
 
-
 def cfg(consts, invs):
     lines = ["SPECIFICATION Spec", "CONSTANTS"]
     lines += [f"  {k} = {v}" for k, v in consts.items()]
     lines += [f"INVARIANT {i}" for i in invs]
     return "\n".join(lines) + "\n"
-
 
 def run(name):
     consts, invs, expected = RUNS[name]
@@ -88,7 +73,6 @@ def run(name):
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
-
 def main():
     names = sys.argv[1:] or list(RUNS)
     start = time.time()
@@ -109,7 +93,6 @@ def main():
             (HERE / "traces" / f"{name}.txt").write_text(trace, encoding="utf-8")
     print("all as expected" if ok else "SOME RUNS NOT AS EXPECTED")
     sys.exit(0 if ok else 1)
-
 
 if __name__ == "__main__":
     main()

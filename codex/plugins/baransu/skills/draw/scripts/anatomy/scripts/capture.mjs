@@ -123,7 +123,7 @@ async function main() {
     process.exit(1);
   }
   const profile = mkdtempSync(join(tmpdir(), "iso-capture-"));
-  writeFileSync(join(profile, "Local State"), JSON.stringify({ password_manager: { os_password_blank: false, os_password_last_changed: String(BigInt(Date.now() + 3153600000000) * 1000n + 11644473600000000n) } })); // /draw: skips Windows Chromium's blank-password LogonUser probe, which locks the account (NOTICE.md)
+  writeFileSync(join(profile, "Local State"), JSON.stringify({ password_manager: { os_password_blank: false, os_password_last_changed: String(BigInt(Date.now() + 3153600000000) * 1000n + 11644473600000000n) } }));
   const chrome = spawn(binary, [
     "--headless=new", ...(process.platform === "linux" ? ["--no-sandbox"] : []), ...(process.platform === "win32" ? ["--do-not-de-elevate"] : []),
     "--remote-debugging-port=0",

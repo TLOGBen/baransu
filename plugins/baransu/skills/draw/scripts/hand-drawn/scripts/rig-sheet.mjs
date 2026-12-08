@@ -1,6 +1,3 @@
-// rig-sheet.mjs — the test sheet every rig must pass before it goes into a film:
-// four walk phases, the special poses, flipped, plus a 2x crop of one pose.
-//   node rig-sheet.mjs out.png
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fs from "node:fs";

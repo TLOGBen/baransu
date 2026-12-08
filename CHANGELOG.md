@@ -2,6 +2,20 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [8.60.0] - 2026-12-07
+
+### Added（statechart 支援 Lean 4）
+- 內附的 statechart 跟上游同步到 `dc596cc`，多了 Lean 4 模式：`statechart.ts FILE.lean THEOREM --out DIR` 會畫出定理用到哪些引理（`lemmas.mmd`）、證明怎麼一步步拆開（`proof.mmd`），並列出還沒證完的 `sorry`、失敗的步驟、`native_decide` 和自訂公理；證明乾淨就 exit 0，有問題 exit 1。
+- Lean 版本釘在 `v4.35.0`，跟本機共用的 Mathlib 專案相同（上游是 `v4.34.1`），也補上 Windows 的發行檔。上游的範例證明在 4.35 重跑，報告與圖都一樣。
+- `_shared/statechart.md` 加上 Lean 4 的用法；`/hypothesis` 用 Lean 證完的定理可以用它畫給人看、檢查它靠哪些公理。
+
+### Changed（程式碼不寫註解）
+- repo 裡所有程式碼的註解全部拿掉，包括 Python docstring、TLA+ 的 `\*`、Lean 的 `--`、各語言的區塊註解，以及第三方程式裡標示修改處的 `// baransu`、`/draw:` 記號；修改了哪些地方改記在各資料夾的 `NOTICE.md`。開頭的 `#!` 不是註解，照樣保留。
+- 原本由程式讀取的註解改用別的方式：argparse 讀的 docstring 改成模組層的 `DESCRIPTION` 常數，`--help` 輸出跟以前一字不差；`chart-to-spec.mjs` 的 `%% never`、`%% when` 改寫在 `--rules` 指定的規則檔，圖裡出現 `%%` 會直接拒絕；hypothesis 模型裡註明出處的註解搬到各模型的 `model/sources.md`。
+- `/review` 可讀性原則第 5 條改成「程式碼不寫註解」：改動新增的註解就是一個問題，為什麼這樣寫要放在 commit message 或 ADR。
+- Codex 版的 lint hook 打包時壓掉空白與註解，原始碼雜湊改放在第一行的常數。
+- 這個 repo 的 lint 多了 `no-code-comments` 檢查：改檔後、commit 前、push 前擋下新增的註解（Markdown 不算）。
+
 ## [8.59.0] - 2026-12-04
 
 ### Added（模型表加回 Gemini）

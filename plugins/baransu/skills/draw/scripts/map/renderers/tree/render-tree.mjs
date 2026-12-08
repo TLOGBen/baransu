@@ -32,8 +32,6 @@ const down = direction === 'down';
 const layout = {
   margin: 32,
   top: 64,
-  // Sibling gap and generation gap. A downward tree needs room under each
-  // parent for its toggle and the elbow; a rightward one needs room beside it.
   gapX: tree.layout?.gapX ?? (direction === 'down' ? 28 : 48),
   gapY: tree.layout?.gapY ?? (direction === 'down' ? 56 : 18),
   nodeW: tree.layout?.nodeW ?? 140,
@@ -48,10 +46,6 @@ const layout = {
   toggleR: 7.5,
 };
 
-// ---- Structure -----------------------------------------------------------------
-// The hierarchy is exactly what the author declared: one root, and every other
-// node names its parent. Nothing is inferred, so a missing parent, a cycle, or
-// a second root is refused rather than silently attached somewhere.
 function validateStructure() {
   const problems = [];
   const details = [];
@@ -82,9 +76,6 @@ function validateStructure() {
     { path: '/nodes' }, { roots: roots.map((node) => node.id) },
     roots.length ? ['Give all but one of these nodes a parent.', 'Add a single root that the top-level nodes name as parent.'] : ['Remove parent from the root node.']);
   }
-  // Walk each node's parent chain. With one root and every parent declared,
-  // the only way a node can fail to reach the root is a cycle in its chain,
-  // which also accounts for every node hanging beneath that cycle.
   const reported = new Set();
   for (const [index, node] of nodes.entries()) {
     const chain = [];
@@ -115,9 +106,6 @@ const { root: authoredRoot } = validateStructure();
 const childrenOf = new Map(asArray(tree.nodes).map((node) => [node.id, []]));
 for (const node of asArray(tree.nodes)) if (node.parent !== undefined) childrenOf.get(node.parent).push(node.id);
 
-// ---- Measurement ---------------------------------------------------------------
-// Labels wrap at word boundaries (CJK at any character) inside a bounded box,
-// so a long name grows the node downward instead of overflowing or being cut.
 const ADVANCE = nodeTextFit.widthFactor;
 
 function wrapText(text, font, maxWidth) {
@@ -151,12 +139,6 @@ const depthOf = new Map();
   for (const child of childrenOf.get(id)) assignDepth(child, depth + 1);
 }(authoredRoot.id, 0));
 
-// Compact leaf runs (going down only): three or more consecutive leaf
-// children of one parent are stacked as an indented list under it instead of
-// being spread across the row. A wide fan of leaves is what makes a real
-// hierarchy (a repository, a capability map) far wider than any screen; a list
-// keeps it readable at the same scale. Shorter runs and every branch keep the
-// classic row layout.
 const STACK_MIN = 3;
 const STACK_GAP = 10;
 const stackOf = new Map();
@@ -176,9 +158,6 @@ for (const [id, children] of childrenOf) {
     } else run.push(child);
   }
   flush();
-  // A list that is a parent's only child group drops its spine from inside
-  // the parent's box, clear of the rounded corner; one beside other children
-  // hangs off the shared crossbar.
   for (const group of groups) {
     if (!group.stack) continue;
     group.spineOffset = groups.length === 1 ? 22 : 12;
@@ -188,16 +167,10 @@ for (const [id, children] of childrenOf) {
   for (const group of groups) if (group.stack) for (const child of group.stack) stackOf.set(child, group);
 }
 
-// Width: a label wraps only when it must, and then at the narrowest width
-// that keeps the same number of lines, so a long name becomes a balanced
-// two-line box instead of one wide box beside narrow siblings.
 const measured = new Map(asArray(tree.nodes).map((node) => {
   const isRoot = node.id === authoredRoot.id;
   const labelFont = isRoot ? layout.rootLabelFont : layout.labelFont;
   const labelAdvance = labelFont * ADVANCE * 1.06;
-  // Text wraps between words, never inside one: the longest single word may
-  // widen a node past nodeMaxW (up to half again), and only a word longer
-  // than that is split.
   const longestWord = Math.max(...String(node.label).split(/\s+/).map((word) => textUnits(word) * labelAdvance));
   const floor = Math.max(layout.nodeW, Math.ceil(longestWord + layout.padX * 2 + 2));
   const cap = Math.ceil(Math.min(layout.nodeMaxW * 1.5, Math.max(floor, layout.nodeMaxW)));
@@ -206,7 +179,6 @@ const measured = new Map(asArray(tree.nodes).map((node) => {
     sublabel: node.sublabel ? wrapText(node.sublabel, layout.sublabelFont, width - layout.padX * 2) : [],
   });
   const natural = Math.ceil(Math.max(textUnits(node.label) * labelAdvance, node.sublabel ? textUnits(node.sublabel) * layout.sublabelFont * ADVANCE : 0) + layout.padX * 2 + 2);
-  // A stacked list shares one width anyway, so its entries are not balanced.
   const stacked = stackOf.has(node.id);
   let width = Math.min(cap, Math.max(floor, natural));
   const target = linesAt(width);
@@ -219,14 +191,10 @@ const measured = new Map(asArray(tree.nodes).map((node) => {
   }
   const { label: labelLines, sublabel: sublabelLines } = linesAt(width);
   const contentHeight = labelLines.length * layout.labelLine + (sublabelLines.length ? 4 + sublabelLines.length * layout.sublabelLine : 0);
-  // Verified source badges occupy the top-right 18px of a card. Give sourced
-  // nodes a separate header so centred and wrapped labels never sit under it;
-  // diagrams without sources retain their existing geometry.
   const evidenceHeader = sourceEvidence?.nodes?.[node.id]?.length ? 18 : 0;
   return [node.id, { ...node, isRoot, labelFont, labelLines, sublabelLines, width, height: Math.ceil(layout.padY * 2 + evidenceHeader + contentHeight), contentHeight, evidenceHeader, depth: depthOf.get(node.id), stacked }];
 }));
 
-// A stacked run reads as one list: one width, one row height.
 for (const group of new Set(stackOf.values())) {
   const members = group.stack.map((id) => measured.get(id));
   group.width = Math.max(...members.map((node) => node.width));
@@ -234,14 +202,6 @@ for (const group of new Set(stackOf.values())) {
   for (const node of members) measured.set(node.id, { ...node, width: group.width, height: group.rowH });
 }
 
-// ---- Layout --------------------------------------------------------------------
-// Every generation shares one band (a row going down, a column going right),
-// sized by its largest node, so siblings and cousins line up. Along the other
-// axis each subtree owns a contiguous span: leaves are laid out in order and a
-// parent is centred over its children. A stacked run hangs from its parent's
-// band and owns its own span, so it never meets a cousin. Positions never
-// depend on collapse state, so expanding or collapsing a branch leaves every
-// visible node where the reader last saw it.
 const breadthSize = (node) => (down ? node.width : node.height);
 const depthSize = (node) => (down ? node.height : node.width);
 const breadthGap = down ? layout.gapX : layout.gapY;
@@ -256,9 +216,6 @@ bandSize.reduce((offset, size, depth) => {
   return offset + size + depthGap;
 }, down ? layout.top : layout.margin);
 
-// Nodes of one generation share their band's size along the depth axis (the
-// same height going down, the same width going right), so a generation reads
-// as one even row or column instead of a ragged one.
 for (const [id, node] of measured) {
   if (node.stacked) continue;
   measured.set(id, down ? { ...node, height: bandSize[node.depth] } : { ...node, width: bandSize[node.depth] });
@@ -273,14 +230,10 @@ const span = new Map();
 }(authoredRoot.id));
 
 const placed = new Map();
-// Where a group meets its parent's crossbar: a single child at its centre, a
-// stacked run at its spine.
 const attachOf = (group) => (group.stack ? group.spine : centerOf(group.single));
 (function place(id, start) {
   const node = measured.get(id);
   const groups = groupsOf.get(id);
-  // A parent whose only children are one stacked run sits at the run's left
-  // edge, with the spine dropping straight out of it.
   const onlyStack = groups.length === 1 && groups[0].stack;
   let cursor = onlyStack ? start : start + (span.get(id) - groupsSpan(groups)) / 2;
   for (const group of groups) {
@@ -296,15 +249,11 @@ const attachOf = (group) => (group.stack ? group.spine : centerOf(group.single))
     cursor += groupSpan(group) + breadthGap;
   }
   let center = groups.length ? (attachOf(groups[0]) + attachOf(groups.at(-1))) / 2 : start + span.get(id) / 2;
-  // A middle child a few px off the midpoint would put a small jog in the
-  // stem; the parent sits exactly over it instead.
   const half = breadthSize(node) / 2;
   const middle = groups.slice(1, -1).map(attachOf)
     .find((attach) => Math.abs(attach - center) < 24 && attach - half >= start && attach + half <= start + span.get(id));
   if (middle !== undefined) center = middle;
   const breadth = onlyStack ? start : center - breadthSize(node) / 2;
-  // A row going down centres each node in its band; a column going right
-  // left-aligns them so every link into the column has the same stub.
   const depth = bandStart[node.depth] + (down ? (bandSize[node.depth] - depthSize(node)) / 2 : 0);
   const [x, y] = down ? [breadth, depth] : [depth, breadth];
   placed.set(id, { ...node, x: Math.round(x), y: Math.round(y), toggleAt: onlyStack ? Math.round(groups[0].spine) : null });
@@ -321,11 +270,6 @@ const viewBox = Array.isArray(tree.meta?.viewBox) ? tree.meta.viewBox : [
   Math.max(240, Math.ceil(Math.max(...all.map((node) => node.y + node.height)) + layout.margin + (down ? layout.toggleR + 4 : 0))),
 ];
 
-// ---- Edges ---------------------------------------------------------------------
-// One elbow per parent-child link: out of the parent's toggle side, across at
-// the midpoint of the generation gap, and into the child. Siblings share the
-// stem and the crossbar, which is how a containment tree is read. A stacked
-// child is reached along its run's spine and enters from the left.
 function edgeStart(parent) {
   if (!down) return [parent.x + parent.width, parent.y + parent.height / 2];
   return [parent.toggleAt ?? parent.x + parent.width / 2, parent.y + parent.height];
@@ -342,8 +286,6 @@ function edgePoints(parent, child) {
   if (down) {
     const end = [child.x + child.width / 2, child.y];
     const midY = bandStart[child.depth] - depthGap / 2;
-    // Rounded parent/child centres can differ by ~1px and draw a useless
-    // elbow. Snap near-aligned stems to a shared x so they stay straight.
     if (Math.abs(start[0] - end[0]) < 2) {
       const x = Math.round((start[0] + end[0]) / 2);
       return [[x, start[1]], [x, end[1]]];
@@ -376,7 +318,6 @@ function descendantCount(id) {
   return childrenOf.get(id).reduce((sum, child) => sum + 1 + descendantCount(child), 0);
 }
 
-// ---- Canvas checks -------------------------------------------------------------
 {
   const problems = [];
   if (Array.isArray(tree.meta?.viewBox)) {
@@ -399,15 +340,11 @@ function buildLayoutReport() {
   };
 }
 
-// ---- Rendering -----------------------------------------------------------------
 function treeAttrs(id) {
   const ancestors = ancestorsOf(id);
   return ancestors.length ? ` data-tree-ancestors="${esc(ancestors.join(' '))}"` : '';
 }
 
-// Each top-level branch owns one hue that its whole subtree inherits, so a
-// reader can tell which capability a deep leaf belongs to without tracing
-// lines. Hue is paint only: role (root, branch, leaf) stays in the passport.
 const SUBTREE_HUES = ['backend', 'database', 'cloud', 'frontend', 'messagebus', 'external'];
 const hueOf = new Map();
 childrenOf.get(authoredRoot.id).forEach((id, index) => {
@@ -425,8 +362,6 @@ function renderNode(node) {
   const role = node.isRoot ? 'tree-root' : leaf ? 'tree-leaf' : 'tree-branch';
   const context = i18nText(locale, node.isRoot ? 'node.context.tree.root' : childrenOf.get(node.id).length ? 'node.context.tree.branch' : 'node.context.tree.leaf');
   const passport = { kind: tone, sublabel: node.sublabel, context };
-  // A stacked list reads left-aligned, like a directory listing; a node in a
-  // row is centred under its link.
   const cx = node.stacked ? node.x + layout.padX + 2 : node.x + node.width / 2;
   const anchor = node.stacked ? 'start' : 'middle';
   let y = node.y + node.evidenceHeader + (node.height - node.evidenceHeader - node.contentHeight) / 2;
@@ -439,13 +374,9 @@ function renderNode(node) {
     y += layout.sublabelLine;
     return `<tspan x="${cx}" y="${y - 3.5}">${esc(line)}</tspan>`;
   }).join('');
-  // A collapsed branch shows a stacked card behind it, so the hidden subtree
-  // stays visible as "there is more here" even before the badge is read.
   const stack = childrenOf.get(node.id).length
     ? `<rect data-tree-stack="" x="${node.x + 5}" y="${node.y + 5}" width="${node.width}" height="${node.height}" rx="10" class="tree-stack-${tone}" stroke-width="1.2"/>`
     : '';
-  // A listed entry carries its subtree hue as a spine; every other node shows
-  // it where its link lands, as a socket on the edge it is entered from.
   const accent = leaf && node.stacked
     ? `<path class="tree-accent" d="M ${node.x + 4.5} ${node.y + 9} V ${node.y + node.height - 9}" stroke-width="3" stroke-linecap="round" fill="none"/>`
     : '';
@@ -463,8 +394,6 @@ function renderNode(node) {
         </g>`.replace(/[ \t]+$/gm, '');
 }
 
-// The toggle is a separate control after its node, not nested inside it, so a
-// keyboard reader meets "node, then its branch control" and each has one role.
 function renderToggle(node) {
   const children = childrenOf.get(node.id);
   if (!children.length) return '';
@@ -487,8 +416,6 @@ function renderToggle(node) {
 }
 
 function renderEdge(edge) {
-  // Links out of the root share one trunk, so they stay neutral; inside a
-  // subtree every link shares its branch's hue.
   const hued = edge.from !== authoredRoot.id;
   const d = roundedPath(edge.points, 10);
   return `        <path ${focusEdgeAttrs(edge.from, edge.to, undefined, edge.index)}${treeAttrs(edge.to)} data-composition-points="${routePointsValue(edge.points)}" d="${d}" class="a-default tree-edge${hued ? ` tree-edge-hued ${hueClass(edge.to)}` : ' tree-edge-trunk'}"${animateAttr(tree.meta, 'edge', placed.get(edge.to).depth)} stroke-width="${hued ? 1.5 : 1.8}"/>`;

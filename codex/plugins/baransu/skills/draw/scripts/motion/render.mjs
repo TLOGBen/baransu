@@ -1,52 +1,4 @@
 #!/usr/bin/env node
-// render.mjs — drive a seek(t) page through headless Chromium and ffmpeg.
-//
-// The page must expose `window.seek(t)` that paints the frame for time t and
-// returns synchronously (or a promise). Optionally `window.timeline()` returns
-// `{ duration, cues: [{t, type}] }`; cues are written to out/cues.json for sfx.mjs.
-//
-// Output names come from the source file: --html paper-plane.film.html gives the slug
-// "paper-plane" (".film.html" or ".html" is dropped), and every output starts with it.
-//
-//   node render.mjs still   --html <slug>.film.html --t 3.2               → out/<slug>.still-3.20.png
-//   node render.mjs beats   --html <slug>.film.html --beats beats.json    → out/<slug>.beats.png (one frame per beat)
-//   node render.mjs contact --html <slug>.film.html --dur 15 [--per 2]    → out/<slug>.contact.png (2 frames/s, 6 across)
-//   node render.mjs strip   --html <slug>.film.html --t 4.2 [--n 12]      → out/<slug>.strip.png (n consecutive frames)
-//   node render.mjs phone   --html <slug>.film.html --dur 15              → out/<slug>.phone.png (360px wide tiles)
-//   node render.mjs hash    --html <slug>.film.html --t 5                 → prints two md5s; they must match
-//   node render.mjs stills  --html <slug>.film.html --at 0,3.2,6.0        → out/<slug>.stills.png (one tile per listed time)
-//   node render.mjs animatic --html <slug>.film.html --dur 15             → out/<slug>.animatic.mp4 (24 fps, no blur, half size: pacing only)
-//   node render.mjs full    --html <slug>.film.html --dur 15 [--fps 60 --sub 4 --audio mix.wav] → out/<slug>.mp4 (the master)
-//   node render.mjs full    --html <slug>.film.html --from 10 --to 20 [--keep] → out/<slug>.part-10.00-20.00.mp4 (a chunk; concat with ffmpeg -f concat)
-//   node render.mjs full    --html <slug>.film.html --format 1:1 | --all  → one format (?f= passed to the page) or all three from one timeline
-//
-// The primary format. A film has one primary format and reflowed siblings. The primary format's files are
-// written without a format suffix (out/<slug>.mp4, .animatic.mp4, .contact.png, .poster.png …); every other
-// format is suffixed (out/<slug>-1x1.mp4, out/<slug>-9x16.contact.png …), so no sibling overwrites the master.
-// The primary format is, first match wins:
-//   1. --primary 9:16|1:1|16:9|4:5;
-//   2. the page's declaration: `primary` in window.timeline() (`{ duration, primary: '16:9', cues }`) or window.PRIMARY_FORMAT;
-//   3. --format X (a run with --format 16:9 alone makes 16:9 the primary: out/<slug>.mp4);
-//   4. 9:16.
-// With no --primary, no declaration and no --format, --all also writes the 9:16 output unsuffixed (the default
-// primary: out/<slug>.mp4 is 9:16) beside out/<slug>-1x1.mp4 and out/<slug>-16x9.mp4.
-// So a 16:9 film declares `primary: '16:9'` (or is rendered with --primary 16:9): `--all` then writes out/<slug>.mp4 (16:9)
-// + out/<slug>-9x16.mp4 + out/<slug>-1x1.mp4, and `--format 1:1` writes out/<slug>-1x1.*. A page that declares nothing and
-// is rendered one sibling at a time needs --primary on each sibling run, or rule 3 makes every run the primary.
-// Without --format and --w/--h, a run renders the primary format (its viewport and ?f=).
-//
-// Common flags: --out DIR (default out), --name SLUG (replaces the slug taken from --html),
-// --out-file PATH (the exact output file; single-output modes only, not with --all), --w/--h viewport (default: the primary format's),
-// --format 9:16|1:1|16:9|4:5 (sets the viewport and opens the page with ?f=<format> so its layout reflows),
-// --primary 9:16|1:1|16:9|4:5 (the format written unsuffixed; see above),
-// --all (full/animatic/contact/phone/stills: 9:16, 1:1 and 16:9, plus the primary if it is 4:5; siblings suffixed -9x16 / -1x1 / -16x9 / -4x5),
-// --safe (contact/phone/stills/beats: draw the format's safe area on every tile — nothing readable may sit outside it),
-// --selector CSS (element to screenshot, default the <canvas> or #stage or body),
-// --scale deviceScaleFactor (default 1), --workers N (full mode page workers).
-//
-// Needs: Node 18+, ffmpeg on PATH, the `playwright` package (local, global, or
-// $PLAYWRIGHT_MODULE) and a Chromium it can launch (PLAYWRIGHT_BROWSERS_PATH /
-// CHROME_PATH honoured). Fails loudly when any of these is missing.
 import { createRequire } from 'node:module';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -56,8 +8,6 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadPlaywright as findPlaywright, chromiumPath, launchChromium, INSTALL_HINT } from './browser.mjs';
 
-// Once Chromium is up, die() throws instead of exiting, so main()'s finally closes the browser and
-// removes the seeded profile and every temp frame folder before the process ends.
 class Die extends Error {}
 let launched = false;
 function die(msg) { if (launched) throw new Die(msg); console.error(msg); process.exit(2); }
@@ -78,31 +28,24 @@ if (!opt.html) die('usage: render.mjs <still|stills|beats|contact|strip|phone|ha
 const HTML = path.resolve(opt.html);
 if (!fs.existsSync(HTML)) die(`html not found: ${HTML}`);
 const OUT = path.resolve(opt.out || 'out');
-// The slug names every output: paper-plane.film.html → paper-plane; --name replaces it.
 const SLUG = typeof opt.name === 'string' && opt.name ? opt.name : path.basename(HTML).replace(/\.film\.html?$|\.html?$/i, '');
 if (opt['out-file'] !== undefined && (typeof opt['out-file'] !== 'string' || opt.all)) die('--out-file takes one path and cannot be combined with --all');
-// out/<slug>[-<format>][.<kind>].<ext>; the format suffix appears for every format except the primary,
-// so a 1:1 render never overwrites the master; --out-file wins outright.
 const outPath = (kind, ext, fmt = fmtSuffix()) => (opt['out-file'] ? path.resolve(opt['out-file'])
   : path.join(OUT, `${SLUG}${fmt}${kind ? '.' + kind : ''}.${ext}`));
 const fmtSuffix = () => (FORMAT && FORMAT !== PRIMARY ? '-' + FORMAT.replace(':', 'x') : '');
 const FORMATS = { '9:16': [1080, 1920], '1:1': [1440, 1440], '16:9': [1920, 1080], '4:5': [1080, 1350] };
-const ALL_FORMATS = ['9:16', '1:1', '16:9'];   // --all renders these (and a 4:5 primary); 4:5 (feed posts) otherwise only with --format 4:5
+const ALL_FORMATS = ['9:16', '1:1', '16:9'];
 if (opt.format && !FORMATS[opt.format]) die(`unknown --format ${opt.format}; use 9:16, 1:1, 16:9 or 4:5`);
 if (opt.primary !== undefined && !FORMATS[opt.primary]) die(`unknown --primary ${opt.primary}; use 9:16, 1:1, 16:9 or 4:5`);
 let FORMAT = opt.format;
-// The primary format before the page is read: --primary, else --format, else 9:16. A page declaration
-// (read in openPage) replaces the last two; --primary always wins.
 let PRIMARY = opt.primary || opt.format || '9:16';
 let primarySource = opt.primary ? '--primary' : opt.format ? '--format' : 'default';
 const SIZED = opt.w !== undefined || opt.h !== undefined;
-// No --format and no --w/--h: the run renders the primary format.
 if (!FORMAT && !SIZED && opt.primary) FORMAT = opt.primary;
 let W = num('w', FORMAT ? FORMATS[FORMAT][0] : 1080), H = num('h', FORMAT ? FORMATS[FORMAT][1] : 1920);
 const SCALE = mode === 'animatic' ? num('scale', 0.5) : num('scale', 1);
 const FPS = mode === 'animatic' ? num('fps', 24) : num('fps', 60), SUB = mode === 'animatic' ? 1 : num('sub', 4);
 fs.mkdirSync(OUT, { recursive: true });
-
 
 function haveFfmpeg() { return spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).status === 0; }
 
@@ -112,23 +55,17 @@ async function loadPlaywright() {
   return pw;
 }
 
-
 async function openPage(browser) {
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: SCALE });
   page.on('pageerror', (e) => console.error('[pageerror]', e.message));
   page.on('console', (m) => { if (m.type() === 'error') console.error('[console]', m.text()); });
   await page.addInitScript(() => { window.__RENDER__ = true; });
   const url = pathToFileURL(HTML).href + (FORMAT ? `?f=${encodeURIComponent(FORMAT)}` : '');
-  await page.goto(url, { waitUntil: 'networkidle' }); // web fonts and any linked assets are in before the first frame
+  await page.goto(url, { waitUntil: 'networkidle' });
   await page.evaluate(() => document.fonts && document.fonts.ready);
   const ok = await page.evaluate(() => typeof window.seek === 'function');
   if (!ok) die('page does not define window.seek(t)');
   await readPrimary(page);
-  // Warm up. A canvas only requests a web font the first time `ctx.font` names that
-  // face/weight, and fonts.ready does not know about those: the first frame that uses a
-  // weight draws its fallback. Sweep the whole timeline once (no screenshots) so every
-  // glyph the film draws has asked for its font, then wait for the fonts again and let the
-  // first paint settle; one discarded screenshot keeps the first measured frame honest.
   const sweepDur = num('dur', await page.evaluate(() => (typeof window.timeline === 'function' ? window.timeline().duration : window.DUR) || 10));
   await page.evaluate(async (d) => { for (let t = 0; t <= d; t += 0.25) await window.seek(t); }, sweepDur);
   await page.evaluate(() => document.fonts && document.fonts.ready);
@@ -138,7 +75,6 @@ async function openPage(browser) {
   return page;
 }
 
-// The page's declared primary format (window.timeline().primary or window.PRIMARY_FORMAT), read once.
 let primaryRead = false;
 async function readPrimary(page) {
   if (primaryRead) return;
@@ -180,7 +116,6 @@ function run(cmd, args) {
   });
 }
 
-// The platform's own UI covers these margins (9:16: caption + action bar); --safe draws them on every tile.
 function safeArea() {
   const vertical = FORMAT ? FORMAT === '9:16' : H > W * 1.5;
   return vertical ? { top: 220, bottom: 340, left: 60, right: 120 } : { top: H * 0.05, bottom: H * 0.05, left: W * 0.05, right: W * 0.05 };
@@ -195,7 +130,6 @@ async function tile(frames, dir, outFile, { scale = 270, cols = 6 }) {
   console.log(`wrote ${outFile} (${frames} frames)`);
 }
 
-// contact / phone / stills: a sheet to look at; `suffix` names the format (-9x16 / -1x1 / -16x9 / -4x5).
 async function renderSheet(page, suffix = fmtSuffix()) {
   const d = tmp();
   let sheet;
@@ -225,10 +159,9 @@ async function framesTo(page, times, dir) {
   }
 }
 
-const TMPS = new Set();   // removed in main()'s finally, on success and on failure
+const TMPS = new Set();
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'draw-render-')); TMPS.add(d); return d; };
 
-// full / animatic: every frame (or the --from/--to chunk) through subframes, tmix and libx264.
 async function renderFull(browser, page) {
   const { duration } = await timeline(page);
   const from = num('from', 0), to = Math.min(num('to', duration), duration);
@@ -242,13 +175,12 @@ async function renderFull(browser, page) {
   let done = 0;
   await Promise.all(pages.map(async (p, w) => {
     for (let i = first + w; i < total; i += workers) {
-      // subframes centred on each output frame: the shutter spans one full frame
       const t = (i - (SUB - 1) / 2) / (FPS * SUB);
       fs.writeFileSync(path.join(d, `${String(i - first).padStart(6, '0')}.png`), await shot(p, Math.max(0, t)));
       if (++done % (FPS * SUB) === 0) console.log(`rendered ${(from + done / (FPS * SUB)).toFixed(0)}s / ${to}s`);
     }
   }));
-  const audio = opt.audio && !opt.from && !opt.to ? path.resolve(opt.audio) : null; // chunks get audio at concat time
+  const audio = opt.audio && !opt.from && !opt.to ? path.resolve(opt.audio) : null;
   const chunk = opt.from !== undefined || opt.to !== undefined;
   const kind = mode === 'animatic' ? 'animatic' : chunk ? `part-${from.toFixed(2)}-${to.toFixed(2)}` : '';
   const outFile = outPath(kind, 'mp4');
@@ -262,7 +194,6 @@ async function renderFull(browser, page) {
   console.log(`wrote ${outFile}`);
   if (chunk) {
     const o = path.relative(process.cwd(), OUT).replace(/\\/g, '/') || '.', b = `${SLUG}${fmtSuffix()}`;
-    // run inside the output folder: ffmpeg's concat demuxer resolves each listed file relative to the list
     console.log(`join chunks: cd ${o} && printf "file '%s'\\n" ${b}.part-*.mp4 > ${b}.parts.txt && ffmpeg -f concat -safe 0 -i ${b}.parts.txt -i mix.wav -c:v copy -c:a aac -shortest ${b}.mp4`);
   }
   return outFile;
@@ -276,10 +207,6 @@ async function main() {
   launched = true;
   try {
     if (opt.all && ['full', 'animatic', 'contact', 'phone', 'stills'].includes(mode)) {
-      // every format from the one timeline: the page reflows on ?f=, the viewport follows;
-      // a sheet per format, because "reflow, never crop" is only checkable by looking at the reflow.
-      // The primary format is written unsuffixed (out/<slug>.mp4, .animatic.mp4, .contact.png …), each
-      // other format with its suffix (out/<slug>-1x1.mp4 …). The first page also reads the page's declaration.
       FORMAT = ALL_FORMATS[0]; [W, H] = FORMATS[FORMAT];
       let page = await openPage(browser);
       const formats = ALL_FORMATS.includes(PRIMARY) ? ALL_FORMATS : [...ALL_FORMATS, PRIMARY];
@@ -291,7 +218,6 @@ async function main() {
       return;
     }
     let page = await openPage(browser);
-    // No --format and no --w/--h: a page that declares another primary format is rendered in that format.
     if (!FORMAT && !SIZED && PRIMARY !== '9:16') {
       await page.close();
       FORMAT = PRIMARY; [W, H] = FORMATS[PRIMARY];
@@ -305,15 +231,12 @@ async function main() {
     } else if (mode === 'hash') {
       const t = num('t', 0);
       const pa = await shot(page, t);
-      await page.evaluate((tt) => window.seek(tt + 1), t); // disturb, then come back
+      await page.evaluate((tt) => window.seek(tt + 1), t);
       const pb = await shot(page, t);
       const a = createHash('md5').update(pa).digest('hex'), b = createHash('md5').update(pb).digest('hex');
       let verdict = a === b ? 'DETERMINISTIC' : 'NOT DETERMINISTIC — frame depends on history';
       let ok = a === b;
       if (!ok && haveFfmpeg()) {
-        // SVG/DOM frames can differ by a few anti-aliased pixels after an element toggles
-        // visibility (rasterizer cache), without any history in the page. Decode both and
-        // measure: ≥ 80 dB PSNR is sub-visible noise, not a state leak.
         const d = tmp();
         fs.writeFileSync(path.join(d, 'a.png'), pa); fs.writeFileSync(path.join(d, 'b.png'), pb);
         const r = spawnSync('ffmpeg', ['-v', 'info', '-i', path.join(d, 'a.png'), '-i', path.join(d, 'b.png'), '-filter_complex', 'psnr', '-f', 'null', '-'], { encoding: 'utf8' });
@@ -330,7 +253,7 @@ async function main() {
       if (opt.beats) beats = JSON.parse(fs.readFileSync(path.resolve(opt.beats), 'utf8')).beats;
       else if (opt.bpm) { const { duration } = await timeline(page); beats = []; for (let b = 0; b < duration; b += 60 / num('bpm', 120)) beats.push(b); }
       else die('beats mode needs --beats beats.json or --bpm N');
-      const offset = num('offset', 0.7); // sample late in the beat so the state has settled
+      const offset = num('offset', 0.7);
       const beat = beats[1] - beats[0];
       const d = tmp();
       await framesTo(page, beats.map((b) => b + offset * beat), d);

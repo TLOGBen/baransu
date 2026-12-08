@@ -1,36 +1,16 @@
-// Geometry helpers shared by all typed renderers. Every function here is
-// pure; renderers own their layout tables and pass measured rects
-// ({x, y, width, height, cx, cy}) in.
-
 import { recordDiagnostic } from './diagnostics.mjs';
 
-// In degraded mode (no ajv) a type-wrong top-level field reaches the renderer.
-// Coerce non-arrays to [] so the module-level Maps build without throwing and
-// the friendly validator checks (which run later) report the real problem.
 export function asArray(value) {
   return Array.isArray(value) ? value : [];
 }
 
-// A computed coordinate must be a finite number; NaN/undefined would silently
-// write `<rect x="NaN">` into the output. Used by the validators as a backstop.
 export function isFinitePoint(...coords) {
   return coords.every((c) => Number.isFinite(c));
 }
 
-// Separation the layout solver guarantees and separation this check re-derives
-// travel through different arithmetic, so a pair the solver placed at exactly
-// its minimum can land a few ulps short of this comparison. In #583 the CLI's
-// own receipt has the pair `793.6 + 160 + 8` read as 2**-43 past a5's left edge
-// at 961.5999999999999 — one ulp at that magnitude. 0.0001 is the numeric
-// tolerance the route and layout geometry in this file already compares with.
 const NUMERIC_CLEARANCE_PX = 0.0001;
 
 export function rectsOverlap(a, b, gap = 0) {
-  // Non-finite geometry means "unknown", not "overlapping". Every comparison
-  // below is false for NaN, so without this guard the negation reports a
-  // collision for every pair. Callers surface non-finite pos/size through their
-  // own diagnostic; reporting it again as an overlap buries that message under
-  // one bogus separation hint per pair.
   if (!isFinitePoint(a.x, a.y, a.width, a.height, b.x, b.y, b.width, b.height)) {
     return false;
   }
@@ -78,9 +58,6 @@ export function segmentRectClearance(segment, rect) {
   return clearance;
 }
 
-// The same clearance, but the caller already knows the threshold it compares
-// against: when an axis gap alone proves the distance cannot be smaller, the
-// exact distance is never computed and Infinity is returned.
 export function segmentRectClearanceWithin(segment, rect, limit) {
   if (!segment || !rect) return segmentRectClearance(segment, rect);
   const { start, end } = segment;
@@ -163,8 +140,6 @@ function createRouteCandidateIndex(routes) {
     }
     const cellCount = (x2 - x1 + 1) * (y2 - y1 + 1);
 
-    // Very long routes are cheaper to test once per label than to duplicate
-    // across a large part of the index.
     if (!Number.isSafeInteger(cellCount) || cellCount > ROUTE_INDEX_MAX_CELLS_PER_ROUTE) {
       globalRouteIndexes.push(routeIndex);
       return;
@@ -186,7 +161,6 @@ function createRouteCandidateIndex(routes) {
     const y2 = Math.floor((rect.y + rect.height + threshold) / ROUTE_INDEX_CELL_SIZE);
     const cellCount = (x2 - x1 + 1) * (y2 - y1 + 1);
 
-    // A huge threshold offers no selectivity and can overflow cell iteration.
     if (![x1, y1, x2, y2].every(Number.isSafeInteger)
       || !Number.isSafeInteger(cellCount)
       || cellCount > Math.max(64, cells.size * 4)) return routes;
@@ -303,9 +277,6 @@ function relationshipSubject(diagramType, relationCollection, relationIndex, rel
 
 const AUTHORED_PLAN_KEYS = ['route', 'via', 'channelX', 'channelY', 'fromSide', 'toSide', 'bias', 'labelAt', 'labelDx', 'labelDy', 'labelSegment'];
 
-// Re-planning advice only applies when the failing relation actually carries
-// authored controls; telling an author to remove controls that do not exist
-// just sends them hunting for a field that was never written.
 function rePlanHint(relations, fallback) {
   const controls = new Set();
   for (const relation of asArray(relations)) {
@@ -371,20 +342,10 @@ function endpointSideIssue(points, endpoint, side) {
   };
 }
 
-// A side is a direction contract, not just a point on a box border. This pure
-// predicate lets automatic routers prefer a dogleg whose first and final
-// segments leave/enter the chosen sides perpendicularly.
 export function routeHonorsEndpointSides(points, fromSide, toSide) {
   return !endpointSideIssue(points, 'source', fromSide)
     && !endpointSideIssue(points, 'target', toSide);
 }
-// Explicit fromSide/toSide are authored geometry, so a tangent or backwards
-// endpoint segment changes their meaning. Fail this universally instead of
-// leaving a malformed arrow for visual review to discover. Named routes and
-// authored via points already carry their own geometry semantics: when they
-// omit endpoint sides, do not invent a relative-position side and then reject
-// the route for disagreeing with that invention. Pure automatic routes may
-// still be checked against renderer-inferred sides.
 export function cleanEndpointSideProblems({
   relations,
   endpointIds,
@@ -455,11 +416,6 @@ export function cleanEndpointSideProblems({
   return problems;
 }
 
-// One mechanical quality gate for every renderer-owned relationship path.
-// A renderer supplies its semantic obstacle set; source/target boxes are
-// always exempt because paths are expected to terminate on their boundaries.
-// Containers, lifelines, and other intentionally pass-through geometry should
-// simply not be supplied as obstacles.
 export function cleanFlowProblems({
   relations,
   obstacles,
@@ -470,10 +426,6 @@ export function cleanFlowProblems({
   clearance = 2,
   routeHint = 'adjust fromSide/toSide, set route/via or channel coordinates, or move the obstacle'
 }) {
-  // A relationship hidden behind an unrelated opaque node changes the
-  // diagram's meaning, so this is a correctness invariant rather than an
-  // opt-in composition preference. Keep it active even when the author omits
-  // quality_profile; standard/showcase still control stricter visual budgets.
   const problems = [];
   const obstacleList = [...obstacles];
   const obstacleIds = new Set(obstacleList.map((obstacle) => obstacle?.id));
@@ -522,13 +474,6 @@ export function cleanFlowProblems({
   return problems;
 }
 
-// Build a read-only analysis copy of a polyline with straight-through
-// waypoints removed. A waypoint on a forward-collinear run is not a visual
-// endpoint, so treating it as one would hide a proper X that lands exactly on
-// that waypoint. Reversals and real bends stay split: their shared point can
-// still be an authored touch rather than a crossing. The source points are
-// retained on every merged segment so diagnostics can name the authored
-// segment that contains a hit without changing rendered/receipt geometry.
 export function forwardCollinearAnalysisSegments(points) {
   const segments = [];
   for (let segmentIndex = 0; segmentIndex < asArray(points).length - 1; segmentIndex += 1) {
@@ -601,10 +546,6 @@ function pointLiesOnSegment(point, start, end) {
     && point[1] <= Math.max(start[1], end[1]) + epsilon;
 }
 
-// A bend meeting another route's interior can look like a branch even when
-// no pair of segment interiors forms a proper X. Keep actual route endpoints
-// out of this geometric query; callers decide which relationships are allowed
-// to share junctions. Collinear corridors remain a separate quality measure.
 export function polylineBendContacts(left, right) {
   const contacts = [];
   const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= 0.0001;
@@ -621,9 +562,6 @@ export function polylineBendContacts(left, right) {
   return contacts;
 }
 
-// Authored shared endpoints retain their junction interpretation by default.
-// Renderers can opt their automatic routes into proper interior X checks;
-// endpoint touches and collinear trunks still are not proper crossings.
 export function cleanCrossingProblems({
   relations,
   endpointIds,
@@ -713,20 +651,6 @@ export function cleanCrossingProblems({
   return problems;
 }
 
-// Two unrelated relationships that occupy the same visible corridor can read
-// as one authored branch or merge even when neither relationship crosses a
-// node or forms a proper X. Keep authored shared endpoints exempt by default;
-// automatic architecture routes opt in because they promise separate ports.
-// Workflow v2 opts into shared-endpoint checks with a bounded terminal-trunk
-// exception. Other callers keep their existing authored-junction contract.
-// The counterflow-only opt-in serves older workflow exports without a root
-// readable-v2 contract; full shared-endpoint checking takes precedence.
-// Relationships a renderer declares on one junction (a Lifecycle exit bracket)
-// may share that junction's horizontal bus, the first tick from a common
-// source port and, when they end at the same state, the merged drop into it;
-// other overlaps between them count.
-// Tiny overlaps below the route rhythm
-// floor are ignored to avoid turning sub-pixel rounding into a quality debt.
 export function collectAmbiguousCorridors({
   routedRelations,
   minOverlapPx = 8,
@@ -769,9 +693,6 @@ export function collectAmbiguousCorridors({
           );
           if (!overlap || overlap.length + 0.0001 < minOverlapPx) continue;
           if (allowShortWorkflowTrunks && shortWorkflowTrunk(left, right, leftSegment, rightSegment, overlap.length)) continue;
-          // A multi-target bracket repeats its source tick for each target.
-          // Limit that exemption to the first segment at the same source port:
-          // a common source identity cannot waive an interior vertical overlap.
           const sharedSourceTick = left.sourceEndpoint !== false && right.sourceEndpoint !== false
             && left.relation.from === right.relation.from && leftSegment === 0 && rightSegment === 0
             && Math.abs(left.points[0][0] - right.points[0][0]) < 0.0001
@@ -821,9 +742,6 @@ function shortWorkflowTrunk(left, right, leftSegment, rightSegment, length) {
   return (q[0] - p[0]) * (s[0] - r[0]) + (q[1] - p[1]) * (s[1] - r[1]) > 0;
 }
 
-// Bundled arrow markers are 7 stroke-widths across the direction of travel.
-// Callers select the automatic routes they own; explicit junctions are preserved,
-// and relations on one junction ending at the same state share a merged drop.
 export function collectArrowheadCollisions({ routedRelations, allowShortWorkflowTrunks = false }) {
   const incoming = new Map();
   const hits = [];
@@ -840,7 +758,6 @@ export function collectArrowheadCollisions({ routedRelations, allowShortWorkflow
     const siblings = incoming.get(key) || [];
     const current = { ...entry, tip, halfWidth };
     for (const sibling of siblings) {
-      // One junction's merged drop into a state carries a single arrowhead.
       if (sibling.relation.junction && sibling.relation.junction === entry.relation.junction
           && sibling.relation.to === entry.relation.to) continue;
       if (Math.abs(tip[1 - axis] - sibling.tip[1 - axis]) > 0.0001) continue;
@@ -909,12 +826,6 @@ export function cleanAmbiguousCorridorProblems({
   }).filter(Boolean);
 }
 
-// Relationship paths may cross a structural frame, but they must not borrow a
-// frame side as a routing corridor. Rounded rectangle corners are trimmed from
-// the modeled straight sides so a short corner touch is not mistaken for a
-// border run. Any positive straight overlap beyond the numeric epsilon is a
-// hard failure in every quality profile; 16px belongs only to the separate,
-// neutral short-segment metric and is not a corridor exemption.
 export function collectBorderRuns({ routedRelations, frames }) {
   const hits = [];
   for (const routed of asArray(routedRelations)) {
@@ -1193,35 +1104,12 @@ export function cleanLabelRouteClearanceProblems({
   });
 }
 
-// How far [start, start + size) leaves [0, extent), per end of one axis. This
-// is the single definition of "inside the canvas" that both the containment
-// rule and the repair hints measure against; an unknown extent bounds nothing.
 function axisCanvasOverflow(start, size, extent, origin = 0) {
   if (!Number.isFinite(extent)) return { start: 0, end: 0 };
   return { start: origin - start, end: start + size - (origin + extent) };
 }
 
-// THE CANVAS CONTAINMENT RATIONALE (referenced from the other call sites).
-//
-// The SVG canvas clips whatever leaves the viewBox, so an edge label that
-// overhangs an edge ships as truncated text while every post-render check on
-// the emitted markup still passes: clipped text is still well-formed markup.
-// Renderers with a fixed canvas already bound their nodes, lanes, and legends
-// against it; edge label rects were the exception.
-//
-// Not applied to readable-v2 workflows: that compiler grows its canvas around
-// pinned label rects and rejects an authored viewBox that cannot hold the
-// result, so the only gap growth cannot close is the origin its own rule
-// already guards. Architecture's auto canvas grows the same way, which leaves
-// this rule reporting authored viewBoxes and the origin side.
-//
-// Showcase only: a standard document authored before the rule exists may
-// overhang by a few pixels, and failing it there would break compatibility
-// instead of repairing a diagram.
 export function collectLabelCanvasOverflow({ labels, viewBox, tolerance = 0.5 }) {
-  // Renderers author origin-zero canvases (meta.viewBox is [width, height] by
-  // schema), but `check` re-measures foreign artifacts whose SVG viewBox may
-  // carry a legal non-zero min-x/min-y; those pass all four numbers.
   const box = asArray(viewBox);
   const [originX, originY, canvasWidth, canvasHeight] = box.length === 4 ? box : [0, 0, box[0], box[1]];
   if (!isFinitePoint(originX, originY, canvasWidth, canvasHeight)) return [];
@@ -1229,9 +1117,6 @@ export function collectLabelCanvasOverflow({ labels, viewBox, tolerance = 0.5 })
   for (const [fallbackIndex, label] of asArray(labels).entries()) {
     const rect = label?.rect || label;
     if (!rect || !isFinitePoint(rect.x, rect.y, rect.width, rect.height)) continue;
-    // `check` parses foreign markup, so a malformed negative-size rect is
-    // skipped like the other label collectors do — its flipped interval would
-    // otherwise read as contained.
     if (rect.width < 0 || rect.height < 0) continue;
     const horizontal = axisCanvasOverflow(rect.x, rect.width, canvasWidth, originX);
     const vertical = axisCanvasOverflow(rect.y, rect.height, canvasHeight, originY);
@@ -1270,8 +1155,6 @@ export function cleanLabelCanvasContainmentProblems({
   profile,
   profileIsAuthoritative = false,
   routeHint = 'adjust labelAt, labelDx, labelDy, or labelSegment; otherwise enlarge meta.viewBox',
-  // Label widths are estimated from the text, not measured, so sub-pixel
-  // overhang is rounding noise rather than a visible truncation.
   tolerance = 0.5,
 }) {
   if (qualityProfileForGate(profile, profileIsAuthoritative) !== 'showcase') return [];
@@ -1319,16 +1202,8 @@ function segmentPosition(index, segmentCount) {
   return 'interior';
 }
 
-// Normalizing a route is pure, and the same route array is normalized again by
-// every predicate that inspects it. Keyed by the array itself, so a rebuilt
-// route simply gets a new entry. The result's outer array is frozen. Callers
-// must also treat input arrays and their coordinate pairs as immutable, since
-// edits in place cannot invalidate this identity-based cache.
 const NORMALIZED_ROUTE_POINTS = new WeakMap();
 
-// Assembling a route from an anchor, corridor points and an anchor is the same
-// normalization without the intermediate array, and the result is seeded in the
-// cache so later predicates do not normalize it again.
 export function joinRoutePoints(start, via, end) {
   const normalized = [];
   const accept = (point) => {
@@ -1537,9 +1412,6 @@ export function portHasCornerClearance(rect, side, point) {
   return false;
 }
 
-
-// Reuse the same bounded alignment for facing automatic ports; callers own
-// obstacle and occupied-port checks for their renderer. Spread slots stay fixed.
 export function alignAutomaticFacingPorts(conn, from, to, start, end, fromSide, toSide, ports, { accept } = {}) {
   const hasExplicitGeometry = (
     conn.via
@@ -1572,11 +1444,6 @@ export function alignAutomaticFacingPorts(conn, from, to, start, end, fromSide, 
     : Math.abs(start[0] - end[0]);
   if (alignmentDelta >= 16) return { start, end };
 
-  // Keep the shared endpoint's distinct spread slot and move only the
-  // relationship's unshared endpoint onto that axis. With no spread endpoint,
-  // retain the existing least-movement choice between the two facing sides.
-  // If both endpoints are shared, preserve the outside bridge so no competing
-  // port is silently collapsed.
   const alignEndToStart = horizontallyFacing
     ? { start, end: [end[0], start[1]] }
     : { start, end: [start[0], end[1]] };
@@ -1600,7 +1467,6 @@ export function alignAutomaticFacingPorts(conn, from, to, start, end, fromSide, 
   return { start, end };
 }
 
-
 const PORT_OUTWARD_VECTOR = {
   left: [-1, 0],
   right: [1, 0],
@@ -1608,10 +1474,6 @@ const PORT_OUTWARD_VECTOR = {
   bottom: [0, 1],
 };
 
-// Automatic port spreading can put otherwise parallel anchors only a few
-// pixels apart. A conventional midpoint dogleg then violates the renderer's
-// own 8px/16px route-rhythm floors. Return a full outside-channel route when
-// that happens, or null when the normal automatic route remains appropriate.
 export function automaticPortRhythmBridge(
   start,
   end,
@@ -1697,9 +1559,6 @@ export function automaticPortRhythmBridge(
     )) || null;
 }
 
-// Keep conservative auto-routed fan-out/fan-in relationships visually
-// distinct without changing authored route controls. The returned map only
-// contains endpoints that belong to a shared automatic midpoint anchor.
 export function automaticPortSpread(relations, boxes, { gutter = 16, maxSpacing = 14, sideFor, spacingFor } = {}) {
   const groups = new Map();
   const spread = new Map();
@@ -1746,9 +1605,6 @@ export function automaticPortSpread(relations, boxes, { gutter = 16, maxSpacing 
     const spacing = Math.min(maxSpacing, usable / (items.length - 1));
     if (!(spacing > 0)) continue;
 
-    // Width-aware callers reserve the whole group together. Moving a single
-    // port around the legacy 14px slots can wrongly report a full side while
-    // its still-unrouted neighbours could have fitted farther apart.
     let offsets;
     if (spacingFor) {
       const gaps = items.slice(1).map((item, index) => Math.max(maxSpacing,
@@ -1774,12 +1630,6 @@ export function automaticPortSpread(relations, boxes, { gutter = 16, maxSpacing 
   return spread;
 }
 
-// A centre delta on the horizontal axis does not by itself mean the route
-// leaves sideways: a hub above an offset spoke has both a horizontal and a
-// larger vertical delta, and the router draws the vertical dogleg. Compare the
-// deltas so the inferred side matches the axis the route actually uses. Equal
-// deltas select horizontal sides; dx === 0 preserves the previous vertical
-// result, while a vertical-dominant nonzero dx selects vertical sides.
 export function defaultFromSide(from, to) {
   const dx = to.cx - from.cx;
   const dy = to.cy - from.cy;
@@ -1794,9 +1644,6 @@ export function defaultToSide(from, to) {
   return dy > 0 ? 'top' : 'bottom';
 }
 
-// Non-architecture renderers retain their established horizontal-first
-// endpoint contract. Architecture opts into dominant-axis inference above so
-// a vertical hub-and-spoke route can use perpendicular automatic ports.
 export function legacyDefaultFromSide(from, to) {
   if (to.cx < from.cx) return 'left';
   if (to.cx > from.cx) return 'right';
@@ -1826,8 +1673,6 @@ export function routePointsValue(points) {
     .join(';');
 }
 
-// Only a direct, explicitly authored diagonal needs an artifact-check exception.
-// Nonempty via takes precedence; empty via adds no intermediate geometry.
 export function authoredStraightRouteAttrs(relation, points) {
   if (relation.route !== 'straight' || relation.via?.length || points.length !== 2) return '';
   const [start, end] = points;
@@ -1863,8 +1708,6 @@ export function roundedPath(points, radius) {
   return commands.join(' ');
 }
 
-// Shared by edges/flows/transitions: all carry the same optional
-// labelAt/labelDx/labelDy/labelSegment knobs.
 export function labelPoint(item, points) {
   if (item.labelAt) return item.labelAt;
   if (points.length === 2) {
@@ -1906,16 +1749,12 @@ export const arrowClassMap = {
   dashed: ['a-dashed', 'arrowhead-dashed']
 };
 
-// Structural phase/group accents retain their existing semantic colors.
 export function variantAccent(variant) {
   return variant === 'security' ? 't-security'
     : variant === 'emphasis' ? 't-backend'
       : variant === 'dashed' ? 't-messagebus' : 't-muted';
 }
 
-// Relationship labels use the same theme token as their path. Keep this map
-// edge-specific: node-kind text colors only coincide with some path colors in
-// the classic preset and must not define the relationship's visual meaning.
 export function edgeLabelAccent(variant) {
   return variant === 'security'
     ? 't-edge-security'
@@ -1934,17 +1773,11 @@ function formatValue(n) {
   return String(Math.round(n));
 }
 
-// A label anchor is the text origin, so keeping a suggestion on the canvas
-// means moving the whole rect: offset is `rect - anchor` on that axis.
 function anchorFitsCanvas(anchorValue, offset, size, extent) {
   const overflow = axisCanvasOverflow(anchorValue + offset, size, extent);
   return overflow.start <= 0 && overflow.end <= 0;
 }
 
-// Suggestions are emitted as integers, so the real-valued bounds are tightened
-// inward with ceil/floor first: every integer between them keeps the whole rect
-// on the canvas, which a bound like 616.7 would not. Returns null when the rect
-// is wider than the canvas and no anchor can contain it.
 function clampAnchorToCanvas(anchorValue, offset, size, extent) {
   const rounded = Math.round(anchorValue);
   if (!Number.isFinite(extent)) return rounded;
@@ -1953,39 +1786,12 @@ function clampAnchorToCanvas(anchorValue, offset, size, extent) {
   return max < min ? null : Math.min(Math.max(rounded, min), max);
 }
 
-/**
- * Actionable hint when an edge label rect hits a node/component box (#7).
- * Every suggested value is a replacement for the authored field, not an
- * increment, and has to survive being applied to the document:
- * - the absolute form is nudged along x so the rect stays on the canvas, and a
- *   vertical placement that cannot fit is dropped rather than clamped, since
- *   clamping it back would push the label onto the obstacle it must clear;
- * - the relative form is offered only when labelDx/labelDy actually move this
- *   label (labelPoint returns an authored labelAt as-is) and only when the
- *   replacements, computed from the document's own labelDx/labelDy, land the
- *   rect inside the canvas.
- * The authored values therefore come from `labelRect.relation`, the authored
- * relationship the renderer already attaches to every label record.
- * `obstacles` is every box the callers' own overlap loop tests (defaults to
- * the named obstacle alone): a placement that merely traded the named obstacle
- * for its neighbor would fail the same rule again when applied.
- */
 export function suggestLabelObstacleFix(labelRect, lx, ly, obstacle, obstacleKind = 'component', viewBox, obstacles) {
-  // Renderer canvases are origin-zero [width, height] by schema, but read a
-  // 4-number [min-x, min-y, width, height] the same way the containment
-  // collector does — degraded no-ajv runs must not clamp against the origin
-  // pair as if it were the canvas size.
   const box = asArray(viewBox);
   const [canvasWidth, canvasHeight] = box.length === 4 ? box.slice(2) : box;
   const xOffset = labelRect.x - lx;
   const yOffset = labelRect.y - ly;
   const anchorX = clampAnchorToCanvas(lx, xOffset, labelRect.width, canvasWidth);
-  // The placement anchors are derived from the label's own rect, not from the
-  // obstacle alone: an obstacle-only "above" anchor assumes the 14px
-  // single-line rect and lands a 27px two-line rect (dataflow classification,
-  // lifecycle note) back on the obstacle it must clear. The overlap filter
-  // uses the callers' own detection call, so a surviving hint cannot re-raise
-  // the problem it repairs.
   const blockers = obstacles ? [...obstacles] : [obstacle];
   const placements = [
     { name: 'below', y: Math.round(obstacle.y + obstacle.height + 4 - yOffset) },
@@ -2002,8 +1808,6 @@ export function suggestLabelObstacleFix(labelRect, lx, ly, obstacle, obstacleKin
     `  ${obstacleKind} "${obstacle.id}" rect: ${formatRect(obstacle)}`,
   ];
   if (!placements.length) {
-    // Only the vertical slots beside the named obstacle were tried, so an
-    // unclaimed spot elsewhere may still exist — never assert that none does.
     lines.push(anchorX === null
       ? `  Suggested fix: the ${Math.round(labelRect.width)}px label rect cannot fit the ${canvasWidth}x${canvasHeight} viewBox at any anchor — shorten the label or enlarge meta.viewBox`
       : `  Suggested fix: no placement directly above or below "${obstacle.id}" stays clear inside the ${canvasWidth}x${canvasHeight} viewBox — move the label to an open area with labelAt, shorten the label, move the ${obstacleKind}, or enlarge meta.viewBox`);
@@ -2014,13 +1818,8 @@ export function suggestLabelObstacleFix(labelRect, lx, ly, obstacle, obstacleKin
   const authoredDy = Number.isFinite(authored.labelDy) ? authored.labelDy : 0;
   const relativeHint = (y) => {
     if (Array.isArray(authored.labelAt)) return null;
-    // Both replacements are measured from the automatic label point that the
-    // authored offsets are applied to, and against the unrounded anchor: a
-    // rounded base would shift the applied label by up to a pixel.
     const dx = Math.round(authoredDx + anchorX - lx);
     const dy = Math.round(authoredDy + y - ly);
-    // labelDx is authored as a number, so an authored fraction must not read as
-    // a needed nudge once the replacement is rounded to an integer.
     const movesX = Math.abs(dx - authoredDx) >= 0.5;
     const landsAtX = lx - authoredDx + (movesX ? dx : authoredDx);
     const landsAtY = ly - authoredDy + dy;
@@ -2040,7 +1839,6 @@ export function suggestLabelObstacleFix(labelRect, lx, ly, obstacle, obstacleKin
   return lines.join('\n');
 }
 
-/** Hint when two edge labels collide. */
 export function suggestLabelPairFix(a, b) {
   return [
     `  "${a.label}" ${formatRect(a)}; "${b.label}" ${formatRect(b)}`,
@@ -2048,22 +1846,13 @@ export function suggestLabelPairFix(a, b) {
   ].join('\n');
 }
 
-/**
- * The two placements that separate b from a, in the order the prose hint
- * offers them. Shared so the text hint and its structured repair cannot
- * offer different coordinates.
- */
 export function componentSeparationOptions(a, b, minGap = 8) {
-  // Ceil, not round: on fractional geometry a rounded right/below coordinate
-  // can land a fraction of a pixel short of minGap, and the advised position
-  // would never clear the diagnostic that offered it.
   return [
     { pos: [Math.ceil(a.x + a.width + minGap), Math.round(b.y)], relation: `right of "${a.id}"` },
     { pos: [Math.round(b.x), Math.ceil(a.y + a.height + minGap)], relation: 'below' },
   ];
 }
 
-/** Hint when two components/nodes are too close. */
 export function suggestComponentSeparation(a, b, minGap = 8) {
   const [right, below] = componentSeparationOptions(a, b, minGap);
   return [

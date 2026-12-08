@@ -1,15 +1,3 @@
-"""Check one TLA+ module before TLC sees it. Exit 0 when it passes; non-zero with the reason when it does not.
-
-1. SANY parses it, the way TLC will read it: from the module's own folder, by bare file name (SANY rejects a path
-   with folders as a module-name mismatch, and resolves EXTENDS from the working folder).
-2. No definition both primes a variable and lists it in its top-level UNCHANGED: the two contradict, so the action
-   can never be taken, and neither SANY nor TLC says so (TLC just explores fewer states). A variable primed in one
-   branch of IF ... THEN UNCHANGED ... ELSE is not top-level and is left alone.
-
-Copied into a project's .claude/lint/scripts/ by /lint init at the 嚴格 level, with checks/tla-parses.toml beside
-it. Both checks come from mistakes made on 2026-11-03. The jar is TLA2TOOLS_JAR when set, else the usual install
-path; with no jar at all the module is not checked and the reason is printed (exit 0: a missing tool is no error).
-"""
 import os
 import re
 import subprocess
@@ -20,7 +8,6 @@ JAR = Path(os.environ.get("TLA2TOOLS_JAR") or Path.home() / ".local" / "share" /
 DEF = re.compile(r"^([A-Za-z_]\w*)\s*(\([^)]*\))?\s*==")
 TUPLE = re.compile(r"^([A-Za-z_]\w*)\s*==\s*<<(.*?)>>\s*$", re.S)
 
-
 def sany(path: Path) -> str | None:
     out = subprocess.run(["java", "-cp", str(JAR), "tla2sany.SANY", path.name], cwd=path.parent,
                          capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -29,9 +16,7 @@ def sany(path: Path) -> str | None:
     lines = [l for l in (out.stdout + out.stderr).splitlines() if l.strip() and not l.startswith("Picked up")]
     return "\n".join(lines[-12:])
 
-
 def definitions(text: str) -> list[tuple[str, int, str]]:
-    """Each top-level definition: name, first line number, body (comments removed)."""
     text = re.sub(r"\(\*.*?\*\)", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
     lines = [re.sub(r"\\\*.*$", "", l) for l in text.splitlines()]
     defs, cur = [], None
@@ -47,9 +32,7 @@ def definitions(text: str) -> list[tuple[str, int, str]]:
         defs.append(cur)
     return [(n, i, "\n".join(body)) for n, i, body in defs]
 
-
 def without_enabled(body: str) -> str:
-    """Drop each ENABLED and the expression it applies to: a name with its arguments, or one parenthesised group."""
     out, i = [], 0
     for m in re.finditer(r"\bENABLED\b", body):
         if m.start() < i:
@@ -72,7 +55,6 @@ def without_enabled(body: str) -> str:
     out.append(body[i:])
     return "".join(out)
 
-
 def contradictions(text: str) -> list[str]:
     defs = definitions(text)
     tuples = {}
@@ -88,8 +70,6 @@ def contradictions(text: str) -> list[str]:
             else:
                 yield n
 
-    # A variable primed in a definition this one uses (Step == n' = n + 1) is primed here too. What follows ENABLED
-    # only asks whether that action could be taken now and changes nothing, so it is left out.
     names = {n for n, _, _ in defs}
     bodies = {n: without_enabled(b) for n, _, b in defs}
     direct = {n: set(re.findall(r"\b([A-Za-z_]\w*)'", b)) for n, b in bodies.items()}
@@ -125,7 +105,6 @@ def contradictions(text: str) -> list[str]:
             found.append(f"line {start}: {name} primes {', '.join(clash)} and also lists it in UNCHANGED — the action can never be taken")
     return found
 
-
 def main() -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
@@ -145,7 +124,6 @@ def main() -> int:
         print("\n".join(clash))
         return 1
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

@@ -55,7 +55,7 @@ const isPlainObject = (v: unknown): v is { [key: string]: unknown } => {
 
 const isString = (v: unknown) => typeof v === "string";
 
-const VIEW_EXPORTS = ["state", "step", "group", "colors", "title", "rules"]; // baransu: rules
+const VIEW_EXPORTS = ["state", "step", "group", "colors", "title", "rules"];
 
 type Inspect = (value: unknown, options: { breakLength: number }) => string;
 
@@ -83,9 +83,8 @@ export function checkView(
   const group = pick("group", "a function", isFunction);
   const exported = pick("colors", "a plain object", isPlainObject);
   const title = pick("title", "a string", isString);
-  const named_rules = pick("rules", "a plain object", isPlainObject); // baransu
+  const named_rules = pick("rules", "a plain object", isPlainObject);
   if (wrong.length) throw new Error(`The view's ${list(wrong)}.`);
-  // baransu: each rule name maps to the reader's words for it
   const rules: { [rule: string]: string } = Object.create(null);
   const notWords: string[] = [];
   for (const [name, words] of Object.entries(named_rules ?? {})) {
@@ -123,7 +122,7 @@ export function checkView(
     group: named,
     colors,
     title,
-    rules, // baransu
+    rules,
     [checked]: true,
   };
 }

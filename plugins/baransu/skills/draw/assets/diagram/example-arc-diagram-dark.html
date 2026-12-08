@@ -28,10 +28,6 @@
     <p class="eyebrow">Arc diagram · Diagram Design</p>
     <h1>Checkout still imports Auth</h1>
 
-    <!-- Seat rail at y=400, pitch 140px from x=80. Arc height is the seat
-         count it skips: a neighbour is a semicircle of r=70, a five-seat
-         skip is r=350. scripts/verify-arc-diagram.py derives the pitch
-         from the nodes and flags any arc whose radius disagrees. -->
     <svg viewBox="0 0 1000 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="arc-diagram-dark-title arc-diagram-dark-desc">
       <title id="arc-diagram-dark-title">Checkout still imports Auth</title>
       <desc id="arc-diagram-dark-desc">Arc diagram of seven packages on one baseline; arc height encodes how many seats an import skips. Checkout sits at the far end and still imports Auth — the tallest arc, spanning five seats.</desc>
@@ -45,7 +41,6 @@
       <text x="500" y="456" fill="#bfc0c0" font-size="7" font-family="'Geist Mono', monospace" letter-spacing="0.14em" text-anchor="middle">PACKAGES, LEFT TO RIGHT · EACH ARC: LEFT PACKAGE IMPORTS RIGHT · HEIGHT IS HOW MANY SEATS IT SKIPS</text>
       <line x1="80" y1="400" x2="920" y2="400" stroke="rgba(245,245,245,0.25)" stroke-width="1"/>
 
-      <!-- Span 3, then span 2, then neighbours, then the focal skip on top. -->
       <path data-from="Gateway" data-to="Search" data-span="3"
             d="M 80,400 A 210,210 0 0 1 500,400"
             fill="none" stroke="rgba(245,245,245,0.28)" stroke-width="1.2"/>
@@ -73,7 +68,6 @@
       <path data-from="Checkout" data-to="Auth" data-span="5"
             d="M 220,400 A 350,350 0 0 1 920,400"
             fill="none" stroke="#f08a59" stroke-width="1.6"/>
-      <!-- The one import against the rail: the arrowhead sits on Auth, the package it imports. -->
       <polygon points="215,382 225,382 220,392" fill="#f08a59"/>
 
       <circle cx="80" cy="400" r="6" fill="#2d3142"/>

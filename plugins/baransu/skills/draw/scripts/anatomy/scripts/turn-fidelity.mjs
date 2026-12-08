@@ -68,7 +68,6 @@ const subpaths = (d) => {
     return u;
   };
   
-  
 const results = { outline: 0, top: 0, faces: 0, compared: 0, skipped: 0, missing: 0, crease: 0 };
 const worstAt = {};
 for (const theta of angles) {

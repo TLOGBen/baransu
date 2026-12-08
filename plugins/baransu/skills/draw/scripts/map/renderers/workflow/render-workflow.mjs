@@ -19,8 +19,6 @@ try {
     sourceEvidence,
   }));
 } catch (error) {
-  // The scope has restored the caller's recording. Keep a typed escape visible
-  // alongside earlier failures without publishing abandoned compile attempts.
   if (Array.isArray(error?.archifyDiagnostics)) {
     for (const diagnostic of error.archifyDiagnostics) recordDiagnostic(diagnostic);
   }

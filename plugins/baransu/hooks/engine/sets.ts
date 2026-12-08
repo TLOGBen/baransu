@@ -1,20 +1,13 @@
-// Collections: config.toml's `extends` and its own [check.<id>] tables → the checks in force, each field with the
-// layer it came from. Pure; the one place the merge rule is written (lint-collections plan). The adapter only
-// reads the files; readCheck then turns each resolved table into a Check, as for a single check file.
-
 import type { RawTable } from './types'
 
 export type ResolvedCheck = {
   readonly id: string
-  /** The merged fields, as one check file would hold them (no `strict`; `severity` already chosen). */
   readonly raw: RawTable
-  /** Field → the layer that set it: a collection's path, `<path>（strict）`, `extends[n].severity`, or `config.toml`. */
   readonly origin: Readonly<Record<string, string>>
 }
 
 export type Resolved = {
   readonly checks: readonly ResolvedCheck[]
-  /** A definition replaced by a later one: what `/lint show` lists as shadowed. */
   readonly shadowed: readonly { readonly id: string; readonly by: string; readonly was: string }[]
   readonly problems: readonly string[]
 }
@@ -26,19 +19,6 @@ const tables = (v: unknown): readonly RawTable[] => (Array.isArray(v) ? v.filter
 const strings = (v: unknown): string[] | undefined =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : typeof v === 'string' ? [v] : undefined
 
-/**
- * The merge rule, the same at every layer, in order: each `extends` entry in written order, then config.toml's own
- * [check.<id>] tables.
- * - Every table in a set is a definition: it replaces the whole check of that id (a check of only a message is
- *   one too). In config.toml a table with an action (forbid, run, builtin) is a definition; one without is a patch.
- *   A patch: each field it writes replaces that field (a list or `options` whole); a
- *   patch naming no check loaded so far is a problem.
- * - Severity, strongest first: config.toml's patch > the extends entry's `severity` > the collection's `strict`
- *   (with `level = "strict"`) or `severity`. A check the collection ships `off` stays off under an extends
- *   severity; only config.toml turns it on.
- * - `only` / `except` choose which ids of a collection load; an id they name that the collection lacks is a
- *   problem.
- */
 export function resolveSets(main: RawTable, sets: ReadonlyMap<string, RawTable>): Resolved {
   const problems: string[] = []
   const shadowed: { id: string; by: string; was: string }[] = []

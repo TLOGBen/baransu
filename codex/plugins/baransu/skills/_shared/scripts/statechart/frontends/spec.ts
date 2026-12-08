@@ -35,10 +35,10 @@ function parseXml(xml: string) {
   const document: XmlNode = { tag: "", text: "", children: [] };
   const open = [document];
   for (const [, cdata, close, tag, empty, text] of xml.matchAll(
-    /<!\[CDATA\[([\s\S]*?)\]\]>|<(\/?)([^\s/>?!]+)[^>]*?(\/?)>|<[?!][^>]*>|([^<]+)/g, // baransu: CDATA, which newer SANY wraps comments in
+    /<!\[CDATA\[([\s\S]*?)\]\]>|<(\/?)([^\s/>?!]+)[^>]*?(\/?)>|<[?!][^>]*>|([^<]+)/g,
   )) {
     const parent = open[open.length - 1];
-    if (cdata !== undefined) parent.text += cdata; // baransu
+    if (cdata !== undefined) parent.text += cdata;
     else if (text !== undefined) parent.text += decode(text);
     else if (close) open.pop();
     else if (tag) {

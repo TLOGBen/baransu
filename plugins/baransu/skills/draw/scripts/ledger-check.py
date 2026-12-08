@@ -1,53 +1,4 @@
 #!/usr/bin/env python3
-"""ledger-check.py — prove each applicable step ran its step command.
-
-Usage:
-    python3 "<skill>/scripts/ledger-check.py" "<project>/.claude/draw/<slug>"
-
-The ledger is <output-folder>/docs/lookups.log, written by lookup.py. A step command
-(`lookup.py --step <id> --log <out> [--value key=value ...]`) prints every chapter the
-step needs and writes one step record followed by one line per topic, all with the same
-time:
-
-    <UTC ISO time>\\tstep\\t<step id>\\t<topic ids, space-separated>
-    <UTC ISO time>\\t<topic id>\\t<file>\\t<heading>\\t<anchor>
-
-A single-topic lookup (`lookup.py <topic> --log <out>`) writes only the topic line. The
-steps are references/steps.json. Python 3, standard library only, no network.
-
-This check proves the step commands ran, nothing more. Whether the builder read and used
-what was printed is judged from the run itself, not from file names or file times.
-
-Which steps apply
------------------
-Form, approach and conditions come from `Form:`, `Approach:` and `When:` lines in
-docs/brief.md (also accepted, and merged: the same lines in docs/lookups.log, optionally
-after `#`, and in README.md). A few conditions are also read off the artifact's code files
-(*.html, *.htm, *.js, *.mjs, *.cjs, *.ts, *.tsx, *.jsx, *.svg; never under <out>/scratch/
-or node_modules/):
-    * the Anatomy kit (kitScript, iso-kit, ISO_CSS, plateHtml)  → approach:mechanism
-    * WebGL (glLayer, glScript, a quoted "webgl"/"webgl2"/"experimental-webgl",
-      WebGL2RenderingContext, WebGLRenderer)                     → when:webgl
-    * turning groups (turnScript, TURN.<name>, TURN_CSS)        → when:3d
-    * window.seek / globalThis.seek / self.seek in a diagram whose HTML has an <svg>
-                                                                 → when:seek-overlay
-A step applies when one of its applies_to entries holds (`all`, or every `&`-joined
-`form:` / `approach:` / `when:` condition is declared or detected). Steps listed at or
-after `ledger-check` in steps.json run after this check and are not checked.
-
-PASS when
----------
-1. docs/lookups.log exists.
-2. Every applicable step has a step record. (A step that has a record but does not apply
-   is listed as "ran" and checked the same way.)
-3. Every topic a record lists has its topic line with the record's time (it was printed).
-4. A step whose lookup_before has a template ({move}, {fn}, {chosen} …) lists at least one
-   topic filled from it in some record (a template whose plan may say "none" is exempt).
-
-The script prints the conditions, then one row per checked step. It also notes, without
-failing, when docs/first_version.md was created more than 60 minutes after the run's first
-log line. Exit 0 on PASS, 1 on FAIL, 2 on a usage error.
-"""
 from __future__ import annotations
 
 import argparse
@@ -71,7 +22,6 @@ FORMS = ("diagram", "map", "film", "component")
 APPROACHES = ("diagram-system", "mechanism", "free-creative")
 CODE_SUFFIXES = (".html", ".htm", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".svg")
 
-# (kind, value, pattern, what the hit means)
 DETECTORS = (
     ("approach", "mechanism", re.compile(r"\bkitScript\b|iso-kit|\bISO_CSS\b|\bplateHtml\b"),
      "uses the Anatomy kit"),
@@ -87,11 +37,7 @@ DETECTORS = (
 
 LINE_RE = {key: re.compile(rf"^[\s#>*\-|]*\**{key}\**\s*[:：]\s*(.+)$", re.I | re.M)
            for key in ("Form", "Approach", "When")}
-# A routing line holds values only; its reason goes on the brief's `Why:` line. Anything from the
-# first dash clause, parenthesis or reason word on is prose, so a 'not a film' or 'no 3d' written
-# there never adds a form or a condition.
 VALUE_END = re.compile(r"[—–]|\s-{1,2}\s|[(（:：]|\bbecause\b|因為")
-
 
 def setup_stdio() -> None:
     for stream in (sys.stdout, sys.stderr):
@@ -100,10 +46,8 @@ def setup_stdio() -> None:
         except (AttributeError, ValueError):
             pass
 
-
 def read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8-sig", errors="replace")
-
 
 def load_lookup():
     spec = importlib.util.spec_from_file_location("draw_lookup", SKILL_ROOT / "scripts" / "lookup.py")
@@ -111,18 +55,12 @@ def load_lookup():
     spec.loader.exec_module(mod)
     return mod
 
-
 def excluded(folder: Path, p: Path) -> bool:
-    """Files under <out>/scratch/ and any node_modules/ are never part of the artifact."""
     parts = p.relative_to(folder).parts
     return bool(parts) and (parts[0] == "scratch" or "node_modules" in parts)
 
-
-# ---------------------------------------------------------------- conditions
-
 def norm_token(tok: str) -> str:
     return re.sub(r"[\s_]+", "-", tok.strip().strip("`*.").lower())
-
 
 def declared_conditions(folder: Path) -> tuple[set, set, set, list[str]]:
     forms, approaches, whens, sources = set(), set(), set(), []
@@ -141,7 +79,7 @@ def declared_conditions(folder: Path) -> tuple[set, set, set, list[str]]:
                     value = value[:end.start()]
                 if key == "When":
                     for tok in re.split(r"[,;、，；/]+|\s+\+\s+", value):
-                        if len(tok.split()) > 1:   # prose, not a condition name
+                        if len(tok.split()) > 1:
                             continue
                         tok = norm_token(tok)
                         if tok and tok not in ("none", "-", "n/a"):
@@ -157,9 +95,7 @@ def declared_conditions(folder: Path) -> tuple[set, set, set, list[str]]:
             sources.append(rel.as_posix())
     return forms, approaches, whens, sources
 
-
 def detect(folder: Path, forms: set) -> list[tuple[str, str, str, Path]]:
-    """[(kind, value, why, first file that shows it)]"""
     files = sorted(p for p in folder.rglob("*")
                    if p.is_file() and p.suffix.lower() in CODE_SUFFIXES and not excluded(folder, p))
     texts = {p: read_text(p) for p in files}
@@ -173,12 +109,8 @@ def detect(folder: Path, forms: set) -> list[tuple[str, str, str, Path]]:
             found.append((kind, value, why, hits[0]))
     return found
 
-
 def clause_holds(clause: str, facts: set) -> bool:
     return all(c.strip() == "all" or c.strip() in facts for c in clause.split("&"))
-
-
-# ---------------------------------------------------------------- the log
 
 def parse_time(s: str) -> datetime | None:
     s = s.strip()
@@ -190,16 +122,13 @@ def parse_time(s: str) -> datetime | None:
         return None
     return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
-
 class Record:
     def __init__(self, time: datetime, step: str, listed: list[str], line: int):
         self.time, self.step, self.listed, self.line = time, step, listed, line
-        self.canons: list[str] = []      # canonical ids of the listed topics that were printed
-        self.unprinted: list[str] = []   # listed topics with no topic line of the same time
-
+        self.canons: list[str] = []
+        self.unprinted: list[str] = []
 
 def read_log(folder: Path, names: dict) -> tuple[list[Record], list[str], datetime | None]:
-    """(step records, notes, time of the first line)."""
     at_time: dict[datetime, set] = {}
     records, notes, first = [], [], None
     for n, line in enumerate(read_text(folder / LOG_REL).splitlines(), 1):
@@ -232,15 +161,11 @@ def read_log(folder: Path, names: dict) -> tuple[list[Record], list[str], dateti
     records.sort(key=lambda r: r.time)
     return records, notes, first
 
-
 def stem_of(tid: str) -> str:
     return tid.split("{", 1)[0].lower()
 
-
 def fills(topic: str, stem: str) -> bool:
-    """A canonical topic id is filled from a template stem ('type-ramp' counts for 'type-ramp-')."""
     return topic.startswith(stem) or topic == stem.rstrip("-")
-
 
 def unfilled_templates(step: dict, templates: dict, recs: list[Record]) -> list[str]:
     tids = [t for t in step["lookup_before"] if "{" in t]
@@ -255,14 +180,10 @@ def unfilled_templates(step: dict, templates: dict, recs: list[Record]) -> list[
             missing.append(tid)
     return missing
 
-
 def utc_birth(p: Path) -> datetime:
     st = os.stat(p)
     ts = getattr(st, "st_birthtime", None) or (st.st_ctime if os.name == "nt" else st.st_mtime)
     return datetime.fromtimestamp(ts, tz=timezone.utc)
-
-
-# ---------------------------------------------------------------- main
 
 def main(argv=None) -> int:
     setup_stdio()
@@ -372,7 +293,6 @@ def main(argv=None) -> int:
     print(f"ledger-check: PASS ({len(rows)} step(s) checked: every applicable step has its record "
           "and printed its topics)")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

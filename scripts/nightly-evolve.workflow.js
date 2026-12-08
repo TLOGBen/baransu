@@ -4,26 +4,12 @@ export const meta = {
   phases: [ { title: 'Diagnose' }, { title: 'Seed' }, { title: 'Pick' }, { title: 'Judge' } ],
 }
 
-// --- convergence guard knobs (overridable via args) ---
-// args = { skills?: string[], margin?: number, root?: string }
-// Body-size ceiling is enforced by the CALLER (Bash precomputes eligible skills
-// and passes them in args.skills) because the workflow sandbox has no fs access.
-// args.root is REQUIRED — the previous hardcoded default pointed at a dead path.
-// Adoption (writing scratch back to the live SKILL.md) is the CALLER's obligation
-// and passes through evolve's Gate 1 (Authorization PAUSE / standing auth); this
-// workflow only proposes. Structure-axis only: no benchmark, so no exam and no
-// case-term list (evolve references/exam.md applies to real-exec runs).
-// Top-level drivers may deliver args as a JSON-encoded string — tolerate both shapes.
 const A = (typeof args === 'string') ? JSON.parse(args) : (args || {})
 const ROOT = A.root
 if (!ROOT) throw new Error('args.root required — pass the baransu repo/worktree root')
-// The shipped skills = plugins/baransu/skills/ minus _shared. The sandbox cannot
-// list the directory, so the caller SHOULD pass args.skills from `ls`; this
-// fallback is kept in sync by hand (the CLAUDE.md Skills table, checked by
-// scripts/verify-skills.py, is the list authority).
 const ALL = ['codex-skill-transfer','draw','evolve','health','how','huh','hunt','learn','read','review','sayagain','wrap','teach-me','think','ui','why','write']
 const SKILLS = (Array.isArray(A.skills) && A.skills.length) ? A.skills : ALL
-const MARGIN = (typeof A.margin === 'number') ? A.margin : 2.0   // min per-judge structure-point improvement to adopt
+const MARGIN = (typeof A.margin === 'number') ? A.margin : 2.0
 const SEEDS = ['a','b','c']
 const LETTERS = ['P','Q','R']
 
@@ -58,16 +44,12 @@ const results = await pipeline(
   (skill)=>agent(`Diagnose mode. Target SKILL.md: ${ROOT}/plugins/baransu/skills/${skill}/SKILL.md\nProvenance sources: ${ROOT}/plugins/baransu/skills/evolve/references/provenance.md (section "Clause provenance"), ${ROOT}/CHANGELOG.md, git history of the target.\n\nSTRUCTURE-AXIS-ONLY: dims 1-6; no benchmark output is supplied, so the only admissible phenomena are static — a clause that contradicts another clause, a clause whose side effect is visible in the text (a rule restated, a case list grown per incident, a guard that hides the fault it was added for, a prohibition patched on where a definition belongs), a clause with an unstated subject or object, or a principle-level flaw.\n\n${RUBRIC}\n\nRead in full and score dims 1-6. Then return ONE finding traced as a chain: phenomenon (what is wrong, with the evidence), impact (the outcome of the skill's user it fails — a phenomenon that costs the user nothing is not a finding), implicated (the verbatim clause, or "none" after reading the whole skill), flaw (principle | contradiction: <other clause> | side-effect: <what it causes> | subject: <the actor or object left unstated>), origin (the problem that clause was added to solve, with its source: rationale-in-text | git/CHANGELOG <ref> | unknown), verification (the behaviour that would show a fix worked), dimension (1-6), and brief — the phenomenon, impact and root restated in general terms with the implicated clause verbatim and NO proposed wording, for three seed authors who will each rewrite the clause. If nothing is wrong, return has_finding=false — never manufacture a weakness from the lowest-scoring dimension. Diagnose only; never edit.`,{agentType:'baransu:evolve-diagnostician',phase:'Diagnose',label:`diag:${skill}`,schema:DIAG_SCHEMA}),
   (diag,skill,i)=>{ if(!diag) return null; if(!diag.has_finding) return {skill,held:'no-finding'}
     const real=`${ROOT}/plugins/baransu/skills/${skill}/SKILL.md`; const dir=`${ROOT}/.claude/evolve/${skill}`
-    // Seeds see the brief, the target and the rubric only — never another seed.
     return parallel(SEEDS.map((x,k)=>()=>agent(`Seed mode. Target SKILL.md: ${real}\nProvenance: ${ROOT}/plugins/baransu/skills/evolve/references/provenance.md\n\nBrief:\n${diag.brief}\n\nimplicated: ${diag.implicated}\n\n${RUBRIC}\n\n${OPERATIONS}\n\nRead the target in full. Return ONE bedrock: change_kind, absorbs (merge only, the verbatim clause absorbed; else ""), bedrock (the exact new text; "" for delete or keep), why_kind. Do not open any other file under ${dir}. Never edit.`,{agentType:'baransu:evolve-diagnostician',phase:'Seed',label:`seed-${x}:${skill}`,schema:SEED_SCHEMA}).then(s=>{
         if(!s||s.change_kind==='keep') return null
         if(s.change_kind==='add'&&!/^\W*none\b/i.test(diag.implicated)) return {x,seed:s,refused:'add-with-implicated-clause'}
-        // Blind-pick letter fixed per seed position, rotated with the skill index so seed a is not always P.
         const scratch=`${dir}/scratch/seed-${x}.md`; const letter=LETTERS[(k+i)%LETTERS.length]; const lettered=`${dir}/panel/round-1/seeds/${letter}.md`
         return agent(`Read ${real}. Apply EXACTLY this one bedrock and nothing else.\nchange_kind: ${s.change_kind}\nimplicated clause: ${diag.implicated}\n${s.change_kind==='merge'?`absorbs: ${s.absorbs}\n`:''}bedrock: ${s.bedrock}\n\nHARD RULES:\n- replace: the implicated clause out, the bedrock in. delete: the clause out, nothing in. merge: the implicated clause and the absorbed clause out, the bedrock in. add: the bedrock in.\n- Do NOT edit ${real}. Write the FULL revised file to ${scratch} via the Write tool (creates parent dirs).\n- Touch nothing but those clauses; preserve frontmatter + English-body convention + every required section.\n- Then run a real line diff between ${real} and ${scratch} and report lines_removed (existing non-blank lines removed or rewritten) and lines_added.\n- Then copy ${scratch} byte-identically (no headers, no annotations, exact bytes) to ${lettered}.\nReturn scratch_path=${scratch}, mutation_summary, wrote_scratch_only=true, lines_removed, lines_added.`,{agentType:'general-purpose',phase:'Seed',label:`apply-${x}:${skill}`,schema:MUT_SCHEMA}).then(m=>m?{x,letter,lettered,seed:s,mut:m}:null) })))
       .then(seeds=>{
-        // SUBTRACTION GATE (evolve SKILL.md Stage 3 / safety-gates Gate 4), per seed:
-        // an append-only diff passes only as an add for a phenomenon no clause explains.
         const live=seeds.filter(Boolean).filter(s=>!s.refused).filter(s=>s.mut.lines_removed>0||s.seed.change_kind==='add')
         const refused=seeds.filter(Boolean).filter(s=>s.refused||!live.includes(s)).map(s=>({seed:s.x,reason:s.refused||'append-only-refused'}))
         return {diag,live,refused} }) },
@@ -76,15 +58,12 @@ const results = await pipeline(
     if(!live.length) return {skill,held:'no-surviving-seed',refused}
     const promote=(w,ranks)=>({diag,winner:w,refused,ranks})
     if(live.length===1) return promote(live[0],null)
-    // Blind pick over the lettered copies the apply step wrote; the picker decides nothing about keeping.
     return agent(`Rank mode. Brief:\n${diag.brief}\n\nSeed versions of one SKILL.md, under shuffled letters:\n${live.map(s=>`${s.letter} = ${s.lettered}`).join('\n')}\n\n${RUBRIC}\n\nScore each seed on dims 1-6 and on how fully it explains the brief's phenomenon; give each an overall 1-10 and one line why; rank them (tie → the seed whose lowest dimension is higher). You decide nothing about keeping.`,{agentType:'baransu:evolve-judge',phase:'Pick',label:`pick:${skill}`,schema:RANK_SCHEMA}).then(r=>{
       const top=r&&r.ranking&&live.find(s=>s.letter===r.ranking[0])
       return top?promote(top,r.scores):{skill,held:'pick-failed',refused} }) },
   (prev,skill,i)=>{ if(!prev) return null; if(prev.held) return prev
     const {diag,winner,refused,ranks}=prev
     const real=`${ROOT}/plugins/baransu/skills/${skill}/SKILL.md`; const panel=`${ROOT}/.claude/evolve/${skill}/panel/round-1`; const even=(i%2)===0
-    // Mechanical blinding (evolve SKILL.md Stage 5 contract): judges must never see
-    // live-vs-scratch path names; round parity decides which side is the mutation.
     const alphaPath=`${panel}/alpha.md`; const betaPath=`${panel}/beta.md`; const mutatedLabel=even?'beta':'alpha'
     return agent(`Copy byte-identically (no headers, no annotations, exact bytes), creating parent dirs:\n${real} -> ${panel}/${even?'alpha':'beta'}.md\n${winner.mut.scratch_path} -> ${panel}/${even?'beta':'alpha'}.md\nReturn copied=true when both copies are written.`,{agentType:'general-purpose',phase:'Judge',label:`blind:${skill}`,schema:COPY_SCHEMA}).then(c=>{
       if(!c||!c.copied) return {skill,held:'panel-copy-failed',refused}
@@ -92,14 +71,10 @@ const results = await pipeline(
         const votes=raw.filter(Boolean).map(v=>{const m=v[mutatedLabel+'_scores'];const b=v[(mutatedLabel==='beta'?'alpha':'beta')+'_scores'];const mt=sum(m),bt=sum(b);return{mutatedTotal:mt,baseTotal:bt,delta:mt-bt,strict:mt>bt&&allGE(m,b)}})
         const keepCount=votes.filter(v=>v.strict).length
         const minMargin=votes.length?Math.min(...votes.map(v=>v.delta)):0
-        // CONVERGENCE GUARD: a proposal is forwarded only on unanimous 3/3 strict AND a meaningful margin.
-        // (Adoption itself stays with the caller via evolve Gate 1 — this script never writes back.)
         const unanimous=keepCount>=3 && votes.length>=3
         const meaningful=minMargin>=MARGIN
         const keep=unanimous && meaningful
         const reason = !unanimous ? 'not-unanimous' : (!meaningful ? `margin-converged(min ${minMargin} < ${MARGIN})` : 'propose')
-        // nightly runs no exam: a delete/merge counts as ablated only when its flaw is readable from the
-        // text alone (a contradiction, a dangling reference, an exact restatement — evolve SKILL.md Stage 5).
         const readable=/contradiction|dangling|restate/i.test(diag.flaw)
         const ablation=((winner.seed.change_kind==='delete'||winner.seed.change_kind==='merge')&&!readable)?'未經消融':''
         return {skill,dimension:diag.dimension,dimension_name:diag.dimension_name,phenomenon:diag.phenomenon,impact:diag.impact,implicated:diag.implicated,flaw:diag.flaw,origin:diag.origin,brief:diag.brief,seed:winner.x,letter:winner.letter,change_kind:winner.seed.change_kind,why_kind:winner.seed.why_kind,ranks,refused,ablation,mutation_summary:winner.mut.mutation_summary,lines_removed:winner.mut.lines_removed,lines_added:winner.mut.lines_added,scratch_path:winner.mut.scratch_path,votes,keepCount,minMargin,keep,reason} }) }) }

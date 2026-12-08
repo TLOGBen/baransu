@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Search academic papers from OpenAlex and Semantic Scholar."""
-
 import json
 import sys
 import threading
@@ -9,13 +7,7 @@ import urllib.parse
 import urllib.request
 from urllib.error import HTTPError, URLError
 
-
 def reconstruct_abstract(abstract_inverted_index):
-    """Reconstruct abstract text from OpenAlex inverted index format.
-
-    The inverted index maps {word: [position1, position2, ...]}. Reconstruct
-    by flattening to (position, word) pairs, sorting by position, and joining.
-    """
     if not abstract_inverted_index:
         return ""
     pairs = []
@@ -25,13 +17,7 @@ def reconstruct_abstract(abstract_inverted_index):
     pairs.sort(key=lambda x: x[0])
     return " ".join(word for _, word in pairs)
 
-
 def query_openalex(keyword):
-    """Query OpenAlex for open-access papers matching keyword.
-
-    Returns list of raw result dicts, or [] on failure.
-    On HTTP 429: wait 1s and retry once.
-    """
     params = urllib.parse.urlencode({
         "search": keyword,
         "filter": "open_access.is_oa:true",
@@ -84,12 +70,7 @@ def query_openalex(keyword):
         })
     return papers
 
-
 def query_semantic_scholar(keyword):
-    """Query Semantic Scholar for papers matching keyword.
-
-    Returns list of raw result dicts, or [] on failure.
-    """
     params = urllib.parse.urlencode({
         "query": keyword,
         "fields": "title,authors,year,abstract,openAccessPdf,externalIds",
@@ -127,9 +108,7 @@ def query_semantic_scholar(keyword):
         })
     return papers
 
-
 def normalize(paper, source):
-    """Normalize a raw paper dict into the standard output format."""
     authors = paper.get("authors", [])
     if len(authors) > 5:
         authors = authors[:5] + ["et al."]
@@ -154,21 +133,14 @@ def normalize(paper, source):
         "source": source,
     }
 
-
 def _normalize_title(title):
-    """Lowercase and strip punctuation for title comparison."""
     import string
     return "".join(
         c for c in (title or "").lower()
         if c not in string.punctuation
     ).strip()
 
-
 def dedup_merge(openalex_results, ss_results):
-    """Merge results from both sources, deduplicating by DOI or normalized title.
-
-    When DOI is not None, prefer openalex. Returns at most 10 results.
-    """
     seen_dois = set()
     seen_titles = set()
     merged = []
@@ -191,11 +163,9 @@ def dedup_merge(openalex_results, ss_results):
 
         merged.append(norm)
 
-    # Iterate openalex first (preferred when DOI matches)
     for paper in openalex_results:
         _add(paper, "openalex")
 
-    # Add semantic scholar entries not already present
     for paper in ss_results:
         doi = paper.get("doi")
         title_key = _normalize_title(paper.get("title", ""))
@@ -206,7 +176,6 @@ def dedup_merge(openalex_results, ss_results):
         _add(paper, "semantic_scholar")
 
     return merged
-
 
 def main():
     if len(sys.argv) < 2:
@@ -235,7 +204,6 @@ def main():
 
     result = dedup_merge(openalex_results, ss_results)
     print(json.dumps(result, ensure_ascii=False))
-
 
 if __name__ == "__main__":
     main()

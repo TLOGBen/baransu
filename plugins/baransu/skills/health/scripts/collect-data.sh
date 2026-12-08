@@ -1,24 +1,8 @@
 #!/usr/bin/env bash
-# Collect agent configuration data for health audit.
-# Outputs labeled sections for each data source.
-# Run from any directory; uses pwd as the project root.
-# Provenance: ported from tw93/Waza skills/health (one-way port for baransu /health).
-#
-# Known failure modes (for interpreting (unavailable) output):
-#   jq not installed        -> conversation extract and signals print "(unavailable)"; treat as [INSUFFICIENT DATA]
-#   python3 not on PATH     -> MCP/hooks/allowedTools sections print "(unavailable)"; do not flag those areas
-#   settings.local.json absent -> hooks, MCP, allowedTools all show "(unavailable)"; normal for global-settings-only projects
-#   MEMORY.md / transcripts -> found by the "cwd" recorded in ~/.claude/projects/*/*.jsonl (needs python3); with no transcript left, memory falls back to a derived folder name only if it holds memory/, and the section says so
-#   Conversation scope      -> 2 most recent PREVIOUS .jsonl sampled (live session skipped); fewer than 2 = [LOW CONFIDENCE]
-#   MCP token estimate      -> assumes ~25 tools/server, ~200 tokens/tool; treat as directional, not precise
-#   project_files           -> non-git fallback walk can count .next/, __pycache__, .turbo/; the count is informational
 set -euo pipefail
 
 P=$(pwd)
 SETTINGS="$P/.claude/settings.local.json"
-# $1 is accepted and ignored so the documented "collect-data.sh auto deep" invocation keeps working; only $2 (mode) is read.
-# Modes: summary | deep | signals (prints only the conversation signals of the newest
-# BARANSU_SIGNAL_FILES previous conversations, default 2, then exits; the mistake-class pass in SKILL.md reads it).
 MODE="${2:-${BARANSU_HEALTH_MODE:-summary}}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ "${BARANSU_HEALTH_DEEP:-0}" = "1" ]; then
@@ -28,11 +12,6 @@ case "$MODE" in
   summary|deep|signals) ;;
   *) MODE="summary" ;;
 esac
-# Claude Code keeps a project's transcripts and memory in ~/.claude/projects/<folder>. Its naming rule
-# is undocumented, so the folder is found by the "cwd" the transcripts record (find_project_dir.py).
-# Transcripts get pruned while memory/ stays, so for memory only, a path no transcript matches falls
-# back to a folder name derived from the path, taken only if that folder exists and holds memory/.
-# Git Bash's pwd (/c/Users/x) is turned back into the native path first.
 native_path() {
   case "$1" in
     /*) if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; return; fi ;;
@@ -40,8 +19,6 @@ native_path() {
   printf '%s' "$1"
 }
 PROJECTS_ROOT="$HOME/.claude/projects"
-# find_project_dir [--memory] <path>...: "<full folder path><TAB><cwd|name>" for the first path that
-# has a folder; empty if none.
 find_project_dir() {
   local flag="" found=""
   if [ "${1:-}" = "--memory" ]; then flag="--memory"; shift; fi
@@ -51,7 +28,6 @@ find_project_dir() {
   [ -n "$found" ] && printf '%s' "$PROJECTS_ROOT/$found"
   return 0
 }
-# Memory belongs to the main repo: a worktree or a subfolder shares the main checkout's memory.
 MAIN_ROOT=""
 if common="$(git -C "$P" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; then
   MAIN_ROOT="$(dirname "$common")"
@@ -124,7 +100,6 @@ count_local_skills() {
 
 resolve_symlink() {
   readlink -f "$1" 2>/dev/null && return
-  # macOS fallback: resolve symlink chain manually
   local target="$1"
   local depth=0
   while [ -L "$target" ] && [ "$depth" -lt 32 ]; do
@@ -327,9 +302,6 @@ sample_jsonl_prefix() {
   ' "$file"
 }
 
-# Shared jq filter: collapse one transcript record to a single trimmed text
-# line, dropping meta and tool-result noise. Defined once and prepended to both
-# extract_* programs below so the flattening logic lives in exactly one place.
 JQ_FLATTEN='
     def flatten:
       if (.isMeta // false) or (.toolUseResult? != null) then
@@ -621,9 +593,6 @@ else
   echo "(none)"
 fi
 echo "=== GITIGNORE ==="
-# Only print a verdict when there is something committable: the file must
-# exist and the project must be a git repo, else a literal analyst turns the
-# baked-in alarm text into a false Critical.
 if [ ! -f "$SETTINGS" ]; then
   echo "settings.local.json: (file absent)"
 elif ! git -C "$P" rev-parse --git-dir >/dev/null 2>&1; then
@@ -666,7 +635,6 @@ print_conversation_file_listing
 echo "=== CONVERSATION SIGNALS ==="
 print_conversation_signals
 
-# Deep sections gate on MODE alone: deep already implies user-approved cost.
 if [ "$MODE" = "deep" ]; then
 echo "=== CONVERSATION EXTRACT ==="
 print_conversation_extract

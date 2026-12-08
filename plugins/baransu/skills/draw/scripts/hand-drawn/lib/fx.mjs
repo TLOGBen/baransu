@@ -1,13 +1,5 @@
-// fx.mjs — game-feel effects, all pure functions of time (seeded, no state between frames).
-//   hit-stop:      const tw = timeWarp(STOPS); g = tw.game(t) (freezes on contacts); tw.real(g) for sound cues
-//   screen shake:  const [dx, dy] = shake(t, [[t0, amp], ...])
-//   particles:     sparks / debris / dust / confetti / rising embers bursting at t0
-//   impact:        ring(), flashAlpha(), comicText(), floatText(), afterimages via a draw callback
-//   shapes:        starburst() (rounded-ray spark), heart(), speed lines are in core.mjs
 import { clamp, lerp, eOut, eIn, eBack, rng, hash, ellipse, stroke, fill, line, at, poly, INK } from "./core.mjs";
 
-// ---------------------------------------------------------------- hit-stop: game time freezes briefly on contact
-// stops: [[gameTime, duration], ...] in GAME time. game(t) maps real -> game; real(g) maps game -> real.
 export function timeWarp(stops) {
   const S = [...stops].sort((a, b) => a[0] - b[0]);
   return {
@@ -16,15 +8,12 @@ export function timeWarp(stops) {
     frozen(t) { let acc = 0; for (const [s, d] of S) { if (t < s + acc) break; if (t < s + acc + d) return true; acc += d; } return false; },
   };
 }
-// ---------------------------------------------------------------- screen shake: decaying, deterministic
 export function shake(t, events, dur = .45) {
   let x = 0, y = 0;
   for (const [t0, amp] of events) { const d = t - t0; if (d < 0 || d > dur) continue; const k = Math.exp(-d * 9) * amp;
     x += Math.sin(d * 97 + t0) * k; y += Math.cos(d * 83 + t0 * 3) * k * .8; }
   return [x, y];
 }
-// ---------------------------------------------------------------- particles
-// kind: "spark" (streaks), "debris" (tumbling chunks), "dust" (puffs), "confetti", "ember" (rising glow)
 export function burstParticles(ctx, t, t0, x, y, o = {}) {
   const d = t - t0, { n = 14, speed = 520, life = .6, gravity = 900, colors = ["#FFD35A", "#FFF3C4", "#F28C28"], size = 8, kind = "spark", seed = 1, spread = Math.PI * 2, dir = -Math.PI / 2 } = o;
   if (d < 0 || d > life * 1.6) return;
@@ -42,25 +31,20 @@ export function burstParticles(ctx, t, t0, x, y, o = {}) {
     ctx.restore();
   }
 }
-// dust puff at the feet on landing (two clouds sliding out sideways)
 export function landDust(ctx, t, t0, x, y, s = 1, color = "rgba(214,190,150,.85)") {
   const d = t - t0; if (d < 0 || d > .5) return; const k = eOut(d / .5), a = 1 - d / .5;
   ctx.save(); ctx.globalAlpha *= a; for (const sg of [-1, 1]) for (let i = 0; i < 3; i++) { const px = x + sg * (30 + k * (70 + i * 30)) * s, py = y - (6 + i * 7) * s - k * 10 * s, r = (16 + i * 5) * s * (1 - .3 * k);
     ellipse(ctx, px, py, r, r * .75); fill(ctx, color); ellipse(ctx, px, py, r, r * .75); stroke(ctx, 1.6, "rgba(90,70,50,.5)"); } ctx.restore();
 }
-// expanding shock ring
 export function ring(ctx, t, t0, x, y, r1 = 160, { dur = .35, w = 10, color = "#FFF3C4", squash = 1 } = {}) {
   const d = t - t0; if (d < 0 || d > dur) return; const k = eOut(d / dur);
   ctx.save(); ctx.globalAlpha *= 1 - d / dur; ctx.beginPath(); ctx.ellipse(x, y, Math.max(1, r1 * k), Math.max(1, r1 * k * squash), 0, 0, Math.PI * 2); ctx.lineWidth = w * (1 - k * .7); ctx.strokeStyle = color; ctx.stroke(); ctx.restore();
 }
-// full-frame (or local) white flash intensity after a hit
 export const flashAlpha = (t, t0, dur = .12) => (t < t0 || t > t0 + dur) ? 0 : 1 - (t - t0) / dur;
-// radial impact spikes (comic "pow" star) behind a word
 export function impactStar(ctx, x, y, r, n = 12, color = "#FFD35A", rot = 0) {
   const P = []; for (let i = 0; i < n * 2; i++) { const a = rot + i / (n * 2) * Math.PI * 2, rr = i % 2 ? r * .55 : r * (1 + .12 * hash(i)); P.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); }
   poly(ctx, P); fill(ctx, color); poly(ctx, P); stroke(ctx, 4);
 }
-// comic word that slams in over an impact star and holds, e.g. "POW!", "HIT!", "K.O."
 export function comicText(ctx, t, t0, x, y, str, { size = 90, dur = .7, color = "#FFFFFF", star = "#FFD35A", rot = -.12, font = "sans-serif" } = {}) {
   const d = t - t0; if (d < 0 || d > dur) return; const k = eBack(clamp(d / .16), 2.6), out = 1 - clamp((d - dur + .15) / .15);
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(k * out, k * out);
@@ -68,17 +52,14 @@ export function comicText(ctx, t, t0, x, y, str, { size = 90, dur = .7, color = 
   ctx.font = `${size}px "${font}"`; ctx.textAlign = "center"; ctx.lineJoin = "round"; ctx.lineWidth = size * .16; ctx.strokeStyle = INK; ctx.strokeText(str, 0, 0); ctx.fillStyle = color; ctx.fillText(str, 0, 0);
   ctx.restore();
 }
-// a number or word that pops and floats up, e.g. "+100", "-12"
 export function floatText(ctx, t, t0, x, y, str, { size = 44, color = "#FFFFFF", dur = .8, rise = 90, font = "sans-serif" } = {}) {
   const d = t - t0; if (d < 0 || d > dur) return; const k = eBack(clamp(d / .15), 2), a = 1 - clamp((d - dur * .6) / (dur * .4));
   ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y - eOut(d / dur) * rise); ctx.scale(k, k); ctx.font = `${size}px "${font}"`; ctx.textAlign = "center"; ctx.lineJoin = "round";
   ctx.lineWidth = size * .18; ctx.strokeStyle = INK; ctx.strokeText(str, 0, 0); ctx.fillStyle = color; ctx.fillText(str, 0, 0); ctx.restore();
 }
-// afterimages: call draw(ctx, gamePastTime, alpha) for a few earlier moments (dashes, fast flips)
 export function afterimages(ctx, g, draw, { n = 4, gap = .035, alpha = .35, tint = null } = {}) {
   for (let i = n; i >= 1; i--) { ctx.save(); ctx.globalAlpha *= alpha * (1 - i / (n + 1)); draw(ctx, g - i * gap, i); ctx.restore(); }
 }
-// a rounded-ray spark: the special-attack projectile, pickups, stars
 export function starburst(ctx, x, y, r, { rays = 10, color = "#D97757", inner = .4, rot = 0, glow = 0, outline = true } = {}) {
   if (glow > 0) { const g = ctx.createRadialGradient(x, y, r * .2, x, y, r * 2.2); g.addColorStop(0, `rgba(255,190,120,${.7 * glow})`); g.addColorStop(1, "rgba(255,190,120,0)"); ctx.fillStyle = g; ctx.fillRect(x - r * 2.2, y - r * 2.2, r * 4.4, r * 4.4); }
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot);

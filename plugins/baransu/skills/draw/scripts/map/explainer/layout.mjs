@@ -1,7 +1,3 @@
-/** Order-preserving twelve-column packing. Explicit spans never change.
- * A panel may shrink from its preferred width to its minimum to finish the current row,
- * so a wide panel does not strand the conclusion on a row of its own.
- */
 export function layoutExplainerPanels(document, diagrams = {}) {
   const contentSize = value => typeof value === 'string' ? Array.from(value).length : Array.isArray(value) ? value.reduce((n,v)=>n+contentSize(v),0) : value && typeof value === 'object' ? Object.entries(value).filter(([key])=>!['id','type','span','target','source','diagramType','path','url','revision'].includes(key)).reduce((n,[,v])=>n+contentSize(v),0) : 0;
   const widths = block => {

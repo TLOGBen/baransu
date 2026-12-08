@@ -1,11 +1,3 @@
-// chiptune.mjs — an original video-game soundtrack synthesised in code: pulse-wave lead and arpeggio,
-// triangle bass, noise hats/snare, a pitch-drop kick. Sections are placed on absolute times so the music
-// can turn with the picture (level → alarm → boss → fanfare → outro).
-//
-//   node chiptune.mjs out.wav --dur 30 --bpm 150 --sections "level:0-13.5,alarm:13.5-15,boss:15-24,fanfare:24-26.6,outro:26.6-30"
-//
-// section kinds: level (major, bouncy), alarm (pulsing low bass + siren blip), boss (minor, driving 16ths),
-// fanfare (rising arpeggio to a held chord), outro (soft arpeggio, ends on a chord), silence
 import fs from "node:fs";
 
 const A = process.argv, opt = (k, d) => A.includes(k) ? A[A.indexOf(k) + 1] : d;
@@ -25,10 +17,9 @@ function hat(t0, amp = .12, len = .04) { const s0 = Math.round(t0 * SR), n = Mat
 function snare(t0, amp = .3) { const s0 = Math.round(t0 * SR), n = Math.round(.14 * SR); for (let i = 0; i < n; i++) add(s0 + i, (noise() * .8 + Math.sin(2 * Math.PI * 190 * i / SR) * .4) * amp * Math.exp(-i / SR * 22)); }
 function kick(t0, amp = .6) { const s0 = Math.round(t0 * SR), n = Math.round(.2 * SR); let ph = 0; for (let i = 0; i < n; i++) { const tt = i / SR; ph += (48 + 110 * Math.exp(-tt * 35)) / SR; add(s0 + i, Math.sin(ph * 2 * Math.PI) * amp * Math.exp(-tt * 14)); } }
 
-// C major level loop: C G Am F. Melody in 8th-note slots (null = rest, "-" = hold previous)
 const LEVEL_CH = [[48, 52, 55], [43, 47, 50], [45, 48, 52], [41, 45, 48]];
 const LEVEL_MEL = [[76, "-", 79, "-", 84, "-", 83, 81], [79, "-", 74, "-", 79, 81, 83, "-"], [81, "-", 76, "-", 84, "-", 83, 81], [77, 79, 81, "-", 84, "-", 81, null]];
-const BOSS_CH = [[45, 48, 52], [41, 45, 48], [43, 47, 50], [40, 44, 47]];   // Am F G E
+const BOSS_CH = [[45, 48, 52], [41, 45, 48], [43, 47, 50], [40, 44, 47]];
 const BOSS_MEL = [[69, 72, 76, 72, 81, 76, 72, 76], [65, 69, 72, 69, 77, 72, 69, 72], [67, 71, 74, 71, 79, 74, 71, 74], [68, 71, 76, 71, 80, 76, 71, 76]];
 
 function level(a, b) {

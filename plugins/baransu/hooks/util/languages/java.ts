@@ -8,9 +8,7 @@ const TYPE = /^\s*public\s+(?:(?:final|abstract|sealed)\s+)*(?:class|interface|e
 export const java: Language = {
   id: 'java',
   exts: ['java'],
-  // import a.b.C; · import static a.b.C.m; · import a.b.*; · package a.b; · public class|interface|enum|record N
   lines: String.raw`^\s*(import\s+(static\s+)?[\w.]+(\.\*)?\s*;|package\s+[\w.]+\s*;|public\s+(final\s+|abstract\s+|sealed\s+)*(class|interface|enum|record)\s+\w)`,
-  /** `import a.b.C;` → a.b.C; `import a.b.*;` → a.b.*; `import static a.b.C.m;` → a.b.C; package → declare. */
   read(_path: string, line: string): readonly SourceFact[] {
     const i = IMPORT.exec(line)
     if (i) {
@@ -23,10 +21,6 @@ export const java: Language = {
     const t = TYPE.exec(line)
     return t ? [{ kind: 'export', name: t[1] }] : []
   },
-  /**
-   * `a.b.C` → the file declaring package a.b named C.java; `a.b.*` → every file declaring a.b; a nested
-   * `a.b.C.D` walks up to a.b.C. Same-package references need no import and are not edges (design: traps).
-   */
   resolve(spec: string, from: string, tree: TreeView): readonly string[] {
     if (spec.endsWith('.*')) return (tree.declared.get(spec.slice(0, -2)) ?? []).filter(f => f !== from)
     const segs = spec.split('.')
@@ -37,7 +31,6 @@ export const java: Language = {
     }
     return []
   },
-  /** `import <package>.<Class>;` or `import <package>.*;`, from ownFacts' package and the file's stem. */
   importerPattern(path: string, ownFacts: readonly SourceFact[]): string | null {
     const pkg = ownFacts.find(f => f.kind === 'declare')
     if (!pkg || pkg.kind !== 'declare') return null

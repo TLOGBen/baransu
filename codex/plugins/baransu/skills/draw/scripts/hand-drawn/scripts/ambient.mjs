@@ -1,7 +1,3 @@
-// ambient.mjs — an original ambient bed synthesised in code: slow detuned pads (Dmaj9 → Bm7 → Gmaj7 → A6sus),
-// a sparse pentatonic bell line, and filtered wind. For loops and "art" pieces: no drums, no hook.
-//   node ambient.mjs out.wav --dur 30 --bar 7.5 --wind .25
-// The last bar resolves back to the first chord so a 30 s file with --bar 7.5 loops cleanly.
 import fs from "node:fs";
 const A = process.argv, opt = (k, d) => A.includes(k) ? A[A.indexOf(k) + 1] : d;
 const OUT = A[2] && !A[2].startsWith("--") ? A[2] : "ambient.wav";

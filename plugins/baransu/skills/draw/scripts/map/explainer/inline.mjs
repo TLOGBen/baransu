@@ -1,4 +1,3 @@
-/** The explainer's deliberately small inline language; never an HTML escape hatch. */
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const identifier = /^[\p{L}\p{N}_-]+$/u;
@@ -29,7 +28,6 @@ function referenceFor(href) {
   return null;
 }
 
-/** Returns tokens and references, with offsets for validation and actionable diagnostics. */
 export function parseInline(value, options = {}) {
   const text = String(value ?? '');
   const references = [], diagnostics = [];
@@ -121,7 +119,6 @@ function inlineError(diagnostics) {
   return error;
 }
 
-/** Safely render the same parsed language used by semantic validation. */
 export function renderInline(value, context = {}) {
   const parsed=parseInline(value,context);
   if (parsed.diagnostics.length) throw inlineError(parsed.diagnostics);

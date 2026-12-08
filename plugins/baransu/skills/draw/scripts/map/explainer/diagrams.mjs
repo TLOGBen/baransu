@@ -63,9 +63,6 @@ function duplicateCheck(items, context, kind) {
   }
 }
 
-// Estimated native workflow canvas width for a column assignment: the widest node per column plus the
-// column gaps, which widen for edge labels. Measured within about 10% of real canvases. The native gate
-// projects 8px edge labels onto a 930px reader, so 1240px is the hard limit; this keeps a margin.
 const READABLE_WORKFLOW_WIDTH = 1100;
 function workflowWidth(nodes, edges) {
   const columns = Math.max(...nodes.map(node => node.col)) + 1;
@@ -75,8 +72,6 @@ function workflowWidth(nodes, edges) {
   return widest.reduce((sum, width) => sum + width, 0) + gaps.reduce((sum, gap) => sum + gap, 0) + 80;
 }
 
-// Placement supplies native grid/lane hints only. Native renderers own sizing,
-// ports, routes, labels, and all quality validation.
 function rankedPlacement(nodes, edges) {
   const ids = new Set(nodes.map(node => node.id));
   const incoming = new Map(nodes.map(node => [node.id, 0]));
@@ -93,8 +88,6 @@ function rankedPlacement(nodes, edges) {
     }
   };
   for (let cursor = 0; cursor < queue.length; cursor++) visit(queue[cursor]);
-  // A cyclic remainder stays a deterministic separate row; no authored edge is
-  // dropped or converted into an invented forward relation.
   const nextRow = new Map();
   return nodes.map(node => {
     const col = rank.has(node.id) && incoming.get(node.id) === 0 ? rank.get(node.id) : 0;
@@ -104,7 +97,6 @@ function rankedPlacement(nodes, edges) {
   });
 }
 
-/** Compile a small author shorthand into an existing native Archify model. */
 export function compileExplainerDiagram(diagramType, rows, { title, id, line = 1, quality = 'showcase' } = {}) {
   const context = { line, pointer: '/', id, diagramType, rowMap: {}, subject: { diagram: id, diagramType } };
   if (!TYPES.has(diagramType)) fail(context, 'diagram-type', 'Unknown native diagram type.', 'sequence');
@@ -152,7 +144,6 @@ export function compileExplainerDiagram(diagramType, rows, { title, id, line = 1
       spec.participants.push(actor); byId.set(actor.id, actor); aliases.set(label, actor.id);
       return actor.id;
     };
-    // "phase | label" rows open a labelled band over the messages that follow, up to the next phase.
     const phases = [];
     for (const entry of entries.filter(entry => !entry.parts[0].startsWith('actor '))) {
       if (entry.parts[0] === 'phase') { expect(entry, 2, 2, 'phase | TCP handshake'); phases.push({ label: entry.parts[1], first: spec.messages.length, context: entry.context }); continue; }
@@ -187,11 +178,8 @@ export function compileExplainerDiagram(diagramType, rows, { title, id, line = 1
         else expect(entry, 2, 3, 'api | API | backend');
         context.rowMap[`/${diagramType === 'architecture' ? 'components' : 'nodes'}/${nodes.length}`] = entry.context.line;
         const node = { id: safeId(entry.parts[0], entry.context), label: entry.parts[1], type: entry.parts[2] || 'backend' };
-        // Wide enough that the label stays centred between the corner icon and the opposite edge;
-        // a narrower node drops the label below the icon, out of line with its neighbours.
         const labelWidth = Math.ceil(Math.max(textUnits(node.label) * 6.8 + 12, minimumNodeTextWidth(node.label, 11) + 2 * (SEMANTIC_SIGIL_FOOTPRINT + 2)));
         if (diagramType === 'workflow' && labelWidth > 92) node.width = labelWidth;
-        // A question is a decision point: the native decision mark tells it apart from a step.
         if (diagramType === 'workflow' && /[?？]$/u.test(node.label)) node.icon = 'decision';
         if (entry.parts[3]) nodeLanes.set(node.id, { lane: safeId(entry.parts[3], entry.context), context: entry.context });
         nodes.push(node);
@@ -203,8 +191,6 @@ export function compileExplainerDiagram(diagramType, rows, { title, id, line = 1
       const cols = Math.max(1, ...placed.map(node => node.col + 1));
       if (cols > 12) fail(context, 'diagram-shorthand-limit', 'This architecture needs more than twelve native grid columns.', 'Use native JSON with explicit component positions.');
       const fitWidth = node => Math.ceil(textUnits(node.label) * 6.6 + 16);
-      // Order each column by where its upstream nodes sit, then centre it against the tallest column,
-      // so a hub sits between the nodes it connects instead of on the first row.
       const height = Math.max(...Array.from({ length: cols }, (_, col) => placed.filter(node => node.col === col).length));
       const rowOf = new Map();
       for (let col = 0; col < cols; col++) {
@@ -221,9 +207,6 @@ export function compileExplainerDiagram(diagramType, rows, { title, id, line = 1
       const first = lanes.keys().next().value;
       const order = [...lanes.keys()];
       const ranked = [...placed].sort((a, b) => a.col - b.col || a.row - b.row).map(({ row, col, ...node }) => ({ ...node, lane: nodeLanes.get(node.id)?.lane || first }));
-      // Prefer, in order: one row with phase labels above it; phase rows that step down so each hand-off
-      // edge drops straight; phase rows that each restart at the left. Take the first that stays within
-      // the readable width, since a wider canvas shrinks its edge labels below the native text floor.
       const row = [...ranked].sort((a, b) => order.indexOf(a.lane) - order.indexOf(b.lane));
       const used = [...lanes.values()].filter(lane => ranked.some(node => node.lane === lane.id));
       const sizes = used.map(lane => ranked.filter(node => node.lane === lane.id).length);
@@ -233,7 +216,6 @@ export function compileExplainerDiagram(diagramType, rows, { title, id, line = 1
         return ranked.map(node => { const col = nextCol.get(node.lane); nextCol.set(node.lane, col + 1); return { ...node, col }; });
       };
       const single = row.map(({ lane, ...node }, col) => ({ ...node, lane: 'flow', col }));
-      // Grouping by phase keeps the flow order only when each phase is one stretch of the flow.
       const inOrder = ranked.every((node, i) => i === 0 || order.indexOf(node.lane) >= order.indexOf(ranked[i - 1].lane));
       const candidates = [
         ...(inOrder && ranked.length <= 6 && placed.every(node => node.row === 0) ? [{ nodes: single, single: true }] : []),
@@ -249,9 +231,6 @@ export function compileExplainerDiagram(diagramType, rows, { title, id, line = 1
       if (spec.nodes.some(node => node.col > 5)) fail(context, 'diagram-shorthand-limit', 'A workflow lane holds at most six nodes.', 'Split the process into another lane.');
       spec.edges = edges;
     } else {
-      // A process too wide for one readable row wraps by columns into stacked bands, keeping each
-      // band's branch rows, and steps each band down under the end of the previous one where six
-      // columns allow, the same way declared phases do.
       const fits = laid => laid.every(node => node.col <= 5) && workflowWidth(laid, edges) <= READABLE_WORKFLOW_WIDTH;
       let wrapped;
       if (!fits(placed)) {
@@ -444,14 +423,11 @@ async function nativeProcess(script, args, options, context, reason) {
   }
 }
 
-/** Freeze native diagrams, validate, render, and check without a per-child browser gate. */
 export async function prepareExplainerDiagrams(document, { repoRoot, baseDir, quality = 'showcase', sourceMap, sourcePath } = {}) {
   const diagrams = Object.create(null), dependencies = [], blocks = [];
   for (const [panelIndex, panel] of (document.panels || []).entries()) {
     for (const [blockIndex, block] of (panel.blocks || []).entries()) if (block.type === 'diagram') blocks.push({ block, pointer: `/panels/${panelIndex}/blocks/${blockIndex}`, panelId: panel.id });
   }
-  // Legacy flat draft shapes are accepted only as adapter inputs; canonical
-  // explainer validation remains the parent pipeline's responsibility.
   for (const [blockIndex, block] of (document.blocks || []).entries()) if (block.type === 'diagram') blocks.push({ block, pointer: `/blocks/${blockIndex}` });
   for (const entry of blocks) {
     const { block, pointer, panelId } = entry, context = { pointer, panelId, sourceMap, sourcePath, id: block.id, diagramType: block.diagramType };
@@ -471,9 +447,6 @@ export async function prepareExplainerDiagrams(document, { repoRoot, baseDir, qu
     const temporary = createOwnedTempDirectory('archify-explainer-diagram-');
     try {
       const output = path.join(temporary.path, 'diagram.html'), input = path.join(temporary.path, 'diagram.json');
-      // Inline diagrams belong to the explainer's reading context. Keep the
-      // original author bytes frozen; apply inheritance only to native render
-      // input. Referenced standalone specs retain their own locale defaults.
       const inheritedLocale = block.spec !== undefined && original.meta?.locale === undefined && document.meta?.locale !== undefined
         ? { locale: document.meta.locale } : {};
       const spec = { ...original, meta: { ...original.meta, ...inheritedLocale, output: 'diagram.html', quality_profile: quality } };
@@ -490,7 +463,6 @@ export async function prepareExplainerDiagrams(document, { repoRoot, baseDir, qu
       if (!svgMatch) fail(context, 'diagram-svg', 'The native renderer produced no primary semantic SVG.', 'Use a supported native diagram renderer.');
       const canonicalSvg = svgMatch[0], semantic = semanticOf(canonicalSvg);
       const svg = changesPreview(canonicalSvg, block.changes, semantic, context);
-      // Preview styles are derived from html at render time; storing them again would double the page.
       diagrams[block.id] = { diagramType: block.diagramType, spec: original, html, svg, sha256: hash(bytes), bytes: bytes.length,
         specification: freezeBytes(originalBytes), checks: { validate: { ok: true }, render: { ok: true }, check }, semantic,
         ...(block.changes ? { changes: block.changes.map(change => ({ ...change })) } : {}) };
@@ -499,7 +471,6 @@ export async function prepareExplainerDiagrams(document, { repoRoot, baseDir, qu
   return { diagrams, dependencies };
 }
 
-/** Resolve a reference against the actual native SVG graph, including real routes. */
 export function validateExplainerDiagramTarget(diagrams, target, { sourceMap, sourcePath, pointer = '/', line = 1 } = {}) {
   const context = { sourceMap, sourcePath, pointer, line };
   const diagram = diagrams?.[target?.diagram];

@@ -126,7 +126,6 @@ function midStatic() {
   put({ name: "stand.index", layer: "mid", at: [c * 48, s * 48, PLATE_Z1], svg: `<g data-mat="brass">${wedgeSvg}</g>`, shapes: [A.extruded(wedge, PLATE_Z1, 3)] });
 }
 
-
 export const T = turning(P, { recorder: R });
 const dial = T.group("dial", { turn: { pivot: [0, 0] } });
 const wheel = T.group("wheel", { turn: { pivot: WHEEL_AT } });

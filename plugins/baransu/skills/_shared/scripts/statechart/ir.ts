@@ -144,7 +144,7 @@ export type View = {
   group?: (vars: Vars) => unknown;
   colors?: { [group: string]: string };
   title?: string;
-  rules?: { [rule: string]: string }; // baransu: the reader's words for each rule
+  rules?: { [rule: string]: string };
 };
 
 export const checked = Symbol("checked");
@@ -235,7 +235,7 @@ export type Chart = {
   inside: number;
   quiet: number;
   colors: { [group: string]: string };
-  rules: { [rule: string]: string }; // baransu
+  rules: { [rule: string]: string };
   paths: string[];
   loops: string[];
   lie?: string;

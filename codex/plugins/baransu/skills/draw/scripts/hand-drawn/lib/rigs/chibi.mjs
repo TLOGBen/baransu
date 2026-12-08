@@ -1,24 +1,3 @@
-// chibi.mjs — a big-head cartoon person with real joints (front / three-quarter view), built to be styled
-// into a specific character with a preset: hair, glasses, shirt, pocket, pants, shoes, skin.
-//
-// LOCAL SPACE: origin on the ground between the feet, y up negative. Height ≈ 310 × s px (head ≈ 40 %).
-//   chibi(ctx, x, groundY, s, pose, look)          look = a preset object (see HANIF_LOOK in the examples)
-// pose: {
-//   t          time (blinks, idle breathing)
-//   flip       mirror (faces the other way: head turn, pocket side)
-//   gait       walk/run phase (radians); omit to stand.  run: true = bigger stride + arm swing
-//   air        airborne: knees tuck
-//   sq         squash (>1) / stretch (<1) about the feet
-//   rot        whole-body tilt about the hips
-//   armL/armR  [shoulder, elbow] degrees: 0 = hanging down, 90 = straight out sideways, 180 = straight up;
-//              elbow bends the forearm further the same way. Presets via arms: "rest" | "up" | "cheer" |
-//              "wave" | "pointR" | "pointL" | "hips" | "shrug" | "carry"
-//   holdR/holdL fn(ctx) drawn at that hand (a bag, a map, a coin)
-//   eyes       "neutral" | "happy" | "wide" | "closed" | "side" | "star"
-//   brows      "neutral" | "raised" | "worried" | "furrowed"
-//   mouth      "rest" | "smile" | "open" | "O" | "flat" | "frown" | "A" | "E" | "U" | "M"
-//   headTilt   radians; look [dx, dy] pupil offset; blush 0..1; sweat 0..1; flash 0..1
-// }
 import { clamp, lerp, rad, ellipse, stroke, fill, line, at, poly, smooth, rrect, INK } from "../core.mjs";
 
 export const ARM_PRESETS = {
@@ -29,7 +8,7 @@ export const ARM_PRESETS = {
 function shade(hex, k) { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(clamp(k > 0 ? v + (255 - v) * k : v * (1 + k), 0, 255))); return `rgb(${c.join(",")})`; }
 const O = (w = 4) => w;
 
-function limb(ctx, a, b, c, w1, w2, col, outline = 3.6) {    // two segments with round joints, outlined
+function limb(ctx, a, b, c, w1, w2, col, outline = 3.6) {
   line(ctx, [a, b, c], w1 + outline * 2, INK); line(ctx, [a, b], w1, col); line(ctx, [b, c], w2, col);
   ellipse(ctx, b[0], b[1], w1 / 2, w1 / 2); fill(ctx, col);
 }
@@ -42,51 +21,41 @@ export function chibi(ctx, x, y, s = 1, p = {}, L = {}) {
   if (!p.air) { ctx.save(); ctx.globalAlpha *= .22; ellipse(ctx, 0, 3, 70, 9); fill(ctx, "#2A1A10"); ctx.restore(); }
   if (p.rot) { ctx.translate(0, -95); ctx.rotate(p.rot); ctx.translate(0, 95); }
   const run = p.gait !== undefined, ph = p.gait || 0, amp = p.run ? 1 : .6;
-  // ---------------- legs
   for (const side of [-1, 1]) {
     const hip = [side * 20, -94], swing = run ? Math.sin(ph + (side > 0 ? Math.PI : 0)) : 0, lift = run ? Math.max(0, swing) : 0;
     let foot = [side * 26 + (run ? swing * 10 * amp : 0), -lift * 26 * amp], knee;
     if (p.air) { foot = [side * 30, -34]; knee = [side * 34, -62]; }
     else knee = [lerp(hip[0], foot[0], .5) + side * (4 + lift * 10), lerp(hip[1], foot[1], .5) - lift * 8];
     limb(ctx, hip, knee, [foot[0], foot[1] - 12], 30, 27, pants);
-    // sneaker: black upper, white sole and toe, laces
     at(ctx, foot[0] + side * 6, foot[1] - 8, 1, 0, () => { const S = rrect(-26, -12, 52, 22, 10); poly(ctx, S); fill(ctx, shoe); poly(ctx, S); stroke(ctx, 3.4);
       poly(ctx, rrect(-26, 4, 52, 7, 3)); fill(ctx, "#F4F4F2"); stroke(ctx, 2.4); for (const lx of [-6, 3]) line(ctx, [[lx - 5, -6], [lx + 5, -2]], 2.4, "#F4F4F2"); });
-    // rolled pant cuff
     poly(ctx, rrect(foot[0] - 17, foot[1] - 24, 34, 9, 3)); fill(ctx, shade(pants, .15)); stroke(ctx, 2.6);
   }
-  // ---------------- arms behind the torso edge are drawn after it; compute first
   const preset = ARM_PRESETS[p.arms || "rest"] || ARM_PRESETS.rest;
   let aL = p.armL || preset[0], aR = p.armR || preset[1];
   if (run && !p.armL && !p.armR && (!p.arms || p.arms === "rest")) { const sw = Math.sin(ph) * 32 * amp; aL = [18 + sw, 70]; aR = [18 - sw, 70]; }
   if (p.arms === "wave") aR = [145 + Math.sin(t * 12) * 18, 30];
-  // ---------------- torso: shirt with collar, placket, buttons, pocket + pen, rolled hem
   const T = [[-52, -172], [52, -172], [60, -120], [64, -86], [-64, -86], [-60, -120]];
-  poly(ctx, [[-30, -94], [30, -94], [34, -80], [-34, -80]]); fill(ctx, pants);                           // belt line under the shirt
+  poly(ctx, [[-30, -94], [30, -94], [34, -80], [-34, -80]]); fill(ctx, pants);
   smooth(ctx, T); fill(ctx, shirt); ctx.save(); smooth(ctx, T); ctx.clip(); ellipse(ctx, 50, -110, 34, 70); fill(ctx, shade(shirt, -.08)); ctx.restore(); smooth(ctx, T); stroke(ctx, 3.8);
   line(ctx, [[0, -166], [0, -88]], 2.4); for (const by of [-150, -130, -110]) { ellipse(ctx, 6, by, 2.6, 2.6); stroke(ctx, 2); }
   const pocketX = p.flip ? -34 : 30;
   if (L.pocket) { const Pk = [[pocketX - 16, -150], [pocketX + 16, -150], [pocketX + 16, -126], [pocketX, -118], [pocketX - 16, -126]]; poly(ctx, Pk); fill(ctx, L.pocket); poly(ctx, Pk); stroke(ctx, 2.8);
     if (L.pen) { poly(ctx, rrect(pocketX - 2, -166, 7, 22, 3)); fill(ctx, L.pen); stroke(ctx, 2.2); } }
-  // collar
   for (const side of [-1, 1]) { const C = [[0, -168], [side * 26, -176], [side * 30, -160], [side * 8, -154]]; poly(ctx, C); fill(ctx, shirt); poly(ctx, C); stroke(ctx, 3); }
-  // ---------------- arms
   const arm = (side, [sh, el], hold) => {
     const S = [side * 50, -164], d1 = dirFrom(sh, side), E = [S[0] + d1[0] * 40, S[1] + d1[1] * 40], d2 = dirFrom(sh + el, side), Hn = [E[0] + d2[0] * 38, E[1] + d2[1] * 38];
-    // sleeve (rolled at the elbow), forearm skin, hand
     line(ctx, [S, E], 30 + 7.2, INK); line(ctx, [S, E], 30, shirt); ellipse(ctx, E[0], E[1], 17, 17); fill(ctx, shirt); stroke(ctx, 3);
     line(ctx, [E, Hn], 22 + 7, INK); line(ctx, [E, Hn], 22, skin); ellipse(ctx, E[0], E[1], 14, 14); fill(ctx, shirt);
     ellipse(ctx, Hn[0], Hn[1], 15, 15); fill(ctx, skin); stroke(ctx, 3.2); line(ctx, [[Hn[0] - side * 4, Hn[1] - 6], [Hn[0] + side * 2, Hn[1] + 2]], 1.6, "rgba(140,90,50,.7)");
     if (hold) at(ctx, Hn[0], Hn[1], 1, 0, () => hold(ctx));
   };
   arm(-1, aL, p.flip ? p.holdR : p.holdL); arm(1, aR, p.flip ? p.holdL : p.holdR);
-  // ---------------- head
   ctx.save(); ctx.translate(0, -176); ctx.rotate(p.headTilt || 0); ctx.translate(0, -58);
-  ellipse(ctx, 0, 12, 12, 12); fill(ctx, skin);                                                          // neck
+  ellipse(ctx, 0, 12, 12, 12); fill(ctx, skin);
   for (const side of [-1, 1]) { ellipse(ctx, side * 64, 4, 13, 17); fill(ctx, skin); stroke(ctx, 3.4); ellipse(ctx, side * 64, 4, 5, 8); fill(ctx, shade(skin, -.15)); }
   const F = [[-62, -20], [-58, 20], [-40, 44], [0, 56], [40, 44], [58, 20], [62, -20], [40, -52], [0, -60], [-40, -52]];
   smooth(ctx, F); fill(ctx, skin); ctx.save(); smooth(ctx, F); ctx.clip(); ellipse(ctx, 0, 60, 70, 22); fill(ctx, shade(skin, -.07)); ctx.restore(); smooth(ctx, F); stroke(ctx, 3.8);
-  // hair: a messy spiky mass (irregular tufts, swept a little to one side), down to the ears, choppy fringe
   const Hr = [[-66, 6], [-70, -18]]; const spikes = L.spikes || 22;
   for (let i = 0; i <= spikes; i++) { const u = i / spikes, a = Math.PI * (1.08 + u * .84), jit = Math.sin(i * 12.9898) * 43758.5453, j = jit - Math.floor(jit);
     const valley = 80 + 4 * Math.sin(i * 1.7), tip = 93 + 11 * j + (u > .3 && u < .7 ? 5 : 0), sw = .05 + .04 * j;
@@ -95,7 +64,6 @@ export function chibi(ctx, x, y, s = 1, p = {}, L = {}) {
   const fringe = [[60, -10], [50, 4], [42, -20], [30, -6], [22, -26], [10, -10], [0, -28], [-12, -12], [-22, -30], [-34, -10], [-44, -26], [-54, 0], [-60, -12]];
   poly(ctx, [...Hr, ...fringe]); fill(ctx, hair); poly(ctx, [...Hr, ...fringe]); stroke(ctx, 3.2);
   for (let i = 0; i < 9; i++) { const a = Math.PI * (1.15 + i * .085); line(ctx, [[Math.cos(a) * 40, -20 + Math.sin(a) * 36], [Math.cos(a + .06) * 86, -20 + Math.sin(a + .06) * 80]], 1.8, "rgba(255,255,255,.16)"); }
-  // brows, eyes, glasses, mouth
   const ey = 2, lk = p.look || [0, 0], bl = p.eyes === "closed" || (p.eyes !== "wide" && ((t + (L.blinkOffset || 0)) % 3.4) < .12);
   const brow = p.brows || "neutral";
   for (const side of [-1, 1]) { const bx = side * 26, by = -26; const k = brow === "raised" ? -8 : brow === "furrowed" ? 4 : 0, tilt = brow === "worried" ? side * -6 : brow === "furrowed" ? side * 6 : 0;

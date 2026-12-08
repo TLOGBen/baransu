@@ -145,7 +145,6 @@ const MARK_STYLES = {
 };
 
 export function mermaidLines(chart: Chart) {
-  // baransu: rule names in the reader's words, joined the Chinese way
   const named = (names: Iterable<string>) =>
     [...names].map((n) => chart.rules[n] ?? n).sort(byText).join("、");
   let next = 0;
@@ -198,7 +197,6 @@ export function mermaidLines(chart: Chart) {
           if (mark) for (const b of leaf.breaks) if (b.always) mark = "breaks";
           if (mark) for (const b of leaf.breaks) rules[mark].add(b.rule.name);
           if (mark) {
-            // baransu: a second line naming the rules this state breaks
             const always = new Set<string>();
             const some = new Set<string>();
             for (const b of leaf.breaks) (b.always ? always : some).add(b.rule.name);
@@ -223,7 +221,7 @@ export function mermaidLines(chart: Chart) {
   };
   let body: string[];
   if (chart.regions.length > 1) {
-    body = [`  state "同時" as all {`]; // baransu: Chinese
+    body = [`  state "同時" as all {`];
     for (const [i, r] of chart.regions.entries()) {
       if (i) body.push("    --");
       body.push(`    state "${esc(r.name, true)}" as r${i} {`);
@@ -235,7 +233,6 @@ export function mermaidLines(chart: Chart) {
   const legend: string[][] = [];
   for (const entry of [
     ...Object.entries(chart.colors),
-    // baransu: the legend in Chinese, with the reader's rule names
     [`會打破：${named(rules.breaks)}`, "breaks"],
     [`某些情況會打破：${named(rules.mayBreak)}`, "mayBreak"],
     [`通往出錯的最短路徑：${named(chart.paths)}`, "bugPath"],
@@ -248,7 +245,7 @@ export function mermaidLines(chart: Chart) {
   lines.push("stateDiagram-v2");
   if (chart.regions.length > 1) lines.push("  direction LR");
   if (legend.length) {
-    lines.push(`  state "圖例" as legend {`); // baransu: Chinese
+    lines.push(`  state "圖例" as legend {`);
     for (const [i, [text]] of legend.entries()) lines.push(`    lg${i}: ${esc(text)}`);
     lines.push("  }");
     for (const [i, [, cls]] of legend.entries()) lines.push(`  class lg${i} ${cls}`);

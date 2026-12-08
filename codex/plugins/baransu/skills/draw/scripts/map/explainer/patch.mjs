@@ -17,14 +17,12 @@ function embedded(html, id, input) {
   if(matches.length !== 1) fail('payload','The artifact must contain one original draft and prepared resource payload.',input,undefined,'Use an artifact produced by the formal explainer CLI.');
   try { return JSON.parse(matches[0][1]); } catch { fail('payload','Embedded draft payload is invalid.',input,undefined,'Rebuild the artifact from its original draft.'); }
 }
-/** Replace an authored stable panel while retaining immutable resources outside that panel. */
 export async function preparePanelPatch({artifactPath,panelId,replacementPath,repoRoot,quality,writingMode,expectedArtifact}) {
   const artifactBytes=fs.readFileSync(artifactPath);
   if(expectedArtifact && (artifactBytes.length!==expectedArtifact.bytes || createHash('sha256').update(artifactBytes).digest('hex')!==expectedArtifact.sha256)) fail('artifact-changed','The original artifact changed after validation.',artifactPath,panelId,'Finish other writes to the artifact and retry the panel patch.');
   const html = artifactBytes.toString('utf8');
   let previous;
   try { previous = unpackPageBundle(embedded(html,'archify-explainer-prepared',artifactPath)); } catch (error) { if (error.diagnostics) throw error; fail('payload','Embedded native diagram payload cannot be inflated.',artifactPath,panelId,'Rebuild the original artifact before patching.'); }
-  // The page names local files relative to itself; resolve them before reading or re-preparing.
   const near = value => typeof value === 'string' ? path.resolve(path.dirname(artifactPath), value) : value;
   const draft = {...previous,sourcePath:near(previous.sourcePath)};
   if(typeof draft.sourceText !== 'string' || draft.sourceText !== previous.sourceText
@@ -51,7 +49,6 @@ export async function preparePanelPatch({artifactPath,panelId,replacementPath,re
   if(JSON.stringify(expected)!==JSON.stringify(parsed.document)) fail('scope','The replacement changes content outside the selected panel.',replacementPath,panelId,'Replace only the target panel; preserve document metadata, sources and other panels.');
   const oldBlocks=new Map(oldParsed.document.panels[index].blocks.map(block=>[block.id,block]));
   const changed=parsed.document.panels[index].blocks.filter(block=>JSON.stringify(oldBlocks.get(block.id))!==JSON.stringify(block));
-  // Already verified immutable code excerpts remain usable after the original checkout disappears.
   const changedCodeIds=new Set(changed.filter(block=>block.type==='code' && typeof previous.preparedSources?.sources?.[block.source]?.text !== 'string').map(block=>block.source));
   const selectedQuality=quality || previous.quality || 'standard';
   const qualityChanged=selectedQuality !== previous.quality;
@@ -82,8 +79,6 @@ export async function preparePanelPatch({artifactPath,panelId,replacementPath,re
     for(const [pointer,location] of Object.entries(parsed.sourceMap)) if(pointer===originalPrefix || pointer.startsWith(`${originalPrefix}/`)) partialMap[`/sources/${partialIndex}${pointer.slice(originalPrefix.length)}`]=location;
   }
   const newSources=await resolveExplainerSources(partial,{...common,sourceMap:partialMap});
-  // A profile change needs fresh native validation for every child, including
-  // untouched panels. Frozen original specs keep this independent of old files.
   const diagramDocument=qualityChanged ? {...parsed.document,panels:parsed.document.panels.map(panel=>({...panel,blocks:panel.blocks.map(frozenDiagramInput)}))} : partial;
   const newDiagrams=await prepareExplainerDiagrams(diagramDocument,{...common,sourceMap:qualityChanged ? parsed.sourceMap : partialMap});
   newDiagrams.dependencies=newDiagrams.dependencies.map(entry=>{
@@ -110,7 +105,6 @@ export async function preparePanelPatch({artifactPath,panelId,replacementPath,re
   const localDependency=(entry,baseDir)=>({...entry,...(entry.kind==='repository'||entry.inline||!entry.path?{}:{path:path.resolve(baseDir,entry.path)})});
   const dependencies=[...(previous.dependencies||[]).filter(entry=>!preparedIds.has(dependencyKey(entry)) && (entry.kind!=='image'||imageIds.has(entry.id)) && (entry.kind!=='data'||dataChartIds.has(entry.id)) && (entry.kind!=='diagram-spec'||diagramIds.has(entry.id))).map(entry=>localDependency(entry,path.dirname(artifactPath))),
     ...newDependencies.map(entry=>localDependency(entry,common.baseDir))];
-  // Old dependencies are embedded immutable bytes. Only newly prepared resources are reread/verified.
   const bundle=rebindPreparedBundle({...previous,sourcePath:common.sourcePath,baseDir:common.baseDir,preparedSources,preparedDiagrams,dependencies,quality:selectedQuality,writingMode:writingMode || previous.writingMode || 'warn'},parsed);
   bundle.dependencies = dependencies.map(entry => ({...entry, retained: entry.retained===true || !preparedIds.has(dependencyKey(entry))}));
   return {bundle:rebindPreparedBundle(bundle,parsed),sourceText,sourcePath:draft.sourcePath || artifactPath,previousRevision:computeExplainerRevision(previous),previousSourceSha256:previous.source.sha256,panelId};

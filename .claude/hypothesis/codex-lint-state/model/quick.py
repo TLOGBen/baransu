@@ -5,7 +5,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
-
 def main():
     p = subprocess.run([sys.executable, "check.py"], cwd=HERE, capture_output=True, text=True,
                        encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
@@ -15,7 +14,6 @@ def main():
         return 0
     trouble = re.search(r"got=(error|timeout)\b|refused|Traceback", out)
     return 2 if trouble or "SOME RUNS NOT AS EXPECTED" not in out else 1
-
 
 if __name__ == "__main__":
     try:

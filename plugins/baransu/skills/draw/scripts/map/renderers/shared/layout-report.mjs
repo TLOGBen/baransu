@@ -1,5 +1,3 @@
-/** Serialize computed layout for dry-run / inspect (#9). */
-
 export function componentBox(c) {
   return {
     id: c.id,
@@ -49,8 +47,6 @@ export function connectionPath(conn, routed, labelAt) {
     label: conn.label ?? null,
     variant: conn.variant ?? 'default',
     route: conn.route ?? 'auto',
-    // These points are repair inputs: rounding a fractional port makes a
-    // reused waypoint diagonal relative to the actual endpoint.
     points: routed.points.map(([x, y]) => [x, y]),
     ...(labelAt ? { labelAt: labelAt.map(Math.round) } : {}),
   };

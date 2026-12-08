@@ -1,18 +1,5 @@
-// Read a Mermaid stateDiagram-v2 into one model, for charts the statechart program
-// writes and for charts a person draws.
-//
-// A state is named by its label path: the groups above it and its own label. A group
-// whose body holds `--` lines is a set of parallel regions; each child group is a region,
-// and the group itself is not part of the path. Each step is { from, to, label, when },
-// with from and to as label-path keys. A person's chart may also carry rules
-// (`%% never NAME: A & B -- sentence`) and guards (`%% when ID, ID` or `%% when not ID, ID`
-// on the line right after a step). The legend group is skipped.
-
 export const SEP = " › ";
 
-// The statechart program writes each character outside its safe set as `#<code point>;`
-// and may join two characters with U+2060. decode() gives the words back; encode() writes
-// new words the same way, so a merged chart stays valid Mermaid.
 export const decode = (s) => s.replace(/#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replaceAll("⁠", "");
 const SAFE = /^[\p{L}\p{N} !'()+,\-./=?[\]"_|@{}:\\^%<>]$/u;
 export const encode = (s) => [...s].map((c) => (SAFE.test(c) ? c : `#${c.codePointAt(0)};`)).join("");
@@ -22,7 +9,6 @@ export function parseChart(text) {
   const title = (text.match(/^title: (.*)$/m) || [])[1];
   const titleText = title ? decode(title.startsWith('"') ? JSON.parse(title) : title) : undefined;
 
-  // Pass 1: which groups hold `--` at their own level (region containers).
   const containers = new Set();
   {
     const stack = [];
@@ -34,13 +20,12 @@ export function parseChart(text) {
     }
   }
 
-  const caption = new Map(); // id -> label
-  const kinds = new Map(); // id -> { path: [...], region }
-  const stack = []; // { id, title, container, region }
+  const caption = new Map();
+  const kinds = new Map();
+  const stack = [];
   const steps = [];
   const starts = [];
   const classes = [];
-  const nevers = [];
   const order = [];
   const regions = [];
   let inLegend = false;
@@ -54,10 +39,8 @@ export function parseChart(text) {
     }
     return { path, region };
   };
-  // The first label a state gets is its name; a later one (the program's 「打破 R1」 line)
-  // is a note under it, so it never changes which state it is.
   const labelled = new Set();
-  const notes = new Map(); // id -> [extra lines]
+  const notes = new Map();
   const declare = (id, label) => {
     if (label !== undefined) label = decode(label);
     if (label !== undefined && labelled.has(id)) {
@@ -92,16 +75,6 @@ export function parseChart(text) {
       continue;
     }
     if (inLegend || line === "--") continue;
-    if ((m = line.match(/^%% never (\S+?):\s*(.+?)\s+--\s+(.+)$/))) {
-      nevers.push({ name: m[1], parts: m[2].split("&").map((s) => s.trim()), sentence: m[3] });
-      continue;
-    }
-    if ((m = line.match(/^%% when (not )?(.+)$/))) {
-      const last = steps[steps.length - 1];
-      if (last) last.when = { not: Boolean(m[1]), ids: m[2].split(",").map((s) => s.trim()) };
-      continue;
-    }
-    if (line.startsWith("%%")) continue;
     if ((m = line.match(/^state "(.*)" as (\w+)$/))) { declare(m[2], m[1]); continue; }
     if ((m = line.match(/^\[\*\] --> (\w+)$/))) { declare(m[1]); starts.push(m[1]); continue; }
     if ((m = line.match(/^(\w+) --> \[\*\]/))) throw new Error(`final states are not supported (${line})`);
@@ -140,10 +113,29 @@ export function parseChart(text) {
     ids: order,
     caption,
     starts: new Set(starts.map(key)),
-    steps: steps.map((s) => ({ from: key(s.from), to: key(s.to), label: s.label, when: s.when, fromId: s.from, toId: s.to })),
-    nevers,
+    steps: steps.map((s) => ({ from: key(s.from), to: key(s.to), label: s.label, fromId: s.from, toId: s.to })),
   };
 }
 
-// A step label without the condition in brackets at its end.
+export function parseRules(text, chart) {
+  const nevers = [];
+  text.split(/\r?\n/).forEach((raw, i) => {
+    const line = raw.trim();
+    let m;
+    if (!line) return;
+    if ((m = line.match(/^never (\S+?):\s*(.+?)\s+--\s+(.+)$/))) {
+      nevers.push({ name: m[1], parts: m[2].split("&").map((s) => s.trim()), sentence: m[3] });
+      return;
+    }
+    if ((m = line.match(/^when (\w+) --> (\w+):\s*(not )?(.+)$/))) {
+      const hits = chart.steps.filter((s) => s.fromId === m[1] && s.toId === m[2]);
+      if (hits.length !== 1) throw new Error(`line ${i + 1}: ${hits.length} steps go ${m[1]} --> ${m[2]}; a guard needs exactly one`);
+      hits[0].when = { not: Boolean(m[3]), ids: m[4].split(",").map((s) => s.trim()) };
+      return;
+    }
+    throw new Error(`line ${i + 1}: cannot read ${line}`);
+  });
+  return nevers;
+}
+
 export const bareLabel = (label) => label.replace(/\s*\[[^\]]*\]\s*$/, "");

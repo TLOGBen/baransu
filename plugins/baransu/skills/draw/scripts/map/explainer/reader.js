@@ -11,22 +11,15 @@
   const all = (selector, within = document) => [...within.querySelectorAll(selector)];
   let toastTimer;
   function notify(text) { const toast=byId('toast');toast.textContent=text;toast.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('visible'),3000); }
-  // Measured board layout. Each panel is measured at every column width, then each column template is
-  // simulated and the one with the least page height and blank area wins. Panels keep source order on
-  // a 1px row grid, so the DOM and reading order never change.
-  // Without JavaScript, or on narrow windows, the static spans from the renderer stay in force.
   const board = document.querySelector('.board');
   function layoutBoard() {
     const panels = all(':scope>.panel',board);
     const floor = textFloor();
-    // A diagram needs enough width for its smallest label to reach the reading floor.
     const readableWidth = svg => {
       const viewWidth = svg.viewBox.baseVal?.width || svg.getBoundingClientRect().width;
       const smallest = Math.min(...all('text',svg).filter(text=>text.textContent.trim() && !text.closest('[data-legend]')).map(text=>(parseFloat(text.getAttribute('font-size')) || parseFloat(getComputedStyle(text).fontSize)) / secondary(text)));
       return Number.isFinite(smallest) && smallest > 0 ? viewWidth * floor / smallest : 0;
     };
-    // Beside its steps, the diagram column is exactly that wide; without room for both, it wraps above them.
-    // It grows no wider than the preview draws the diagram, so spare width goes to the steps.
     all('.guided').forEach(guide=>{
       const preview = guide.querySelector('.diagram-preview'), need = Math.ceil(readableWidth(preview.querySelector('svg')) + 2);
       guide.style.setProperty('--guide-figure',need + 'px');
@@ -63,17 +56,12 @@
     board.classList.remove('measuring');
     const width = board.clientWidth;
     const excess = (item,span) => item.text ? Math.max(0,px(span) - 720) / 720 * px(span) * item.height[span] * .6 : 0;
-    // One set of column lines per section. Panels fill the shortest fitting column in source
-    // order; a panel that fits no column takes the full width and closes the section above it. The
-    // last panel of every column stretches to the section bottom, so column edges and bottoms align.
     function simulate(template, section, forced = []) {
       const lines = template.reduce((acc,span)=>[...acc,acc[acc.length - 1] + span],[1]);
       const placed = [], options = [], chosen = [];
       let cursor = 0, waste = 0, wide = 0, heights, last, previous;
       const open = () => { heights = template.map(()=>0); last = template.map(()=>null); previous = {top:0,c:-1,height:0}; };
-      // heights[c] is the offset of the next panel in column c, so it includes one trailing gap.
       const close = () => {
-        // A conclusion alone in its section takes the full width rather than leaving blank columns beside it.
         const alone = last.filter(Boolean);
         if (alone.length === 1 && alone[0] === placed[0] && placed.length === 1 && template.length > 1) {
           Object.assign(alone[0],{line:1,span:12,height:alone[0].item.height[12]});
@@ -103,14 +91,11 @@
           cursor += item.height[12] + gap;
           continue;
         }
-        // Reading order is top to bottom, then left to right: a panel never starts above the previous
-        // one, and starts clearly lower when placed to its left. The panel above it stretches to close the gap.
         const start = c => Math.max(heights[c], c < previous.c ? previous.top + Math.min(160, previous.height / 2) : previous.top);
         const bottom = ({c,span}) => start(c) + item.height[span];
         const selected = choices[forced[index]] || choices.reduce((a,b)=>bottom(b) < bottom(a) - 1 ? b : a), {c,span} = selected;
         chosen.push(choices.indexOf(selected));
         const top = start(c);
-        // A gap with no panel above it to stretch is a visible hole, which reads worse than room inside a card.
         if (top > heights[c]) { waste += px(span) * (top - heights[c]) * (last[c] ? 1 : 1.6); if (last[c]) last[c].height += top - heights[c]; }
         const entry = {item,line:lines[c],span,top:cursor + top,height:item.height[span]};
         placed.push(entry);
@@ -122,8 +107,6 @@
       close();
       return {placed,options,chosen,height:cursor,cost:cursor * width + waste + wide};
     }
-    // Greedy placement cannot see that a short fit now forces a hole later, so each panel's column is
-    // chosen by completing the rest of the section greedily for every option and keeping the cheapest.
     function plan(template, section) {
       let best = simulate(template,section);
       for (let index = 0; index < section.length; index++) {
@@ -135,7 +118,6 @@
       }
       return best;
     }
-    // Full-width panels split the page into sections; each section picks its own column lines.
     const templates = [[6,6],[5,7],[7,5],[4,8],[8,4],[4,4,4],[12]];
     const sections = items.reduce((list,item)=>{ if (item.wide || list.at(-1)?.[0]?.wide) list.push([item]); else list.at(-1).push(item); return list; },[[]]).filter(section=>section.length);
     let offset = 0;
@@ -149,8 +131,6 @@
     }
     board.classList.add('measured');
   }
-  // Phase rows that step down share one lane width, which leaves a wide empty strip beside each row.
-  // In the preview each lane frame hugs its own nodes; the full Viewer keeps the native geometry.
   function fitLaneFrames(svg) {
     if (svg.closest('.bare-lanes')) return;
     const frames = all('rect[data-composition-frame-kind="lane"]',svg);
@@ -166,7 +146,6 @@
       label?.setAttribute('x',left + 14);
     });
   }
-  // The legend and grid are hidden in the preview, so fit the viewBox to the drawing itself.
   function cropDiagramPreviews() {
     all('.diagram-preview>svg').forEach(svg=>{
       if (svg.dataset.cropped) return;
@@ -179,22 +158,17 @@
       svg.dataset.cropped = 'true';
     });
   }
-  // Edge labels are secondary to node text and may sit a little below the reading floor.
   const secondary = text => text.closest('[data-edge-id]') ? .7 : 1;
   function textFloor() {
     const bodySize = parseFloat(getComputedStyle(document.querySelector('.block-prose>p') || document.body).fontSize);
     return window.innerWidth >= 1440 ? Math.max(10,bodySize * .75) : 10;
   }
-  // A fit notice that appears or goes away changes a panel's height after the board was planned,
-  // so the board is planned again and the notices rechecked at the new widths.
   function ensureDiagramReadability() { if (fitDiagrams()) { layoutBoard(); fitDiagrams(); } }
   function fitDiagrams() {
     const minimumText = textFloor();
     let changed = false;
-    // Only a diagram beside its steps stays in view; stacked above them, it would slide over them.
     all('.guided').forEach(guide=>guide.classList.toggle('beside',guide.firstElementChild.getBoundingClientRect().left >= guide.lastElementChild.getBoundingClientRect().right));
     all('.diagram-preview>svg').forEach(svg=>{
-      // Measure the current available width, rather than retaining a wider viewport's floor.
       svg.style.minWidth = '0px';
       const sizes = all('text',svg).filter(text=>text.textContent.trim() && text.getBoundingClientRect().width > 0).map(text=>{const matrix = text.getScreenCTM();return matrix ? parseFloat(getComputedStyle(text).fontSize) / secondary(text) * (()=>{const trace=matrix.a**2+matrix.b**2+matrix.c**2+matrix.d**2;const determinant=matrix.a*matrix.d-matrix.b*matrix.c;return Math.sqrt(Math.max(0,(trace-Math.sqrt(Math.max(0,trace**2-4*determinant**2)))/2));})() : Infinity;});
       const smallest = Math.min(...sizes);
@@ -226,8 +200,6 @@
   }
   all('[data-theme-choice]').forEach(button=>button.addEventListener('click',()=>{theme = button.dataset.themeChoice; applyTheme();}));
   preference.addEventListener?.('change',applyTheme);
-  // Toolbar menus, not native selects, so they match the toolbar: arrow keys move, Escape or Tab
-  // closes, and a click elsewhere closes.
   function toolMenu(container, pick, current = () => null) {
     const toggle = container.querySelector('[aria-haspopup]'), panel = container.querySelector('[role=menu]'), items = all('[role^=menuitem]',panel);
     const set = open => { panel.hidden = !open; toggle.setAttribute('aria-expanded',String(open)); if (open) (current() || items[0]).focus(); };
@@ -240,7 +212,6 @@
     });
     document.addEventListener('click',event=>{ if (!panel.hidden && !container.contains(event.target)) set(false); });
   }
-  // The author picks a default style; a reader's own choice is kept for every explainer page.
   const styleToggle = document.querySelector('[data-style-toggle]'), styleMenu = document.querySelector('.style-options');
   const styleItems = all('[data-style-choice]',styleMenu || document);
   const setStyle = (style, remember) => {
@@ -254,17 +225,12 @@
   try { const saved = localStorage.getItem('archify-explainer-style'); if (saved) setStyle(saved,false); } catch {}
   toolMenu(document.querySelector('.style-menu'),item=>setStyle(item.dataset.styleChoice,true),()=>styleItems.find(item=>item.getAttribute('aria-checked') === 'true'));
   toolMenu(document.querySelector('.export-menu'),item=>item.matches('[data-print]') ? window.print() : exportImage(item.dataset.exportImage));
-  // Long image: the page as laid out now, drawn through an SVG foreignObject at twice the pixel
-  // density. Controls, dialogs and walk-through bars are left out. Browsers that refuse to export a
-  // foreignObject canvas (Safari) get a notice pointing to Print / PDF.
   async function pageImage(format = 'png') {
     const shell = document.querySelector('.shell'), width = document.documentElement.clientWidth, height = Math.ceil(shell.getBoundingClientRect().height + 48);
     const clone = root.cloneNode(true);
     clone.querySelectorAll('script,dialog,#toast,.skip-link,.tools,.ask-button,.ask-floating,.walk-bar,.walk-start,.interactive,.diagram-fit-status').forEach(element=>element.remove());
     clone.querySelectorAll('.reader-highlight').forEach(element=>element.classList.remove('reader-highlight'));
     clone.querySelectorAll('.focusing').forEach(element=>element.classList.remove('focusing'));
-    // Inside a foreignObject the page's <html> is not :root, so theme and style rules would drop out;
-    // the root's own attribute selects the same element with the same specificity.
     const sheet = clone.querySelector('head>style'); if (sheet) sheet.textContent = sheet.textContent.replace(/:root\b/g,'[data-archify-artifact]');
     clone.style.width = `${width}px`;
     const xhtml = new XMLSerializer().serializeToString(clone);
@@ -280,8 +246,6 @@
     return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob ? resolve(blob) : reject(new Error('empty')),`image/${format}`,.92));
   }
   const exportToggle = document.querySelector('[data-export-toggle]');
-  // PNG keeps text sharpest; WebP and JPG are smaller to share. A browser that cannot encode the
-  // chosen format returns PNG, and the file is named for what it actually holds.
   async function exportImage(format) {
     exportToggle.disabled = true;
     try {
@@ -293,7 +257,6 @@
     finally { exportToggle.disabled = false; }
   }
   window.ArchifyExplainer = {pageImage};
-  // Only the isolated srcdoc copy receives this bridge. The payload remains byte-for-byte native.
   const viewerDialog = byId('diagram-dialog');
   let viewer = null;
   let viewerOpener;
@@ -306,7 +269,6 @@
     } catch {}
     return false;
   }
-  // The Viewer follows the page's theme, and its editorial preset matches the editorial style.
   function sendViewer() { if(!viewer?.ready) return; viewer.frame.contentWindow.postMessage({kind:'archify-explainer-host',token:viewer.token,theme:root.dataset.theme,preset:root.dataset.style === 'editorial' ? 'editorial' : 'classic',hash:viewer.hash,nodes:viewer.nodes,edges:viewer.edges},'*'); }
   function openViewer(id,hash,opener) {
     const diagram = diagrams[id];
@@ -367,7 +329,6 @@
       frame.srcdoc = end < 0 ? html + script : html.slice(0,end) + script + html.slice(end);
     },()=>notify(say('This diagram could not be opened.','无法打开此交互图。')));
   }
-  // The page stores each native Viewer gzip-compressed; inflate it once, on first open.
   function nativeHtml(diagram) {
     if (typeof diagram.html === 'string') return Promise.resolve(diagram.html);
     const bytes = Uint8Array.from(atob(diagram.htmlGzip),character=>character.charCodeAt(0));
@@ -378,12 +339,10 @@
   viewerDialog.addEventListener('close',()=>{ document.body.classList.remove('dialog-open'); viewerOpener?.focus({preventScroll:true}); });
   window.addEventListener('message',event=>{ if(!viewer || event.source !== viewer.frame.contentWindow || event.data?.token !== viewer.token) return; if(event.data.kind === 'archify-explainer-ready') {viewer.ready = true; viewerDialog.dataset.nativeReady = 'true'; viewerDialog.querySelector('.dialog-loading').hidden = true; sendViewer();} else if(event.data.kind === 'archify-explainer-focus-result') {viewerDialog.dataset.nativeFocus = JSON.stringify({nodes:event.data.nodes,edges:event.data.edges,active:event.data.active});} else if(event.data.kind === 'archify-explainer-escape') closeViewer(); });
   all('[data-open-diagram]').forEach(button=>button.addEventListener('click',()=>openViewer(button.dataset.openDiagram,'',button)));
-  // A node clicked in the preview opens the interactive view focused on it, with its links.
   all('.diagram-preview').forEach(preview=>preview.addEventListener('click',event=>{
     const node = event.target.closest('[data-node-id]')?.dataset.nodeId, block = preview.closest('.block');
     if (node) openViewer(block.id,`focus=${encodeURIComponent(node)}`,block.querySelector('[data-open-diagram]'));
   }));
-  // One spotlight for every text-to-diagram link: the named nodes and edges stay lit, the rest dims.
   const previewOf = id => byId(id)?.querySelector('.diagram-preview');
   function spotlight(preview, nodes = [], edges = []) {
     if (!preview) return;
@@ -398,21 +357,16 @@
   };
   all('[data-diagram-link]').forEach(link=>{
     link.addEventListener('click',event=>{ event.preventDefault(); openViewer(link.dataset.diagramLink,link.dataset.diagramHash || '',link); });
-    // A walk-through owns the highlight while it runs.
     const highlight = active => { if (walking) return; const {preview,nodes,edges} = targetOf(link); spotlight(preview,active ? nodes : [],active ? edges : []); };
-    // A step lights its part of the diagram from anywhere in it, its description included.
     const hover = link.closest('.steps>li') || link;
     hover.addEventListener('mouseenter',()=>highlight(true)); hover.addEventListener('mouseleave',()=>highlight(false)); link.addEventListener('focus',()=>highlight(true)); link.addEventListener('blur',()=>highlight(false));
   });
-  // A name in the text that is also a node label is linked to that node, once per panel, both ways:
-  // hovering the word lights the node, hovering the node lights the word.
   function linkTerms() {
     const terms = new Map();
     all('.diagram-preview').forEach(preview=>all('[data-node-id][data-node-label]',preview).forEach(node=>{
       const label = node.dataset.nodeLabel.trim();
       const target = {diagram:preview.closest('.block').id,node:node.dataset.nodeId};
       if ((/\p{Script=Han}/u.test(label) ? label.length >= 2 : label.length >= 3) && !terms.has(label.toLowerCase())) terms.set(label.toLowerCase(),target);
-      // A plain-word ID ("server" for "Server :443") also names the node in English prose.
       if (/^[a-z]{3,}$/.test(target.node) && !terms.has(target.node)) terms.set(target.node,target);
     }));
     if (!terms.size) return;
@@ -443,8 +397,6 @@
       preview.addEventListener('mouseleave',()=>all('.term-lit').forEach(term=>term.classList.remove('term-lit')));
     });
   }
-  // Walk-through: step lists that point into a diagram, and sequence diagrams message by message.
-  // Each step lights its part of the diagram; arrow keys move, Escape ends.
   let walking = null;
   function walk(control, items, show) {
     const stop = () => { walking?.end(); };
@@ -453,13 +405,10 @@
     let index = 0;
     const bar = document.createElement('div'); bar.className = 'walk-bar';
     bar.innerHTML = `<button type="button" data-walk="prev">← ${words.prev}</button><span class="walk-count"></span><button type="button" data-walk="next">${words.next} →</button><span class="walk-text" aria-live="polite"></span><button type="button" data-walk="end">${words.end}</button>`;
-    // A diagram's bar sits above the diagram, so it stays in view while a tall diagram scrolls past.
     const figure = control.closest('figcaption')?.closest('figure'); if (figure) figure.before(bar); else control.after(bar);
-    // The bar takes the start button's place while the walk runs, so one set of controls shows.
     const hadFocus = document.activeElement === control;
     control.setAttribute('aria-pressed','true'); control.hidden = true;
     if (hadFocus) bar.querySelector('[data-walk=next]').focus();
-    // The bar changes the panel height the board was planned with.
     const replan = () => requestAnimationFrame(()=>{ layoutBoard(); ensureDiagramReadability(); });
     replan();
     const render = () => { bar.querySelector('.walk-count').textContent = `${index + 1} / ${items.length}`; bar.querySelector('.walk-text').textContent = show(index) || ''; };
@@ -486,8 +435,6 @@
         if (box && (box.bottom < 0 || box.top > innerHeight)) preview.scrollIntoView({block:'nearest',behavior:'smooth'});
       }));
     });
-    // A workflow no step list walks through can be walked node by node, in the order it was written,
-    // each node lit with the edges that lead into it.
     const walked = new Set(all('ol.steps [data-diagram-link]').map(link=>link.dataset.diagramLink));
     all('.block-diagram').forEach(block=>{
       const diagram = diagrams[block.id], nodes = diagram?.semantic?.nodes || [], edges = diagram?.semantic?.edges || [];
@@ -525,8 +472,6 @@
     const text = button.closest('figure').querySelector('pre code').textContent;
     Promise.resolve(navigator.clipboard?.writeText(text)).then(()=>{button.textContent = words.copied;setTimeout(()=>{button.textContent = words.copy;},1600);},()=>notify(say('Copy failed.','复制失败。')));
   }));
-  // Follow-up questions: a reader asks about a panel, or about selected text in it, and copies a
-  // message that names the page, the panel ID and the quote, so the agent can revise just that panel.
   function setupAsk() {
     const dialog = document.createElement('dialog'); dialog.className = 'ask-dialog';
     const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -543,7 +488,6 @@
       quoteBox.hidden = !quote; quoteBox.textContent = quote;
       area.value = ''; dialog.showModal(); area.focus();
     };
-    // A suggested question is added once; choosing it again takes it back out.
     dialog.querySelectorAll('[data-chip]').forEach(chip=>chip.addEventListener('click',()=>{
       const lines = area.value.split('\n').filter(line=>line.trim()), on = !lines.includes(chip.textContent);
       area.value = (on ? [...lines,chip.textContent] : lines.filter(line=>line !== chip.textContent)).join('\n');
@@ -588,8 +532,6 @@
     floating.addEventListener('mousedown',event=>event.preventDefault());
     floating.addEventListener('click',()=>{ if (selected) open(selected.panel,selected.text); floating.hidden = true; });
   }
-  // Source cards: hovering or focusing a citation shows where the claim comes from, with the pinned
-  // code excerpt for a repository source, so a reader can check it without leaving the page.
   const glyph = path => `<svg viewBox="0 0 16 16"><path d="${path}"/></svg>`;
   const sourceIcons = {
     code:glyph('M5.5 5 2.5 8l3 3M10.5 5l3 3-3 3M9 3.5 7 12.5'),
@@ -608,7 +550,6 @@
       if (!source) return;
       clearTimeout(hideTimer);
       const escapeText = value => String(value ?? '').replace(/[&<>"]/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[character]));
-      // A repository source shows its pinned excerpt; a web page its host; any other note its text.
       const host = (()=>{ try { return new URL(source.url).host.replace(/^www\./,''); } catch { return ''; } })();
       const where = source.path ? `${source.path}${source.lines ? `:${source.lines.join('–')}` : ''}` : host;
       const kind = source.path ? 'code' : source.url ? 'web' : 'note';
@@ -629,7 +570,6 @@
       link.addEventListener('mouseenter',()=>show(link)); link.addEventListener('focus',()=>show(link));
       link.addEventListener('mouseleave',hide); link.addEventListener('blur',hide);
     });
-    // A diagram node tied to a source opens the same card, so a code diagram doubles as a code tour.
     all('.diagram-preview[data-node-sources]').forEach(preview=>{
       let map = {}; try { map = JSON.parse(preview.dataset.nodeSources); } catch {}
       all('[data-node-id]',preview).forEach(node=>{
@@ -640,13 +580,11 @@
     });
     document.addEventListener('keydown',event=>{ if (event.key === 'Escape') card.hidden = true; });
   }
-  // Checklist ticks are the reader's own progress; keep them per page and block across reloads.
   all('.checklist').forEach(list=>{
     const key = `archify-checklist:${root.dataset.artifact}:${list.closest('.block').id}`, boxes = all('input',list);
     let saved = []; try { saved = JSON.parse(localStorage.getItem(key) || '[]'); } catch {}
     boxes.forEach((box,index)=>{ box.checked = saved[index] === 1; box.addEventListener('change',()=>{ try { localStorage.setItem(key,JSON.stringify(boxes.map(b=>b.checked ? 1 : 0))); } catch {} }); });
   });
-  // Native dialogs supply Escape, focus trapping and the accessible modal semantics.
   const printDetails = new Map();
   all('.diagram-semantics').forEach(details=>details.open = false);
   window.addEventListener('beforeprint',()=>all('.diagram-semantics').forEach(details=>{printDetails.set(details,details.open);details.open = true;}));

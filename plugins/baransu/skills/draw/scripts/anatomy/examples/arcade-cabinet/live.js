@@ -1,4 +1,3 @@
-
 const D = __DATA__;
 const P = D.P;
 const K = { iso, pathOf, solidSvg, lineSvg, dotsSvg };

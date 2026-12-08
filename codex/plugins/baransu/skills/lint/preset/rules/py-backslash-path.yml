@@ -1,4 +1,3 @@
-# Source: owner's rule python-no-backslash-paths.
 id: py-backslash-path
 language: python
 severity: error

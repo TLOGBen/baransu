@@ -80,7 +80,6 @@ const burn = {
   popAt: -99,
 };
 
-
 function say(text) {
   if (readout.textContent !== text) readout.textContent = text;
 }

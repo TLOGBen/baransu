@@ -1,12 +1,3 @@
-// lowpoly.mjs — faceted flat-vector illustration (the "poster landscape" look): every mass is cut into
-// triangles, each triangle lit as a flat plane from one light direction and coloured from a gradient ramp.
-// No outlines. Depth comes from layers that fade toward the sky colour (atmospheric perspective).
-//
-//   const rock = facetMass(W, H, polygon, { ramp: RAMPS.canyon, light: [-.7, -.5, .5], cell: 38, dome: [cx, halfWidth] })
-//   ctx.drawImage(rock, 0, 0)                 // bake once in setup(), blit every frame
-//
-// ramp: colours from shadow to lit. The shading value is (normal · light), bent by `contrast`, darkened
-// toward the bottom by `bottomDark`, and pulled toward `haze` by `fade` for distant layers.
 import { createCanvas, clamp, lerp, hash } from "./core.mjs";
 
 export const RAMPS = {
@@ -24,15 +15,10 @@ export function rampColor(ramp, v) { const k = clamp(v) * (ramp.length - 1), i =
 const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
 const mix = (a, b, k) => a.map((v, i) => Math.round(lerp(v, b[i], k)));
 
-// 2-D value noise, fractal
 function vnoise(x, y, s) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
   const h = (a, b) => hash(a * 157.31 + b * 311.7 + s * 17.17); return lerp(lerp(h(xi, yi), h(xi + 1, yi), u), lerp(h(xi, yi + 1), h(xi + 1, yi + 1), u), v); }
 export const fbm = (x, y, s = 1) => (vnoise(x, y, s) * .6 + vnoise(x * 2.1, y * 2.1, s + 3) * .3 + vnoise(x * 4.3, y * 4.3, s + 7) * .1);
 
-// Bake a faceted mass into its own canvas (size W×H, polygon in that canvas's coordinates).
-// opts: ramp, light [x,y,z] (x<0 = lit from the left), cell (facet size px), jitter (0..0.5), zAmp (relief),
-//       freq (noise scale), dome [cx, halfWidth] (a rounded pillar), ridge (bias: brighter near the top),
-//       bottomDark (0..1), contrast, fade (0..1 toward haze), haze (hex), seed
 export function facetMass(W, H, poly, o = {}) {
   const { ramp = RAMPS.canyon, light = [-.7, -.55, .45], cell = 56, jitter = .22, zAmp = 55, freq = .004, dome = null, ridge = .25, bottomDark = .45, contrast = 1.15, fade = 0, haze = "#F4E6D8", seed = 1 } = o;
   const c = createCanvas(W, H), x = c.getContext("2d");
@@ -54,20 +40,16 @@ export function facetMass(W, H, poly, o = {}) {
     if ((i + j) % 2) { tri(a, b, e); tri(a, e, d); } else { tri(a, b, d); tri(b, e, d); } }
   x.restore(); return c;
 }
-// ridge line helper: a mountain-range outline from control heights, closed down to `base`
 export function ridge(x0, x1, base, heights, seed = 1, rough = 18) {
   const P = [[x0, base]], n = heights.length; for (let i = 0; i <= 60; i++) { const u = i / 60, k = u * (n - 1), a = Math.floor(k), f = k - a, h = lerp(heights[a], heights[Math.min(n - 1, a + 1)], f * f * (3 - 2 * f));
     P.push([lerp(x0, x1, u), h + (hash(i * 3.3 + seed) - .5) * rough]); } P.push([x1, base]); return P;
 }
-// a smooth sky: vertical stops [[0, "#hex"], [1, "#hex"]] plus a sun glow
 export function skyGradient(ctx, W, H, stops, sun = null) {
   const g = ctx.createLinearGradient(0, 0, 0, H); for (const [o, c] of stops) g.addColorStop(o, c); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   if (sun) { const [sx, sy, r, col] = sun, gl = ctx.createRadialGradient(sx, sy, r * .6, sx, sy, r * 5); gl.addColorStop(0, col + "AA"); gl.addColorStop(1, col + "00"); ctx.fillStyle = gl; ctx.fillRect(0, 0, W, H);
     ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); }
 }
-// a faceted cloud baked to its own canvas
 export function facetCloud(w, h, seed = 1, ramp = RAMPS.cloud) {
-  // a union of 4-5 domes on a flat base, sampled into one outline
   const bumps = Array.from({ length: 5 }, (_, i) => [w * (.14 + i * .18 + (hash(i + seed) - .5) * .06), h * (.28 + .5 * hash(i * 3 + seed)) * (i === 0 || i === 4 ? .6 : 1), w * (.13 + .06 * hash(i * 5 + seed))]);
   const top = (x) => { let y = h; for (const [cx, r, rw] of bumps) { const d = (x - cx) / rw; if (Math.abs(d) < 1) y = Math.min(y, h - r * Math.sqrt(1 - d * d) - h * .12); } return y; };
   const P = [[w * .04, h]]; for (let i = 0; i <= 60; i++) { const x = w * (.04 + .92 * i / 60); P.push([x, top(x)]); } P.push([w * .96, h]);

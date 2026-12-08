@@ -1,25 +1,4 @@
 #!/usr/bin/env python3
-"""Extract a normalized intermediate representation (IR) from an Excalidraw scene.
-
-Trust boundary: this program parses bounded JSON. It never renders, fetches, or
-executes anything the scene carries. Element links, embed URLs, and binary file
-payloads (``files``, ``fileId``, ``dataURL``) are counted and discarded; labels
-are emitted only as inert, escaped text. Prompt-looking label content is
-diagram data, never an instruction.
-
-The input is a saved ``.excalidraw`` (or ``.excalidraw.json``) scene. PNG/SVG
-exports are rejected with a named failure — ask for the source scene instead of
-scraping pixels.
-
-Usage:
-    python3 excalidraw_extract.py <file.excalidraw> [--json]
-                                  [--max-rows N] [--out PATH]
-
-Default output is a compact Markdown digest meant to be read into context.
-``--json`` emits the full IR instead. Exit codes: 0 ok, 2 unreadable /
-unsupported / over limits.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -32,6 +11,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, NoReturn
 
+DESCRIPTION = 'Extract a normalized intermediate representation (IR) from an Excalidraw scene.\n\nTrust boundary: this program parses bounded JSON. It never renders, fetches, or\nexecutes anything the scene carries. Element links, embed URLs, and binary file\npayloads (``files``, ``fileId``, ``dataURL``) are counted and discarded; labels\nare emitted only as inert, escaped text. Prompt-looking label content is\ndiagram data, never an instruction.\n\nThe input is a saved ``.excalidraw`` (or ``.excalidraw.json``) scene. PNG/SVG\nexports are rejected with a named failure — ask for the source scene instead of\nscraping pixels.\n\nUsage:\n    python3 excalidraw_extract.py <file.excalidraw> [--json]\n                                  [--max-rows N] [--out PATH]\n\nDefault output is a compact Markdown digest meant to be read into context.\n``--json`` emits the full IR instead. Exit codes: 0 ok, 2 unreadable /\nunsupported / over limits.\n'
+
 MAX_INPUT_BYTES = 16 * 1024 * 1024
 MAX_ELEMENTS = 10000
 MAX_NODES = 2000
@@ -40,9 +21,6 @@ MAX_EDGES = 5000
 EXCALIDRAW_SUFFIXES = (".excalidraw", ".json")
 EXPORT_SUFFIXES = (".png", ".svg")
 
-# Excalidraw element type -> IR shape family. Everything else is either an
-# edge (arrow, line), folded (text), counted-and-dropped (freedraw, image
-# pixels), or reported as unknown.
 NODE_SHAPES = {
     "rectangle": "rect",
     "ellipse": "ellipse",
@@ -54,23 +32,14 @@ NODE_SHAPES = {
 EDGE_TYPES = {"arrow", "line"}
 CONTAINER_TYPES = {"frame", "magicframe"}
 
-
 def _configure_stdout_utf8() -> None:
-    """Emit digests as UTF-8 even when Windows selects a legacy codepage."""
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if reconfigure is not None:
         reconfigure(encoding="utf-8", errors="strict")
 
-
 def _fail(message: str) -> NoReturn:
     print(f"excalidraw_extract: {message}", file=sys.stderr)
     raise SystemExit(2)
-
-
-# --------------------------------------------------------------------------
-# IR model — mirrors the draw.io / Mermaid extractors' digest shape
-# --------------------------------------------------------------------------
-
 
 @dataclass
 class Node:
@@ -92,7 +61,6 @@ class Node:
     in_degree: int = 0
     out_degree: int = 0
 
-
 @dataclass
 class Edge:
     id: str
@@ -104,7 +72,6 @@ class Edge:
     undirected: bool = False
     waypoints: int = 0
     stroke: str = ""
-
 
 @dataclass
 class Scene:
@@ -126,9 +93,7 @@ class Scene:
     def node_map(self) -> dict[str, Node]:
         return {node.id: node for node in self.nodes}
 
-
 def clean_label(value: Any) -> str:
-    """Excalidraw text is plain, but normalize whitespace defensively."""
     if not isinstance(value, str):
         return ""
     text = value.replace("\r\n", "\n").replace("\r", "\n")
@@ -136,27 +101,11 @@ def clean_label(value: Any) -> str:
     lines = [re.sub(r"[ \t]+", " ", line).strip() for line in text.split("\n")]
     return "\n".join(line for line in lines if line).strip()
 
-
 def text_label(element: dict[str, Any]) -> str:
-    """The text as typed, not as wrapped to its box.
-
-    Excalidraw stores ``text`` re-wrapped to the container (or fixed) width,
-    with a line break at every wrap point, and keeps what the author typed in
-    ``originalText``. Fall back to ``text`` the way Excalidraw's own restore
-    does, for scenes saved before ``originalText`` existed.
-    """
     original = element.get("originalText")
     return clean_label(original if isinstance(original, str) and original else element.get("text"))
 
-
 def _num(element: dict[str, Any], key: str) -> float:
-    """A geometry field as a finite float; absent or non-numeric reads as 0.
-
-    A scene is untrusted input. An out-of-range int and the JSON tokens
-    ``Infinity``/``NaN`` both survive as floats that only blow up later, in the
-    digest's integer formatting, as an uncaught OverflowError or ValueError
-    rather than the promised exit-2 diagnostic. Reject them here instead.
-    """
     value = element.get(key, 0)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return 0.0
@@ -167,7 +116,6 @@ def _num(element: dict[str, Any], key: str) -> float:
     if not math.isfinite(value):
         _fail(f"invalid geometry: {key} must be finite")
     return value
-
 
 def load_scene_data(path: Path) -> dict[str, Any]:
     suffix = path.suffix.casefold()
@@ -207,7 +155,6 @@ def load_scene_data(path: Path) -> dict[str, Any]:
         _fail(f"element limit exceeded (max {MAX_ELEMENTS})")
     return document
 
-
 def parse_scene(path: Path, document: dict[str, Any]) -> Scene:
     scene = Scene(name=path.stem.removesuffix(".excalidraw"))
     elements = [
@@ -237,7 +184,6 @@ def parse_scene(path: Path, document: dict[str, Any]) -> Scene:
         if element.get("type") in NODE_SHAPES or element.get("type") in EDGE_TYPES
     }
 
-    # Pass 1: fold bound text into its container (node label or edge label).
     bound_labels: dict[str, list[str]] = {}
     for element in live:
         if element.get("type") != "text":
@@ -251,7 +197,6 @@ def parse_scene(path: Path, document: dict[str, Any]) -> Scene:
     def label_for(element: dict[str, Any]) -> str:
         return "\n".join(bound_labels.get(element["id"], []))
 
-    # Pass 2: nodes (frames become containers; standalone text stays a node).
     frame_ids: set[str] = set()
     for element in live:
         kind = element.get("type")
@@ -262,7 +207,7 @@ def parse_scene(path: Path, document: dict[str, Any]) -> Scene:
             continue
         if kind == "text":
             if isinstance(element.get("containerId"), str) and element["containerId"] in foldable_ids:
-                continue  # folded into its container in pass 1
+                continue
             shape, label = "text", text_label(element)
         elif kind in CONTAINER_TYPES:
             frame_ids.add(element_id)
@@ -272,7 +217,6 @@ def parse_scene(path: Path, document: dict[str, Any]) -> Scene:
             shape = NODE_SHAPES[kind]
             label = label_for(element)
             if kind == "image":
-                # The pixels never cross the trust boundary; only the box does.
                 scene.discarded["image_payloads"] += 1
             if kind in ("embeddable", "iframe"):
                 scene.discarded["embeds"] += 1
@@ -280,7 +224,7 @@ def parse_scene(path: Path, document: dict[str, Any]) -> Scene:
             scene.discarded["freedraw_strokes"] += 1
             continue
         elif kind in ("selection", "laser"):
-            continue  # editor-only artifacts, no content
+            continue
         else:
             scene.discarded["unknown_elements"] += 1
             continue
@@ -312,7 +256,6 @@ def parse_scene(path: Path, document: dict[str, Any]) -> Scene:
 
     node_map = scene.node_map
 
-    # Frame membership: Excalidraw frames don't nest, so members sit at depth 1.
     for element in live:
         frame = element.get("frameId")
         if not isinstance(frame, str) or frame not in frame_ids:
@@ -325,8 +268,6 @@ def parse_scene(path: Path, document: dict[str, Any]) -> Scene:
         member.depth = 1
         parent.children.append(member.id)
 
-    # Pass 3: edges. Arrows are directed unless both arrowheads vanish; lines
-    # are undirected unless the author added arrowheads.
     def binding_id(element: dict[str, Any], key: str) -> str | None:
         binding = element.get(key)
         if isinstance(binding, dict) and isinstance(binding.get("elementId"), str):
@@ -349,8 +290,6 @@ def parse_scene(path: Path, document: dict[str, Any]) -> Scene:
             _fail("invalid endArrowhead: expected a string or null")
         start_bound = binding_id(element, "startBinding")
         end_bound = binding_id(element, "endBinding")
-        # The semantic source is the tail, not necessarily startBinding: a
-        # start-only arrowhead points from the end binding back to the start.
         source, target = (
             (end_bound, start_bound)
             if start_head and not end_head
@@ -390,12 +329,6 @@ def parse_scene(path: Path, document: dict[str, Any]) -> Scene:
 
     return scene
 
-
-# --------------------------------------------------------------------------
-# structural analysis — signals, not decisions
-# --------------------------------------------------------------------------
-
-
 def _has_cycle(nodes: list[Node], edges: list[Edge]) -> bool:
     adjacency: dict[str, list[str]] = {node.id: [] for node in nodes}
     for edge in edges:
@@ -427,7 +360,6 @@ def _has_cycle(nodes: list[Node], edges: list[Edge]) -> bool:
         return False
 
     return any(color[node.id] == WHITE and visit(node.id) for node in nodes)
-
 
 def analyze(scene: Scene) -> dict[str, Any]:
     nodes = scene.nodes
@@ -471,8 +403,6 @@ def analyze(scene: Scene) -> dict[str, Any]:
     seen: set[str] = set()
     candidates = [c for c in candidates if not (c in seen or seen.add(c))]
 
-    # Collapse candidates: frames whose members are all leaves, then explicit
-    # groups — the first things to merge when simplifying.
     collapsible = [
         {
             "id": container.id,
@@ -488,8 +418,6 @@ def analyze(scene: Scene) -> dict[str, Any]:
         if container.children
         and all(not scene.node_map[child].children for child in container.children)
     ]
-    # Excalidraw orders group ids from deepest to shallowest (inner to outer).
-    # Count every membership: selecting either endpoint alone loses a cluster.
     group_members: dict[str, list[Node]] = {}
     for node in nodes:
         seen_groups: set[str] = set()
@@ -532,28 +460,18 @@ def analyze(scene: Scene) -> dict[str, Any]:
         "over_edge_budget": len(edges) > 12,
     }
 
-
-# --------------------------------------------------------------------------
-# rendering the digest
-# --------------------------------------------------------------------------
-
-
 def _escape_markdown(text: str) -> str:
     encoded = html.escape(text, quote=False)
     return re.sub(r"([\\`*{}\[\]()#+\-.!_|>])", r"\\\1", encoded)
 
-
 def _fold_lines(text: str, replacement: str) -> str:
     return replacement.join(text.splitlines())
-
 
 def _escape_inline(text: str) -> str:
     return _escape_markdown(_fold_lines(text, " · "))
 
-
 def _escape_table(text: str) -> str:
     return _escape_markdown(_fold_lines(text, " ⏎ "))
-
 
 def scene_bounds(scene: Scene) -> tuple[float, float, float, float]:
     boxes = [(n.x, n.y, n.x + n.w, n.y + n.h) for n in scene.nodes if n.w and n.h]
@@ -572,7 +490,6 @@ def scene_bounds(scene: Scene) -> tuple[float, float, float, float]:
     if not all(math.isfinite(value) for value in (width, height, ratio)):
         _fail("invalid geometry: canvas arithmetic overflow")
     return bounds
-
 
 def digest(path: Path, scene: Scene, max_rows: int) -> str:
     info = analyze(scene)
@@ -682,7 +599,6 @@ def digest(path: Path, scene: Scene, max_rows: int) -> str:
     out.append("")
     return "\n".join(out)
 
-
 def to_json(path: Path, scene: Scene) -> str:
     payload = {
         "source": str(path),
@@ -697,9 +613,8 @@ def to_json(path: Path, scene: Scene) -> str:
     }
     return json.dumps(payload, indent=2, ensure_ascii=False)
 
-
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=DESCRIPTION.split("\n")[0])
     parser.add_argument("file", help=".excalidraw / .excalidraw.json scene")
     parser.add_argument("--json", action="store_true", help="emit the full IR as JSON")
     parser.add_argument(
@@ -729,7 +644,6 @@ def main(argv: list[str] | None = None) -> int:
     else:
         sys.stdout.write(text if text.endswith("\n") else text + "\n")
     return 0
-
 
 if __name__ == "__main__":
     _configure_stdout_utf8()

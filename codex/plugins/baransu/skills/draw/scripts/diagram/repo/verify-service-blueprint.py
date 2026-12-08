@@ -1,43 +1,4 @@
 #!/usr/bin/env python3
-"""Verify the invariants a service blueprint can silently break.
-
-A service blueprint's whole claim is a **shared stage grid split by a line of
-visibility**: customer and frontstage sit above it, backstage (and support)
-sit below it. Every way of breaking that claim still renders — nothing errors,
-and neither `lint-skin.py` nor `verify-geometry.py` reads a cell against the
-layer it belongs to or a stage header against the column it occupies.
-
-Each layer group declares `data-layer`, each cell declares `data-stage` plus
-`data-name`, and the visibility line declares `data-role="visibility"`. The
-checker holds the drawing to those declarations:
-
-1. LAYER ORDER — optional evidence, then customer, frontstage, backstage, then
-   optional support, top to bottom. A missing required layer, a duplicate, or
-   a row in the wrong vertical order fails closed.
-2. VISIBILITY — exactly one `data-role="visibility"` line, spanning the plot,
-   sitting between the frontstage row bottom and the backstage row top (±2px),
-   with every evidence / customer / frontstage cell above it and every
-   backstage / support cell below it, and a stroke that clears 3:1 against
-   paper once rgba alpha, `stroke-opacity`, and `opacity` are combined.
-3. STAGE GRID — every cell sits inside its stage header's column (left and
-   right edge); column widths equal; gutters equal.
-4. CENSUS — every stage has a customer, frontstage, and backstage cell. Empty
-   is allowed only with an explicit `—` / `Not applicable` `data-name`.
-5. FOCAL — at most one `data-focal="true"` cell, and no other row mark
-   painted with the accent.
-6. BUDGET — at most 6 stages; no extra `data-layer` values.
-7. PRINT — each cell's visible text contains its `data-name`.
-8. NO CSS MOTION OF MARKS — `transform` / geometry properties in attributes,
-   inline style, or `<style>`, on cells, stage headers, rule lines, and text,
-   or on any group that contains them.
-
-Usage:
-    python3 scripts/verify-service-blueprint.py --all
-    python3 scripts/verify-service-blueprint.py assets/diagram/example-service-blueprint.html
-
-Exit: 0 clean, 1 findings, 2 usage.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -47,7 +8,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSET_DIR = ROOT / "assets/diagram"
 
 RECT_RE = re.compile(r"<rect\b(?P<attrs>[^>]*?)/?>", re.IGNORECASE)
@@ -55,11 +16,8 @@ LINE_RE = re.compile(r"<line\b(?P<attrs>[^>]*?)/?>", re.IGNORECASE)
 TEXT_RE = re.compile(
     r"<text\b(?P<attrs>[^>]*)>(?P<body>.*?)</text>", re.IGNORECASE | re.DOTALL
 )
-# Both quote styles are valid SVG; a skipped attribute would hide a mark
-# from every check.
 ATTR_RE = re.compile(r"""(?P<name>[\w:-]+)\s*=\s*(?:"(?P<dq>[^"]*)"|'(?P<sq>[^']*)')""")
 TAG_RE = re.compile(r"<[^>]+>")
-# CSS width/height redraw a rect at a size its attributes do not state.
 CSS_SIZE_RE = re.compile(r"(?:^|[{;}\n])\s*(?P<prop>width|height)\s*:", re.IGNORECASE)
 CSS_RULE_RE = re.compile(r"(?P<selector>[^{}]+)\{(?P<body>[^{}]*)\}")
 SVG_MARK_ELEMENTS = frozenset(
@@ -100,26 +58,6 @@ MAX_STAGES = 6
 GEOMETRY_TOLERANCE = 2.0
 WCAG_NON_TEXT = 3.0
 
-
-# Quoted CSS data is not a declaration: `--note: "a;transform:b"` moves nothing (#431).
-# A quote opens a string only where the browser tokenizes one, so a comment, an
-# unquoted url() (escapes included, so `url(a\)"b)` is one token; not a `url(` right
-# after a name character, `#`, `@` or a NUL (read as U+FFFD), as in `myurl(`, `#url(` or
-# `@url(`) and an escaped character are consumed first and kept as written. A string
-# that never closes on its line is kept as well - a line feed, carriage return or form
-# feed ends it - so the checker still fails closed on it, though its `/*` and `*/`
-# become spaces: they open and close no comment. Every other character of a string becomes a space and its newlines
-# stay, so each offset and line number still points into the CSS as written.
-# Only a string in a declaration is blanked. One the next `{` follows before any `;` or `}`
-# sits in a selector or an at-rule prelude, as does one in a statement that starts with
-# `@`; it is kept exactly as written, because selectors are matched against it. Inside
-# a url() every character but a name character becomes `_`. Comments are removed with
-# blank_comments_outside_strings, never a bare `/* ... */` regex, so a `/*` or `*/` in a
-# kept string opens and closes no comment.
-# CSS the browser may read differently comes back unblanked: a character reference
-# (decoded before CSS sees it inside <svg> and in every attribute value) or an escape
-# left outside a string (`u\72 l(` is `url(`). Its `/*` and `*/` become spaces, since
-# a string may hold them, so no comment remover can hide a declaration in it.
 CSS_STRING_RE = re.compile(
     r"""/\*.*?(?:\*/|\Z)|(?<![-#@\w\x00\x80-\U0010ffff])url\((?![ \t\n\r\f]*["'])(?:\\[\s\S]|[^)\\])*\)|\\[\s\S]"""
     r"""|(?P<string>"(?:\\[\s\S]|[^"\\\n\r\f])*"|'(?:\\[\s\S]|[^'\\\n\r\f])*')"""
@@ -127,19 +65,17 @@ CSS_STRING_RE = re.compile(
     re.DOTALL | re.IGNORECASE,
 )
 
-
 def blank_css_strings(css: str) -> str:
-    """CSS with the contents of every quoted string in a declaration blanked, same length and lines."""
     masked = CSS_STRING_RE.sub(lambda found: " " * len(found.group()), css)
 
     def blank(found):
         text = found.group()
         if text[0] in "/\\":
-            return text  # a comment or an escape
+            return text
         if found.group("bad") is not None:
             return text.replace("/*", "  ").replace("*/", "  ")
         if text[0] not in "\"'":
-            return text[:4] + re.sub(r"[^\w\n-]", "_", text[4:-1]) + ")"  # url()
+            return text[:4] + re.sub(r"[^\w\n-]", "_", text[4:-1]) + ")"
         after = re.compile(r"[{;}]").search(masked, found.end())
         start = max(masked.rfind(mark, 0, found.start()) for mark in "{;}") + 1
         if (after and after.group() == "{") or masked[start:found.start()].lstrip().startswith("@"):
@@ -151,24 +87,17 @@ def blank_css_strings(css: str) -> str:
         return css.replace("/*", "  ").replace("*/", "  ")
     return blanked
 
-
 def blank_comments_outside_strings(css: str) -> str:
-    """CSS with every comment the browser sees turned to spaces, newlines kept, same length.
-
-    A `/*` inside a string or a url() opens no comment, as in the CSS tokenizer.
-    """
     return CSS_STRING_RE.sub(
         lambda found: re.sub(r"[^\n]", " ", found.group()) if found.group().startswith("/*") else found.group(),
         css,
     )
-
 
 def attrs_of(tag_attrs: str) -> dict[str, str]:
     return {
         m.group("name").lower(): m.group("dq") if m.group("dq") is not None else m.group("sq")
         for m in ATTR_RE.finditer(tag_attrs)
     }
-
 
 def parse_number(raw: str | None) -> float | None:
     if raw is None:
@@ -179,7 +108,6 @@ def parse_number(raw: str | None) -> float | None:
     except (TypeError, ValueError):
         return None
 
-
 def transform_carrier(attrs: dict[str, str]) -> str | None:
     if "transform" in attrs:
         return f"transform={attrs['transform']!r}"
@@ -189,7 +117,6 @@ def transform_carrier(attrs: dict[str, str]) -> str | None:
         if found is not None:
             return f"style={style!r} (the {found.group('prop').lower()} property)"
     return None
-
 
 def transformed_spans(source: str) -> list[tuple[int, int, str]]:
     events: list[tuple[int, int, str | None]] = []
@@ -216,7 +143,6 @@ def transformed_spans(source: str) -> list[tuple[int, int, str]]:
             spans.append((start, len(source), transformed_by))
     return spans
 
-
 def layer_at(source: str, offset: int) -> str | None:
     stack: list[str | None] = []
     events: list[tuple[int, int, str | None]] = []
@@ -242,14 +168,11 @@ def layer_at(source: str, offset: int) -> str | None:
         covering = current
     return covering
 
-
-# Contrast helpers match verify-dumbbell.py (sRGB, WCAG 1.4.11).
 def _channel(component: int) -> float:
     fraction = component / 255.0
     if fraction <= 0.04045:
         return fraction / 12.92
     return ((fraction + 0.055) / 1.055) ** 2.4
-
 
 def relative_luminance(color: str) -> float:
     value = color.lstrip("#")
@@ -258,19 +181,16 @@ def relative_luminance(color: str) -> float:
     red, green, blue = (int(value[i : i + 2], 16) for i in (0, 2, 4))
     return 0.2126 * _channel(red) + 0.7152 * _channel(green) + 0.0722 * _channel(blue)
 
-
 def contrast(foreground: str, background: str) -> float:
     first, second = relative_luminance(foreground), relative_luminance(background)
     lighter, darker = max(first, second), min(first, second)
     return (lighter + 0.05) / (darker + 0.05)
-
 
 def composite(foreground: str, alpha: float, background: str) -> str:
     fore = [int(foreground.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4)]
     back = [int(background.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4)]
     blended = [round(fore[i] * alpha + back[i] * (1 - alpha)) for i in range(3)]
     return "#%02x%02x%02x" % tuple(blended)
-
 
 def parse_hex(color: str) -> str | None:
     value = color.strip()
@@ -280,9 +200,7 @@ def parse_hex(color: str) -> str | None:
         return "#" + "".join(ch * 2 for ch in value[1:])
     return value.lower()
 
-
 def paint_base(paint: str | None) -> tuple[str, float] | None:
-    """(#rrggbb, alpha) for a hex or rgba paint, else None."""
     if paint is None:
         return None
     rgba = RGBA_RE.fullmatch(paint.strip())
@@ -298,14 +216,7 @@ def paint_base(paint: str | None) -> tuple[str, float] | None:
         return None
     return parsed, 1.0
 
-
 def visible_stroke(attrs: dict[str, str], paper: str) -> tuple[str | None, str | None]:
-    """(painted color, None) or (None, why the paint cannot be measured).
-
-    The rgba alpha, `stroke-opacity`, and `opacity` all multiply into what the
-    browser paints, so each one is combined before contrast is measured.
-    Paint set through inline style is not read, so it is rejected.
-    """
     style = attrs.get("style")
     if style is not None:
         found = STYLE_PAINT_RE.search(style)
@@ -337,7 +248,6 @@ def visible_stroke(attrs: dict[str, str], paper: str) -> tuple[str | None, str |
         alpha *= value
     return composite(color, alpha, paper), None
 
-
 class Cell:
     __slots__ = ("layer", "stage", "name", "x", "y", "w", "h", "focal", "index")
 
@@ -367,7 +277,6 @@ class Cell:
     def bottom(self) -> float:
         return self.y + self.h
 
-
 class Header:
     __slots__ = ("stage", "x", "w")
 
@@ -376,9 +285,7 @@ class Header:
         self.x = x
         self.w = w
 
-
 class RowMark:
-    """Any rect inside a data-layer row: a cell or its underlay."""
 
     __slots__ = ("x", "y", "paints", "name", "focal")
 
@@ -391,7 +298,6 @@ class RowMark:
         self.name = name
         self.focal = focal
 
-
 def rect_paints(attrs: dict[str, str]) -> list[str]:
     paints = [attrs[key] for key in ("fill", "stroke") if key in attrs]
     style = attrs.get("style")
@@ -401,7 +307,6 @@ def rect_paints(attrs: dict[str, str]) -> list[str]:
             if prop.strip().lower() in {"fill", "stroke"}:
                 paints.append(value.strip())
     return paints
-
 
 def parse_marks(
     source: str, errors: list[str], row_marks: list[RowMark] | None = None
@@ -462,7 +367,6 @@ def parse_marks(
 
     return headers, cells, visibility
 
-
 def check_transforms(source: str, errors: list[str]) -> None:
     source = COMMENT_RE.sub("", source)
     spans = transformed_spans(source)
@@ -492,8 +396,6 @@ def check_transforms(source: str, errors: list[str]) -> None:
                 "width and height as attributes so the verifier checks what the browser draws"
             )
 
-    # The printed and header checks read text by its x/y, so a transform on a
-    # label (or on a group holding it) draws it somewhere the checks never look.
     for match in TEXT_OPEN_RE.finditer(source):
         attrs = attrs_of(match.group("attrs"))
         how = transform_carrier(attrs) or enclosing(match.start())
@@ -519,8 +421,6 @@ def check_transforms(source: str, errors: list[str]) -> None:
                 "browser draws"
             )
 
-    # Class and id names carried by SVG marks themselves; HTML chrome around
-    # the figure (cards, captions) does not count.
     svg_tokens = {
         token
         for tag in SVG_MARK_TAG_RE.finditer(source)
@@ -546,9 +446,7 @@ def check_transforms(source: str, errors: list[str]) -> None:
                     )
                     break
 
-
 def _selector_boundaries(selector: str, stops: str) -> list[int]:
-    """Offsets of stop characters outside quoted strings, brackets and parens."""
     found: list[int] = []
     depth = 0
     quote = ""
@@ -572,9 +470,7 @@ def _selector_boundaries(selector: str, stops: str) -> list[int]:
         index += 1
     return found
 
-
 def split_selector_list(selectors: str) -> list[str]:
-    """Split a selector list on top-level commas only."""
     parts: list[str] = []
     start = 0
     for comma in _selector_boundaries(selectors, ","):
@@ -583,16 +479,12 @@ def split_selector_list(selectors: str) -> list[str]:
     parts.append(selectors[start:])
     return [part for part in parts if part.strip()]
 
-
 def selector_subject(selector: str) -> str:
-    """The last compound of a selector, after its final top-level combinator."""
     text = selector.strip()
     cuts = _selector_boundaries(text, " >+~")
     return text[cuts[-1] + 1:].strip() if cuts else text
 
-
 def _pseudo_functions(compound: str) -> tuple[str, list[tuple[str, str]]]:
-    """Split a compound into its text outside :name(...) and those functions."""
     outside: list[str] = []
     functions: list[tuple[str, str]] = []
     index = 0
@@ -623,9 +515,7 @@ def _pseudo_functions(compound: str) -> tuple[str, list[tuple[str, str]]]:
         index = cursor
     return "".join(outside), functions
 
-
 def _without_attribute_values(compound: str) -> str:
-    """Replace each [attribute...] block, quotes included, with an empty []."""
     out: list[str] = []
     depth = 0
     quote = ""
@@ -652,27 +542,13 @@ def _without_attribute_values(compound: str) -> str:
         out.append(char)
     return "".join(out)
 
-
-# Pseudo-classes whose argument is a selector list the element itself must match.
 MATCHES_ANY = frozenset({"is", "where", "matches", "-webkit-any", "-moz-any"})
 
-
 def selector_can_reach_marks(selector: str, svg_tokens: set[str]) -> bool:
-    """Whether a selector's subject can be one of the diagram's SVG marks.
-
-    A named element decides it: an SVG shape or text element can be a mark;
-    any other element (div, svg, section) is page layout. :is()/:where()
-    lists are read: the subject can be a mark only if some alternative can.
-    With no element named, a class or id that no SVG mark carries rules the
-    subject out; anything else (attributes, other pseudo-classes, a mark's
-    own class) is treated as able to reach a mark.
-    """
     subject = selector_subject(selector)
     if not subject:
         return False
     outside, functions = _pseudo_functions(subject)
-    # Attribute values are data, not selectors: "#ffffff" in [fill="#ffffff"]
-    # is not an id.
     outside = _without_attribute_values(outside)
     element = re.match(r"[A-Za-z][\w-]*", outside)
     if element is not None:
@@ -687,7 +563,6 @@ def selector_can_reach_marks(selector: str, svg_tokens: set[str]) -> bool:
     if names and not names <= svg_tokens:
         return False
     return True
-
 
 def check_layers(cells: list[Cell], errors: list[str]) -> dict[str, list[Cell]]:
     by_layer: dict[str, list[Cell]] = {}
@@ -719,8 +594,6 @@ def check_layers(cells: list[Cell], errors: list[str]) -> dict[str, list[Cell]]:
             f"backstage, support (optional) top to bottom; found {actual}"
         )
     else:
-        # Every cell, not just each row's topmost one: a single cell that drops
-        # into the next row's band breaks the order the reader sees.
         for upper, lower in zip(present, present[1:]):
             lower_top = min(cell.y for cell in by_layer[lower])
             for cell in by_layer[upper]:
@@ -730,7 +603,6 @@ def check_layers(cells: list[Cell], errors: list[str]) -> dict[str, list[Cell]]:
                         f"y={cell.bottom:g}, below the {lower} row top at y={lower_top:g}"
                     )
     return by_layer
-
 
 def check_visibility(
     source: str,
@@ -780,8 +652,6 @@ def check_visibility(
                 f"frontstage ends at {front_bottom:g}, backstage starts at {back_top:g}"
             )
 
-    # Every cell on its own side of the line, not just the row extremes the
-    # check above reads: one customer cell below the line reads as hidden work.
     for cell in cells:
         if cell.layer in VISIBLE_LAYERS and cell.bottom > y + GEOMETRY_TOLERANCE:
             errors.append(
@@ -809,7 +679,6 @@ def check_visibility(
             f"visibility: stroke contrast is {ratio:.3f}:1 against paper, under the "
             f"{WCAG_NON_TEXT:.1f}:1 WCAG 1.4.11 asks"
         )
-
 
 def check_grid(headers: list[Header], cells: list[Cell], errors: list[str]) -> None:
     if not headers:
@@ -858,10 +727,8 @@ def check_grid(headers: list[Header], cells: list[Cell], errors: list[str]) -> N
                 f"past its stage column, which ends at x={header.x + header.w:g}"
             )
 
-
 def check_census(headers: list[Header], cells: list[Cell], errors: list[str]) -> None:
     stages = [header.stage for header in sorted(headers, key=lambda item: item.x)]
-    # Unique while preserving order.
     unique_stages: list[str] = []
     for stage in stages:
         if stage not in unique_stages:
@@ -883,7 +750,6 @@ def check_census(headers: list[Header], cells: list[Cell], errors: list[str]) ->
                     f"census: {layer} cell on stage {stage!r} has a blank data-name"
                 )
 
-
 def check_focal(
     source: str, cells: list[Cell], row_marks: list[RowMark], errors: list[str]
 ) -> None:
@@ -893,8 +759,6 @@ def check_focal(
             f"focal: at most one cell may set data-focal; found {len(focals)}"
         )
 
-    # The accent is what the reader sees, not the attribute: any row mark
-    # painted with it must be the declared focal cell (or its underlay).
     accents: set[str] = set()
     accent_match = ACCENT_RE.search(source)
     if accent_match is not None:
@@ -926,7 +790,6 @@ def check_focal(
             "not the data-focal cell; one accent cell per blueprint"
         )
 
-
 def check_printed(source: str, cells: list[Cell], errors: list[str]) -> None:
     source = COMMENT_RE.sub("", source)
     texts: list[tuple[float, float, str]] = []
@@ -953,17 +816,12 @@ def check_printed(source: str, cells: list[Cell], errors: list[str]) -> None:
             and cell.y - 1 <= y <= cell.bottom + 6
         ]
         haystack = " ".join(collected)
-        # Japanese (and similar) labels omit spaces between words. Two <text>
-        # lines or whitespace-split <tspan>s inside one cell must still match
-        # data-name when that cell's own collected parts are concatenated with
-        # whitespace removed. Do not strip whitespace across neighbouring cells.
         compact = "".join(re.sub(r"\s+", "", part) for part in collected)
         if cell.name not in haystack and cell.name not in compact:
             errors.append(
                 f"printed: cell {cell.name!r} has no visible text containing its "
                 "data-name"
             )
-
 
 def verify_file(path: Path) -> list[str]:
     errors: list[str] = []
@@ -984,7 +842,6 @@ def verify_file(path: Path) -> list[str]:
     check_focal(source, cells, row_marks, errors)
     check_printed(source, cells, errors)
     return errors
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(
@@ -1033,7 +890,6 @@ def main() -> int:
         "shared stage grid"
     )
     return 0
-
 
 if __name__ == "__main__":
     for _stream in (sys.stdout, sys.stderr):

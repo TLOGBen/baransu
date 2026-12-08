@@ -38,9 +38,6 @@ function schemaDiagnostics(workflow) {
 }
 
 function legacyLayoutProbe(workflow, qualityProfile) {
-  // The probe discovers fixed-v1 rank centers, not authored canvas capacity.
-  // Omitting viewBox lets a capacity-only legacy failure reach the v2 compiler,
-  // which can measure and monotonically expand the real migrated document.
   const probe = {
     schema_version: 1,
     diagram_type: 'workflow',
@@ -64,9 +61,6 @@ function legacyLayoutProbe(workflow, qualityProfile) {
 }
 
 function legacyRequirementProbe(workflow, qualityProfile) {
-  // Measure the complete fixed-v1 document without treating an authored
-  // viewBox as its intrinsic requirement. The authored viewBox remains a
-  // migration capacity and is preserved separately on the migrated document.
   const probe = clone(workflow);
   delete probe.meta.viewBox;
   return compileWorkflow({ workflow: probe, qualityProfile });
@@ -124,8 +118,6 @@ export function migrateWorkflowDocument(inputWorkflow) {
       })],
     });
   }
-  // Migration has no quality override: the authored policy (or effective
-  // standard default) must validate the document after it leaves this process.
   const qualityProfile = inputWorkflow.meta?.quality_profile || 'standard';
 
   const workflow = clone(inputWorkflow);
@@ -188,9 +180,6 @@ export function migrateWorkflowDocument(inputWorkflow) {
 
   let planned = compileWorkflow({ workflow: intrinsicWorkflow(workflow), qualityProfile });
   if (!planned.ok) {
-    // Old absolute pins can be invalid at the new rank centers before their X
-    // coordinates are mapped. Obtain the same rank plan from an automatic-route
-    // projection, then validate every authored pin again after mapping.
     planned = compileWorkflow({ workflow: planningWorkflow(workflow), qualityProfile });
   }
   if (!planned.ok) {

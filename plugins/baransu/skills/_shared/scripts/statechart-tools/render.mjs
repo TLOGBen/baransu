@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-// Render a statechart .mmd to SVG with Pele, with colours for every mark the
-// statechart program and compare-charts.mjs write. Light and dark follow the viewer.
-//
-//   node render.mjs CHART.mmd [--out CHART.svg]
-//
-// Pele is installed once outside the repo: npm install pele@1.9.0 in PELE_DIR
-// (default ~/.local/share/pele). Exit 0 written, 2 failed.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -29,10 +22,6 @@ const { render, PeleError } = await import(pathToFileURL(entry).href);
 
 const FONT = "'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif";
 
-// Marks: breaks / mayBreak / bugPath / repeats from the statechart program;
-// fixed / stillBreaks / newBreak / onlyA / onlyB from compare-charts.mjs.
-// A classDef in the .mmd becomes an inline style, so mark rules use !important.
-// Border marks come first and fill marks last, so a breaking state keeps its red.
 const CSS = `
 .pele { --pele-bg:#ffffff; --pele-fg:#1c1c1c; --pele-muted:#656565; --pele-line:#808080;
   --pele-surface:#fcfcfc; --pele-surface-alt:#f1f1f1; --pele-border:#c9c9c9; --pele-font:${FONT}; }

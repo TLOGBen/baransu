@@ -9,6 +9,7 @@ node <this folder>/scripts/statechart/statechart.ts SPEC.tla --config SPEC.cfg -
 ```
 
 - Node 22.18 or later runs the `.ts` files directly; nothing is built or installed. On Unix, `scripts/statechart/statechart` picks Node, Bun or Deno.
+- The first argument picks the mode: a `.tla` file is a TLA+ model, as below; a `.lean` file is a Lean 4 proof (see "Lean 4 proofs").
 - Set `TLA2TOOLS` to the installed `tla2tools.jar` and `JAVA` to a `java` (11 or later). Without them the program installs TLC and Java with mise, which needs the network.
 - Work in a scratch copy of the spec and config. `--out` must be a new or empty folder; to redo a chart, give a new one.
 - Exit code: 0 every rule held, 1 some rule broke, 2 the check did not finish (the report says why). It writes `report.md`, `chart.mmd` (when the chart fits), `tlc.out`, and `tlc-RULE.out` for a broken rule whose path the chart does not show.
@@ -43,6 +44,21 @@ A sequence of pictures — the normal path first, then one part added at a time 
 - With `VIEW` or `SYMMETRY`, states TLC treats as the same are one state, and an arrow may lead to that one; the report says so. Past a `CONSTRAINT` TLC checks the rules but does not explore or check deadlock; a shortest path may end there.
 - Above 500 states the chart draws only the paths to broken rules, and with none broken it writes no `chart.mmd`; the report still gives every verdict. Make the model smaller to see the whole graph.
 
+## Lean 4 proofs
+
+The same program draws a Lean 4 proof and audits what it rests on, for a theorem `/hypothesis` proved with Lean:
+
+```sh
+node <this folder>/scripts/statechart/statechart.ts FILE.lean THEOREM [--view VIEW.mjs] [--tactics] --out NEW_DIR
+```
+
+- Lean is pinned to `v4.35.0`, the toolchain of the shared Mathlib project. The program looks for it in `LEAN_SYSROOT`, then `lean` and `lake` on `PATH`, then a mise install of that release; any other version stops it with exit 2. On this machine set `LEAN_SYSROOT` to elan's `leanprover--lean4---v4.35.0` toolchain folder. A file inside a Lake package must pin the same version in its `lean-toolchain`.
+- `THEOREM` is the full name or a unique dotted suffix. Run on a scratch copy of a Lake package: Lake writes `.lake/` into it.
+- It elaborates the file once and writes `lemmas.mmd` (what the theorem uses, as a graph), `proof.mmd` (the tactic proof as a tree of claims, when it has tactics), `report.md` (the verdict, each path to an unproven step, every axiom, every goal and hypothesis in full) and `facts.json` (what Lean reported, from `lean/Extract.lean`).
+- Exit 0: the proof is closed and uses no axiom beyond `propext`, `Classical.choice` and `Quot.sound`. Exit 1: a finding — `sorry`, a failing step, an open goal, `native_decide` or other compiled code trusted as proof, or an axiom of the file's own. Exit 2: the run could not judge (bad arguments, a wrong pin, a missing or ambiguous theorem, a view that broke a rule below).
+- The view module gives the reader's words: `title`, `lemma(info)` for a lemma's label, group or hiding, `group(info)` for a module's name, `branch(info)` for a proof-tree box, `caseLabel(tag, info)` for a split's edge. It only names things: it cannot hide the theorem, an unproven step, an axiom, compiled code, or anything resting on them, and it cannot change a box's status — trying stops the run with exit 2. A hidden lemma's edges are bridged and its count is said in the legend and report.
+- The chart explains the proof; it does not replace `lake env lean` and `#print axioms` as the check that the proof holds.
+
 ## Comparing two runs
 
 `node <this folder>/scripts/statechart-tools/compare-charts.mjs A_DIR B_DIR --mode fixed|against [--a WORDS] [--b WORDS] [--title WORDS] --out NEW_DIR` merges two runs into one chart and a rule-by-rule table. Both runs use the same view, so states match by their words; give the merged chart its own `--title` when the view's title names one side.
@@ -56,12 +72,12 @@ The comparison reads what the two charts draw: states, starts, arrows and their 
 
 When the behaviour is not built yet — a `/draft` sketch, a flow still being designed — agree the chart with the person first, then let the program write the model:
 
-`node <this folder>/scripts/statechart-tools/chart-to-spec.mjs CHART.mmd --module NAME [--dir DIR] --out NEW_DIR`
+`node <this folder>/scripts/statechart-tools/chart-to-spec.mjs CHART.mmd --module NAME [--rules RULES.txt] [--dir DIR] --out NEW_DIR`
 
-- The chart is a Mermaid `stateDiagram-v2` with ASCII state ids and the person's words as labels (`s1: 購物車`, or `state "購物車" as cart`). It is flat, or one top group split by `--` into named regions; each region becomes one variable. Each step label is one action, and it moves every region whose current state has a step with that label. Write a step's condition on other regions at its label's end in brackets, in the words the program draws (`同步完成 [when 線上]`), with a `%% when ID, ID` (or `%% when not ID, ID`) line right after it.
-- Each rule is a line `%% never NAME: A & B -- the person's sentence`, A and B being states of different regions; NAME is an ASCII identifier. A state with no step out is an intended end and gets a `Done` step; a stop anywhere else is reported as a deadlock — a design bug.
-- The first run writes `NAMERules.tla` (the rules, in a module of their own), `NAME.tla` (the model, which extends it), `NAME.cfg` and `NAME.view.mjs` — ASCII identifiers in the spec, the person's words only in the view and comments — checks them, and compares the chart the spec draws with the agreed chart: a fresh skeleton prints `same`. A broken rule there is a bug in the agreed design; take it to the people who agreed the chart.
-- Later, add the real code's guards and variables to `NAME.tla`, each condition with the file and line it comes from, and run the same command with a new `--out`: an existing `NAME.tla` is kept, and every place the code departs from the chart is printed — a state the spec never reaches, a step only one side has, a condition that differs. For each, ask whether the code or the chart is wrong.
+- The chart is a Mermaid `stateDiagram-v2` with ASCII state ids and the person's words as labels (`s1: 購物車`, or `state "購物車" as cart`). It is flat, or one top group split by `--` into named regions; each region becomes one variable. Each step label is one action, and it moves every region whose current state has a step with that label. Write a step's condition on other regions at its label's end in brackets, in the words the program draws (`同步完成 [when 線上]`). The chart holds no `%%` lines; the program refuses one.
+- The rules file holds the rules and the conditions, one per line. A rule is `never NAME: A & B -- the person's sentence`, A and B being states of different regions; NAME is an ASCII identifier. A condition is `when FROM --> TO: ID, ID` (or `when FROM --> TO: not ID, ID`), naming the one step it guards. A state with no step out is an intended end and gets a `Done` step; a stop anywhere else is reported as a deadlock — a design bug.
+- The first run writes `NAMERules.tla` (the rules, in a module of their own), `NAME.tla` (the model, which extends it), `NAME.cfg` and `NAME.view.mjs` — ASCII identifiers in the spec, the person's words only in the view, each rule's sentence in its `rules` — checks them, and compares the chart the spec draws with the agreed chart: a fresh skeleton prints `same`. A broken rule there is a bug in the agreed design; take it to the people who agreed the chart.
+- Later, add the real code's guards and variables to `NAME.tla`, and run the same command with a new `--out`: an existing `NAME.tla` is kept, and every place the code departs from the chart is printed — a state the spec never reaches, a step only one side has, a condition that differs. For each, ask whether the code or the chart is wrong.
 - Exit 0 is no broken rule and no difference, 1 a broken rule or a difference, 2 a run that did not finish.
 
 ## Showing it

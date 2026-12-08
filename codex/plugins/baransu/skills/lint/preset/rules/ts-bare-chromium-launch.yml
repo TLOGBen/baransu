@@ -1,4 +1,3 @@
-# Source: owner's memory — fresh-profile Chromium launches count as failed Windows logons and lock the account.
 id: ts-bare-chromium-launch
 language: typescript
 severity: error

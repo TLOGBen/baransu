@@ -177,8 +177,6 @@ function targetSidecarNamespace(directory, component) {
   const namespace = sidecarNamespaceComponentKey(directory, component);
   if (namespace.status === 'resolved') return namespace.componentKey;
   if (namespace.reason?.code === 'sidecar-directory-missing') {
-    // A pure path calculation must not create --out-dir. Use the portable
-    // collision envelope until the directory exists and can be probed.
     return portableSidecarComponentKey(component);
   }
   const error = new Error(
@@ -192,12 +190,9 @@ function targetSidecarNamespace(directory, component) {
 function evidenceSidecarPaths(artifactPath, { outDir, command = 'visual-check', capture = true, captureViewports = CAPTURE_VIEWPORTS } = {}) {
   let artifact = path.resolve(artifactPath);
   try {
-    // Existing aliases, including Windows 8.3 spellings, must share the
-    // physical artifact's evidence namespace even when the stem is short.
     artifact = fs.realpathSync.native(artifact);
   } catch (error) {
     if (!['ENOENT', 'ENOTDIR', 'ENAMETOOLONG'].includes(error?.code)) throw error;
-    // Missing artifacts still need deterministic failure sidecar paths.
   }
   const namespace = resolvedSidecarNamespace(artifact, path.basename(artifact));
   artifact = path.join(namespace.directoryPath, path.basename(artifact));
@@ -695,10 +690,8 @@ function beginVisualEvidenceWrite(artifactPath, artifactBytes, outputs) {
     const recordedContactName = previous?.sidecars?.contactSheet;
     const recordedDirectory = previous?.sidecars?.directory || path.dirname(previous?.artifact?.path || '');
     const receiptNameSafe = typeof recordedReceiptName === 'string'
-      // path-contract-allow: portable-logical-path -- receipt filenames are serialized logical basenames.
       && path.basename(recordedReceiptName) === recordedReceiptName;
     const contactNameSafe = outputs.capture === false || typeof recordedContactName === 'string'
-      // path-contract-allow: portable-logical-path -- contact-sheet filenames are serialized logical basenames.
       && path.basename(recordedContactName) === recordedContactName;
     if (!path.isAbsolute(recordedDirectory) || !receiptNameSafe || !contactNameSafe
       || sameLocation(path.join(recordedDirectory, recordedReceiptName), outputs.receipt).status !== 'match'
@@ -1143,9 +1136,6 @@ function commitVisualEvidence(artifactPath, outputs, ownership, desiredPaths) {
       }
     }
 
-    // Receipt publication is the linearization point for the evidence set.
-    // Recheck every earlier member afterwards so a writer that replaces a PNG
-    // or the contact sheet while later members publish cannot yield success.
     for (const entry of published) {
       const finalState = verifyRegularFileBinding(entry.binding, {
         filePath: entry.finalPath,
@@ -1173,8 +1163,6 @@ function commitVisualEvidence(artifactPath, outputs, ownership, desiredPaths) {
       }
     }
 
-    // SMB keeps removed staging names pending until every bound handle closes.
-    // Publication and backup verification are complete before directory cleanup.
     const cleanupErrors = releaseStagedBindings();
     for (const backup of backups) {
       const removed = unlinkOwnedEntry(backup.path, backup.identity, {
@@ -1294,10 +1282,6 @@ function executable(file, platform = process.platform) {
 }
 
 function findOnPath(command, env, platform, resolveExecutable) {
-  // Use the target platform's path grammar, not the host's: these candidates
-  // are checked through an injected platform (see the findChrome tests), and
-  // the host `path` object on Windows would join POSIX directories with
-  // backslashes and split PATH on ';'.
   const pathApi = platform === 'win32' ? path.win32 : path.posix;
   const directories = String(env.PATH || '').split(pathApi.delimiter).filter(Boolean);
   const extensions = platform === 'win32'
@@ -1318,8 +1302,6 @@ export function findChrome({
   platform = process.platform,
   resolveExecutable = executable,
 } = {}) {
-  // Windows environment names are case-insensitive, including when callers
-  // provide a plain object instead of the special process.env object.
   if (platform === 'win32') {
     env = Object.fromEntries(Object.entries(env).map(([name, value]) => [name.toUpperCase(), value]));
   }
@@ -1355,8 +1337,6 @@ export function findChrome({
     const resolved = findOnPath(command, env, platform, resolveExecutable);
     if (resolved) return resolved;
   }
-  // Preserve every Chrome/Chromium candidate's priority, including portable
-  // PATH installations, before falling back to Windows' bundled browser.
   if (platform === 'win32') {
     for (const root of [env['PROGRAMFILES(X86)'], env.PROGRAMFILES, env.LOCALAPPDATA].filter(Boolean)) {
       const candidate = path.win32.join(root, 'Microsoft', 'Edge', 'Application', 'msedge.exe');
@@ -1365,9 +1345,6 @@ export function findChrome({
     }
     return findOnPath('msedge', env, platform, resolveExecutable);
   }
-  // macOS and Linux: probe Edge behind every Chrome/Chromium candidate, the
-  // same way Windows does. #920 asked for `microsoft-edge`,
-  // `microsoft-edge-stable`, and the macOS application bundle.
   if (platform === 'darwin') {
     const edgeApp = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge';
     const resolved = resolveExecutable(edgeApp, platform);
@@ -1564,9 +1541,6 @@ async function evaluate(cdp, sessionId, expression, awaitPromise = false) {
 
 function browserEnvironment(env, platform) {
   if (platform !== 'win32') return env;
-  // Agent-launched Git Bash can inherit this app-health shim. Edge then
-  // relaunches and loses the DevTools pipes (#790). Change the browser's copy
-  // only, and leave unknown/combined layers (including privilege settings) alone.
   return Object.fromEntries(Object.entries(env).filter(([name, value]) =>
     !(name.toUpperCase() === '__COMPAT_LAYER'
       && /^\s*DetectorsAppHealth\s*$/i.test(String(value)))));
@@ -1584,7 +1558,7 @@ export class ChromeVisualBrowser {
   } = {}) {
     this.#profile = createOwnedTempDirectory('archify-visual-check-profile-');
     this.profileRoot = this.#profile.path;
-    fs.writeFileSync(path.join(this.profileRoot, 'Local State'), JSON.stringify({ password_manager: { os_password_blank: false, os_password_last_changed: String(BigInt(Date.now() + 3153600000000) * 1000n + 11644473600000000n) } })); // /draw: skips Windows Chromium's blank-password LogonUser probe, which locks the account (NOTICE.md)
+    fs.writeFileSync(path.join(this.profileRoot, 'Local State'), JSON.stringify({ password_manager: { os_password_blank: false, os_password_last_changed: String(BigInt(Date.now() + 3153600000000) * 1000n + 11644473600000000n) } }));
     this.shutdownTimeoutMs = shutdownTimeoutMs;
     this.stderr = '';
     const args = chromeVisualBrowserArgs(this.profileRoot, { env, getuid });
@@ -1621,9 +1595,6 @@ export class ChromeVisualBrowser {
   }
 
   async attach() {
-    // Process launch can be delayed substantially on a busy desktop. Keep the
-    // longer allowance inside one gate invocation so an authoring agent does
-    // not turn startup jitter into repeated tool calls or candidate edits.
     const targets = await this.cdp.send(
       'Target.getTargets', {}, undefined, this.startupTimeoutMs,
     );
@@ -1668,9 +1639,6 @@ export class ChromeVisualBrowser {
     const url = pathToFileURL(artifactPath);
     url.searchParams.set('theme', theme);
     const loaded = this.cdp.waitFor('Page.loadEventFired', sessionId);
-    // Navigation can fail before this waiter is awaited. Attach a rejection
-    // handler immediately so a later load failure never escapes as an
-    // unhandled rejection; awaiting `loaded` below still reports it normally.
     loaded.catch(() => {});
     const navigation = await this.cdp.send('Page.navigate', { url: url.href }, sessionId);
     if (navigation.errorText) throw new Error(`Chrome navigation failed: ${navigation.errorText}`);
@@ -1928,9 +1896,6 @@ export class ChromeVisualBrowser {
         }
       }
     } finally {
-      // `exit` only reports that Chrome's main process is gone. A helper may
-      // still hold an inherited pipe open, so explicitly release every stream
-      // this browser instance owns before its test cleanup hook resolves.
       for (const stream of [this.child.stderr, this.child.stdio[3], this.child.stdio[4]]) {
         if (stream && !stream.destroyed) stream.destroy();
       }
@@ -2058,8 +2023,6 @@ function contactSheetHtml({ artifactPath, receipt, screenshots }) {
 
 const publishedBrowserEvidenceReceipts = new WeakSet();
 
-// Keep detailed observations in the bound receipt; expose every review image and
-// every failure without repeating the same viewport metrics in CLI context.
 export function summarizeBrowserEvidence(receipt) {
   const directory = receipt.sidecars?.directory || path.dirname(receipt.artifact.path);
   const evidencePath = (file) => file ? path.resolve(directory, file) : undefined;
@@ -2140,8 +2103,6 @@ function resolveSidecarDirectory(artifactPath, outputs, compareParents) {
   };
 }
 
-// Turn a measured vertical overflow into the pixel budget an author can act on:
-// which stacked block holds the height, and what the SVG or cards must shrink to.
 export function verticalBudgetFixes(entry) {
   const page = entry.pageComposition;
   if (!entry.overflowY || !page) return [];
@@ -2497,8 +2458,6 @@ async function runBrowserEvidence({
   const ownership = preflight.ownership;
   let inspectionArtifact;
   try {
-    // Chrome's file loader cannot reliably open long Windows/UNC paths. Keep
-    // the one inspected snapshot local; publish evidence on its target volume.
     ownership.inspection = {
       directory: fs.mkdtempSync(path.join(os.tmpdir(), 'archify-inspection-')),
     };

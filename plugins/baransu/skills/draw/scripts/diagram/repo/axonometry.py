@@ -1,12 +1,3 @@
-"""Shared 2:1 dimetric projection for the axonometric example builders.
-
-iso(x, y, z) = [x - y, (x + y) / 2 - z]. A rounded-rectangle footprint of corner
-radius r projects to straight edges joined by quarter arcs of one ellipse with
-rx = r * sqrt(2) and ry = r / sqrt(2), so one prism covers slab, box, and cylinder.
-Used by build-exploded-examples.py and build-axonometric-plan-examples.py; the
-verifiers reimplement the projection on purpose and do not import this module.
-"""
-
 from __future__ import annotations
 
 import math
@@ -19,7 +10,6 @@ MOTION_TEMPLATE = ASSETS / "template-motion.html"
 
 S2 = math.sqrt(2)
 
-# Face tones per skin. Every value is a style-guide role or an rgba() of one.
 SKINS = {
     "light": dict(
         paper="#f5f5f5", ink="#2d3142", muted="#4f5d75", soft="#5a6580", accent="#bf4520",
@@ -45,17 +35,11 @@ SKINS = {
     ),
 }
 
-
-# ---------------------------------------------------------------- projection
-
-
 def f(value: float) -> str:
     rounded = round(value, 2)
     return str(int(rounded)) if rounded == int(rounded) else f"{rounded:g}"
 
-
 class Proj:
-    """iso(x, y, z) = [x - y, (x + y) / 2 - z], shifted to the drawing origin."""
 
     def __init__(self, ox: float, oy: float):
         self.ox, self.oy = ox, oy
@@ -63,10 +47,8 @@ class Proj:
     def iso(self, x, y, z):
         return (self.ox + x - y, self.oy + (x + y) / 2 - z)
 
-
 @dataclass
 class Rect:
-    """A rounded-rectangle footprint. r = 0 is a box; r = w/2 = d/2 is a cylinder."""
 
     x0: float
     y0: float
@@ -86,10 +68,8 @@ class Rect:
     def attr(self):
         return " ".join(f(v) for v in (self.x0, self.y0, self.x1, self.y1, self.r))
 
-
 def corner(theta):
     return int(math.floor(theta / 90)) % 4
-
 
 def point(P, rect, theta, z, k=None):
     k = corner(theta) if k is None else k
@@ -97,9 +77,7 @@ def point(P, rect, theta, z, k=None):
     t = math.radians(theta)
     return P.iso(cx + rect.r * math.cos(t), cy + rect.r * math.sin(t), z)
 
-
 def walk(P, rect, a, b, z):
-    """Path commands from outline angle a to b. Each corner is a quarter of one 2:1 ellipse."""
     cmds = []
     rx, ry = rect.r * S2, rect.r / S2
     rising = b > a
@@ -118,21 +96,16 @@ def walk(P, rect, a, b, z):
             cmds.append(f"L {f(nx[0])} {f(nx[1])}")
     return " ".join(cmds)
 
-
 def M(p):
     return f"M {f(p[0])} {f(p[1])}"
-
 
 def L(p):
     return f"L {f(p[0])} {f(p[1])}"
 
-
 def outline(P, rect, z):
     return f"{M(point(P, rect, 0, z, 0))} {walk(P, rect, 0, 360, z)} Z"
 
-
 def prism(P, rect, z0, z1):
-    """Top face, the two visible side bands, the silhouette, the top-front edge, and the label anchor."""
     lt, ft, rt = point(P, rect, 135, z1), point(P, rect, 45, z1), point(P, rect, -45, z1)
     lb, fb, rb = point(P, rect, 135, z0), point(P, rect, 45, z0), point(P, rect, -45, z0)
     edge = f"{M(lt)} {walk(P, rect, 135, -45, z1)}"
@@ -152,7 +125,6 @@ def prism(P, rect, z0, z1):
         poly=poly,
     )
 
-
 def solid(P, rect, z0, z1, sk, tones, stroke, inner, role=True):
     pr = prism(P, rect, z0, z1)
     tag = ' data-role="silhouette"' if role else ""
@@ -162,18 +134,13 @@ def solid(P, rect, z0, z1, sk, tones, stroke, inner, role=True):
             out.append(f'<path d="{path}" fill="{tone}"/>')
     return pr, out
 
-
 def finish(pr, stroke, inner, sw=1.2):
     return [f'<path d="{pr["edge"]}" fill="none" stroke="{inner}" stroke-width="0.8"/>',
             f'<path d="{pr["sil"]}" fill="none" stroke="{stroke}" stroke-width="{sw}" stroke-linejoin="round"/>']
 
-
 def styles(sk, focal):
     return (sk["focal"] if focal else sk["shade"], sk["accent"] if focal else sk["sil"],
             sk["inner_acc"] if focal else sk["inner"])
-
-
-# ---------------------------------------------------------------- pages
 
 FONT_LINK = "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap"
 
@@ -317,7 +284,6 @@ FULL = """<!DOCTYPE html>
 """
 
 def animated_page(title: str, desc: str, slug: str, body: str, vh: int, steps: int, eyebrow: str, css: str, noscript: str) -> str:
-    """Start from template-motion.html so the controller, controls, and fallbacks stay canonical."""
     src = MOTION_TEMPLATE.read_text(encoding="utf-8")
     src = src.replace("<title>Motion diagram template</title>", f"<title>{title}</title>", 1)
     src = src.replace("--motion-step: 480ms;", "--motion-step: 600ms;", 1)
@@ -342,7 +308,6 @@ def animated_page(title: str, desc: str, slug: str, body: str, vh: int, steps: i
                  f'Step <span data-motion-step-label>{steps}</span> of {steps}', src, count=1)
     src = src.replace("The complete final diagram is shown above.", noscript, 1)
     return src
-
 
 def cards_html(cards):
     out = []

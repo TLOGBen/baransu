@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-// sfx.mjs — synthesize UI sounds from a cue list and mix them (optionally over a bed).
-//
-//   node sfx.mjs cues.json out/mix.wav [--bed song.wav] [--bed-gain 0.8] [--loop] [--sr 48000]
-//
-// cues.json: { "duration": 15, "cues": [ { "t": 0.5, "type": "click", "gain": 1, "pan": 0 }, ... ] }
-//   (render.mjs writes this from window.timeline(); or write it by hand from the beat grid)
-// Types: click tick key pop press release toggle whoosh impact riser chime success
-// Each sound is placed so its *measured peak* lands on the cue time, which is
-// where the ear hears the hit. --loop wraps tails past the end to the start so a
-// seamless loop stays seamless. Output: 16-bit stereo WAV, peak-normalised to -1 dBFS
-// and RMS-trimmed toward roughly -14 LUFS (a simple RMS stand-in, not K-weighted).
-// A bed must be a 16-bit PCM WAV (convert anything else with ffmpeg first).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -25,7 +13,6 @@ const cuesDoc = JSON.parse(fs.readFileSync(pos[0], 'utf8'));
 const dur = Number(cuesDoc.duration);
 if (!Number.isFinite(dur) || dur <= 0) { console.error('cues.json needs a positive duration'); process.exit(2); }
 
-// deterministic noise
 let seed = 7;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2147483648 - 1; };
 const axis = (d) => Float64Array.from({ length: Math.round(SR * d) }, (_, i) => i / SR);
@@ -61,8 +48,6 @@ const SOUNDS = {
 
 function peakIndex(x) { const k = Math.max(1, Math.round(SR * 0.002)); let best = 0, bi = 0, acc = 0; const q = []; for (let i = 0; i < x.length; i++) { acc += Math.abs(x[i]); q.push(Math.abs(x[i])); if (q.length > k) acc -= q.shift(); if (acc > best) { best = acc; bi = i; } } return bi; }
 
-// A bed at another rate or bit depth (music.mjs and chiptune.mjs write 44.1 kHz) is converted with ffmpeg
-// to 16-bit PCM at SR before mixing, so the documented chain runs without a manual step.
 function conformBed(file) {
   const out = path.join(os.tmpdir(), `sfx-bed-${process.pid}.wav`);
   const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', file, '-ar', String(SR), '-ac', '2', '-c:a', 'pcm_s16le', out], { encoding: 'utf8' });
@@ -109,7 +94,6 @@ for (const cue of cuesDoc.cues || []) {
   }
   placed++;
 }
-// loudness: RMS toward ~-14 dBFS, then peak ceiling -1 dBFS
 let rms = 0; for (let i = 0; i < n; i++) rms += L[i] * L[i] + R[i] * R[i]; rms = Math.sqrt(rms / (2 * n)) || 1e-9;
 let g = Math.min(4, Math.pow(10, -14 / 20) / rms);
 let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(L[i] * g), Math.abs(R[i] * g));

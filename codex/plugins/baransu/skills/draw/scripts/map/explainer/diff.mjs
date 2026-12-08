@@ -21,9 +21,6 @@ function fileName(value) {
   return name.replace(/^[ab]\//u,'');
 }
 
-/** Parse unified diff without rewriting its literal bytes. Fragment line numbers stay null.
- * File paths identify credential syntax only; this parser performs no filesystem reads.
- */
 export function parseExplainerDiff(text, {line=1,component='diff',input,panelId,path} = {}) {
   if (typeof text!=='string') throw new TypeError('Diff input must be a string');
   const rows=[],diagnostics=[],counts={added:0,removed:0,context:0,hunks:0,files:0};
@@ -73,8 +70,6 @@ export function parseExplainerDiff(text, {line=1,component='diff',input,panelId,
       counts.hunks++;hunk={oldStart,oldCount,newStart,newCount,usedOld:0,usedNew:0,sourceLine};lastBody=null;markerFor=null;
       row('hunk',value,index,{oldStart,oldCount,newStart,newCount});continue;
     }
-    // Once the declared hunk is complete, a file header belongs to the next file.
-    // Within an unfinished hunk, +++/--- remain ordinary additions/removals.
     const within=hunk&&(hunk.usedOld<hunk.oldCount||hunk.usedNew<hunk.newCount);
     if(!within && /^--- /u.test(raw)) {
       finishHunk();if(oldHeader&&newHeader)startFile();else if(fileIndex<0)startFile();
@@ -110,8 +105,6 @@ export function parseExplainerDiff(text, {line=1,component='diff',input,panelId,
   finishHunk();
   if(oldHeader&&!newHeader)fail('header-order',rows.at(-1)?.sourceLine||line,'An old-file header needs its matching new-file header.','--- a/file.txt\n+++ b/file.txt\n'+EXAMPLE);
   if(!rows.length)fail('empty',line,'A diff must contain content or a standard git metadata change.');
-  // Scan the whole authored content and pinpoint a matching row when possible.
-  // The shared scanner owns credential rules; diagnostics never quote rejected bytes.
   for(const group of groups.values()) {
     const knownPaths=[...new Set(group.map(entry=>entry.filePath).filter(Boolean))];
     const combined=group.map(entry=>entry.text).join('\n');

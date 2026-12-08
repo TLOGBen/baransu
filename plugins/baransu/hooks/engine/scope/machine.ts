@@ -1,12 +1,3 @@
-// The Machine port read through the Runner: one process per question, kept for the module load. A host that
-// can answer directly may implement Machine itself; one that cannot read an arbitrary variable or its platform
-// uses this (adapters/claude-code/machine.ts says why it does).
-//
-// os: `cmd /c ver` exits 0 only on Windows; else `uname -s` (Darwin → mac, Linux → linux).
-// env: the whole environment once — `cmd /c set` on Windows, `env` elsewhere — parsed NAME=VALUE.
-// onPath: `where.exe <name>` on Windows, else `sh -c 'command -v "$1"' _ <name>`; memoised per name.
-// Facts do not change within a session; a reload reads again. Installing a tool mid-session needs a reload.
-
 import type { Machine, Runner } from '../ports'
 
 export function runnerMachine<H>(runner: Runner<H>): Machine<H> {

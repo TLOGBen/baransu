@@ -1,27 +1,4 @@
 #!/usr/bin/env python3
-"""Verify the SBGN process-description HTML contract using only the stdlib.
-
-Checks unique IDs, arc kinds, bipartite species/process arcs, compartment
-containment, glyph kinds, and the Bruno ceiling. Containment reads x, y, width
-and height, so a transform or positional CSS on a glyph, its bounds or an
-ancestor group inside the map is a finding. The crossing check reads raw path
-data, so the same holds for an arc and its ancestor groups. Every connector drawn in the map
-must be a declared arc, except legend samples inside <g data-role="legend">.
-Arcs are flattened to their drawn stroke (curves and elliptical arcs sampled)
-and may not cross, touch, overlap, or end on another arc, except at a shared
-glyph port or under the documented hop over exactly one other route. An arc
-is one subpath that starts on its data-from glyph's edge, ends on its data-to
-glyph's edge, and meets no glyph anywhere else; it may not be hidden by
-display, visibility, opacity, stroke-opacity, stroke or stroke-width. Every
-drawn part of a glyph group stays inside its bounds rect. Files without data-diagram="sbgn" are
-skipped. This verifies authored declarations, not whether they describe an
-external SBML model.
-
-Usage: python3 scripts/verify-sbgn.py [--all | FILE ...]
-No arguments and --all check every shipped SBGN example.
-Exit: 0 clean, 1 contract findings, 2 unreadable input/usage.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -32,7 +9,9 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+DESCRIPTION = 'Verify the SBGN process-description HTML contract using only the stdlib.\n\nChecks unique IDs, arc kinds, bipartite species/process arcs, compartment\ncontainment, glyph kinds, and the Bruno ceiling. Containment reads x, y, width\nand height, so a transform or positional CSS on a glyph, its bounds or an\nancestor group inside the map is a finding. The crossing check reads raw path\ndata, so the same holds for an arc and its ancestor groups. Every connector drawn in the map\nmust be a declared arc, except legend samples inside <g data-role="legend">.\nArcs are flattened to their drawn stroke (curves and elliptical arcs sampled)\nand may not cross, touch, overlap, or end on another arc, except at a shared\nglyph port or under the documented hop over exactly one other route. An arc\nis one subpath that starts on its data-from glyph\'s edge, ends on its data-to\nglyph\'s edge, and meets no glyph anywhere else; it may not be hidden by\ndisplay, visibility, opacity, stroke-opacity, stroke or stroke-width. Every\ndrawn part of a glyph group stays inside its bounds rect. Files without data-diagram="sbgn" are\nskipped. This verifies authored declarations, not whether they describe an\nexternal SBML model.\n\nUsage: python3 scripts/verify-sbgn.py [--all | FILE ...]\nNo arguments and --all check every shipped SBGN example.\nExit: 0 clean, 1 contract findings, 2 unreadable input/usage.\n'
+
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSET_DIR = ROOT / "assets/diagram"
 NUMBER = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
 NUMBER_RE = re.compile(NUMBER)
@@ -48,19 +27,14 @@ MAX_MACRO = 7
 MAX_PROCESS = 6
 MAX_COMPARTMENT = 1
 MAX_SOURCE = 2
-# The Bruno map draws 16 arcs; SBGN's ceiling replaces SKILL.md's 9 node / 12 arrow rows.
 MAX_ARC = 16
 GRID = 4.0
 EPS = 1e-6
 MAX_COORDINATE = 1e7
-# CSS properties that move or resize an SVG element away from the x, y,
-# width and height attributes the containment check reads.
 POSITION_PROPERTIES = {
     "transform", "translate", "rotate", "scale", "x", "y", "width", "height",
     "offset", "offset-path", "offset-distance", "offset-position", "offset-anchor", "offset-rotate",
 }
-# Elements that draw a line between two places. Inside the map each must be a
-# declared arc, part of a glyph, or a legend sample.
 CONNECTOR_TAGS = {"path", "line", "polyline", "polygon", "use"}
 NON_RENDERED = {"defs", "marker", "pattern", "clippath", "mask", "symbol", "lineargradient",
                 "radialgradient", "filter", "title", "desc", "metadata"}
@@ -68,7 +42,6 @@ LEGEND_TAGS = {"g", "line", "rect", "circle", "text", "tspan"}
 CSS_ESCAPE_RE = re.compile(r"\\([0-9a-fA-F]{1,6})[ \t\r\n\f]?|\\(.)", re.DOTALL)
 CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
 CSS_BLOCK_RE = re.compile(r"([^{}]*)\{([^{}]*)\}")
-
 
 @dataclass(eq=False)
 class Node:
@@ -84,7 +57,6 @@ class Node:
         while current is not None:
             yield current
             current = current.parent
-
 
 class Scanner(HTMLParser):
     def __init__(self):
@@ -135,7 +107,6 @@ class Scanner(HTMLParser):
         if any(node.tag == "svg" for node in self.stack):
             self.errors.append("unclosed SVG")
 
-
 @dataclass
 class Box:
     node: Node
@@ -155,7 +126,6 @@ class Box:
     def bottom(self) -> float:
         return self.y + self.h
 
-
 def number(raw: str) -> float:
     if not NUMBER_RE.fullmatch(raw.strip()):
         raise ValueError("missing, malformed or non-finite number")
@@ -164,20 +134,16 @@ def number(raw: str) -> float:
         raise ValueError("number must be finite and within 10,000,000 units")
     return value
 
-
 def on_grid(value: float) -> bool:
     ratio = value / GRID
     return math.isfinite(ratio) and abs(ratio - round(ratio)) <= EPS
 
-
 def identity_ok(raw: str) -> bool:
     return bool(raw) and ID_RE.fullmatch(raw) is not None
-
 
 def within_box(inner: Box, outer: Box) -> bool:
     return (inner.x + EPS >= outer.x and inner.y + EPS >= outer.y
             and inner.right <= outer.right + EPS and inner.bottom <= outer.bottom + EPS)
-
 
 def parse_bounds(carrier: Node) -> tuple[float, float, float, float]:
     bounds = [child for child in carrier.children if child.attrs.get("data-role") == "bounds"]
@@ -187,8 +153,6 @@ def parse_bounds(carrier: Node) -> tuple[float, float, float, float]:
     elif len(bounds) != 1 and carrier.tag != "rect":
         raise ValueError("glyph must expose exactly one data-role=\"bounds\" rect")
     if target.tag != "rect":
-        # Only a rect is drawn from x, y, width and height; any other shape
-        # would be measured at one place and drawn at another.
         raise ValueError(f"glyph bounds must be a <rect>; found <{target.tag}>")
     attrs = target.attrs
     x = number(attrs.get("x", ""))
@@ -199,15 +163,12 @@ def parse_bounds(carrier: Node) -> tuple[float, float, float, float]:
         raise ValueError("bounds width and height must be positive")
     return x, y, w, h
 
-
 def _split_top_level(text: str, separators: str) -> list[str]:
-    """Split at separators outside quotes, brackets and parentheses."""
     parts, current, depth, quote, index = [], [], 0, "", 0
     while index < len(text):
         char = text[index]
         escape = CSS_ESCAPE_RE.match(text, index) if char == "\\" else None
         if escape:
-            # A hex escape may swallow one whitespace; it is not a combinator.
             current.append(escape.group(0))
             index = escape.end()
             continue
@@ -230,7 +191,6 @@ def _split_top_level(text: str, separators: str) -> list[str]:
     parts.append("".join(current))
     return parts
 
-
 def _css_unescape(text: str) -> str:
     def replace(match: re.Match[str]) -> str:
         if match.group(1):
@@ -239,9 +199,7 @@ def _css_unescape(text: str) -> str:
         return match.group(2)
     return CSS_ESCAPE_RE.sub(replace, text)
 
-
 def positional_properties(declarations: str) -> list[str]:
-    """CSS property names in a declaration block that can move an element."""
     found = []
     for declaration in _split_top_level(CSS_COMMENT_RE.sub("", declarations), ";"):
         name, colon, _value = declaration.partition(":")
@@ -250,11 +208,6 @@ def positional_properties(declarations: str) -> list[str]:
             found.append(name)
     return found
 
-
-# Selector matching is three-valued: True (matches), False (cannot match), or
-# None (may match: a part the checker cannot evaluate, such as :hover or a
-# sibling combinator). A rule is a finding unless every selector is False for
-# every positioned element.
 PSEUDO_ELEMENTS = {"before", "after", "first-line", "first-letter", "marker", "placeholder",
                    "selection", "backdrop", "file-selector-button"}
 HEAD_TAGS = {"head", "title", "meta", "link", "style", "script", "base", "noscript", "template"}
@@ -265,14 +218,12 @@ ATTRIBUTE_RE = re.compile(
     re.DOTALL,
 )
 
-
 def _tri_and(left: bool | None, right: bool | None) -> bool | None:
     if left is False or right is False:
         return False
     if left is None or right is None:
         return None
     return True
-
 
 def _tri_or(left: bool | None, right: bool | None) -> bool | None:
     if left is True or right is True:
@@ -281,9 +232,7 @@ def _tri_or(left: bool | None, right: bool | None) -> bool | None:
         return None
     return False
 
-
 def _read_ident(text: str, index: int) -> tuple[str, int]:
-    """Read a CSS identifier (escapes decoded) starting at index."""
     out = []
     while index < len(text):
         char = text[index]
@@ -298,9 +247,7 @@ def _read_ident(text: str, index: int) -> tuple[str, int]:
             break
     return "".join(out), index
 
-
 def _read_group(text: str, index: int, close: str) -> tuple[str, int]:
-    """Read from an opening ( or [ to its matching close, outside quotes."""
     depth, quote, start = 0, "", index
     while index < len(text):
         char = text[index]
@@ -322,13 +269,7 @@ def _read_group(text: str, index: int, close: str) -> tuple[str, int]:
         index += 1
     return text[start + 1:], index
 
-
 def parse_selector(selector: str) -> list[tuple[str, str]] | None:
-    """Split one complex selector into (combinator, compound) pairs.
-
-    The first pair's combinator is empty. None means the selector could not be
-    split (for example a leading combinator), which callers treat as may match.
-    """
     parts: list[tuple[str, str]] = []
     current: list[str] = []
     pending = ""
@@ -364,7 +305,6 @@ def parse_selector(selector: str) -> list[tuple[str, str]] | None:
         return None
     return parts or None
 
-
 def _attribute_match(inner: str, node: Node) -> bool | None:
     match = ATTRIBUTE_RE.match(inner)
     if not match:
@@ -398,16 +338,13 @@ def _attribute_match(inner: str, node: Node) -> bool | None:
         return actual.endswith(expected)
     return expected in actual
 
-
 def compound_match(compound: str, node: Node, parent_of) -> bool | None:
-    """Match one compound selector against one element, three-valued."""
     result: bool | None = True
     index = 0
     name, end = _read_ident(compound, index)
     if compound.startswith("*"):
         name, end = "*", 1
     if end < len(compound) and compound[end] == "|":
-        # A namespace prefix; the element name follows it.
         if name not in ("", "*"):
             result = None
         name, end = (("*", end + 2) if compound[end + 1:end + 2] == "*"
@@ -442,7 +379,6 @@ def compound_match(compound: str, node: Node, parent_of) -> bool | None:
                 _inner, index = _read_group(compound, index, ")")
             value = value.lower()
             if element or value in PSEUDO_ELEMENTS:
-                # The rule styles a generated box, not the element itself.
                 return False
             if value == "root":
                 if not (node.tag == "html" and parent_of(node) is None):
@@ -453,9 +389,7 @@ def compound_match(compound: str, node: Node, parent_of) -> bool | None:
             return _tri_and(result, None)
     return result
 
-
 def selector_matches(selector: str, node: Node, parent_of) -> bool | None:
-    """Match a complex selector against node and its real ancestor chain."""
     parts = parse_selector(selector.strip())
     if parts is None:
         return None
@@ -485,9 +419,7 @@ def selector_matches(selector: str, node: Node, parent_of) -> bool | None:
 
     return match(len(parts) - 1, node)
 
-
 def ancestry(scanner: Scanner):
-    """Parent lookup that adds the <html> and <body> a browser would imply."""
     real_html = next((node for node in scanner.nodes if node.tag == "html"), None)
     has_body = any(node.tag == "body" for node in scanner.nodes)
     implied_html = None if real_html else Node("html", {}, 0)
@@ -510,9 +442,7 @@ def ancestry(scanner: Scanner):
 
     return parent_of
 
-
 def sample_extent(node: Node) -> tuple[float, float, float, float] | None:
-    """Axis-aligned extent (x0, y0, x1, y1) of a legend sample, None for text."""
     attrs = node.attrs
     if node.tag == "line":
         x1, y1 = number(attrs.get("x1", "0")), number(attrs.get("y1", "0"))
@@ -526,28 +456,19 @@ def sample_extent(node: Node) -> tuple[float, float, float, float] | None:
         return cx - r, cy - r, cx + r, cy + r
     return None
 
-
 def overlaps(extent: tuple[float, float, float, float], box: Box) -> bool:
     x0, y0, x1, y1 = extent
     return x0 <= box.right + EPS and x1 + EPS >= box.x and y0 <= box.bottom + EPS and y1 + EPS >= box.y
 
-
 PATH_TOKEN_RE = re.compile(r"[A-Za-z]|" + NUMBER)
 PATH_ARITY = {"M": 2, "L": 2, "H": 1, "V": 1, "Q": 4, "T": 2, "C": 6, "S": 4, "A": 7, "Z": 0}
 CURVE_STEPS = 32
-TOUCH = 1e-6  # distance under which two strokes count as meeting
+TOUCH = 1e-6
 
 Point = tuple[float, float]
 
-
 @dataclass
 class Route:
-    """A drawn arc flattened to its stroke.
-
-    segments holds (start, end, piece) with piece indexing pieces; each piece
-    is one path command, kept so a hop (an elliptical arc command) and its
-    chord can be found again.
-    """
     node: Node
     name: str
     segments: list[tuple[Point, Point, int]]
@@ -556,7 +477,6 @@ class Route:
     tail: Point
     subpaths: int = 1
 
-
 def _quadratic(p0: Point, p1: Point, p2: Point) -> list[Point]:
     out = []
     for step in range(1, CURVE_STEPS + 1):
@@ -564,7 +484,6 @@ def _quadratic(p0: Point, p1: Point, p2: Point) -> list[Point]:
         a, b, c = (1 - t) ** 2, 2 * t * (1 - t), t * t
         out.append((a * p0[0] + b * p1[0] + c * p2[0], a * p0[1] + b * p1[1] + c * p2[1]))
     return out
-
 
 def _cubic(p0: Point, p1: Point, p2: Point, p3: Point) -> list[Point]:
     out = []
@@ -575,10 +494,8 @@ def _cubic(p0: Point, p1: Point, p2: Point, p3: Point) -> list[Point]:
                     a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1]))
     return out
 
-
 def _elliptical_arc(p0: Point, rx: float, ry: float, rotation: float, large: float, sweep: float,
                     p1: Point) -> list[Point]:
-    """Sample an SVG arc command (SVG 1.1 F.6.5 endpoint to center form)."""
     if large not in (0.0, 1.0) or sweep not in (0.0, 1.0):
         raise ValueError("arc flags must be 0 or 1")
     if _same(p0, p1):
@@ -592,7 +509,7 @@ def _elliptical_arc(p0: Point, rx: float, ry: float, rotation: float, large: flo
     x1p = cos_phi * dx + sin_phi * dy
     y1p = -sin_phi * dx + cos_phi * dy
     scale = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry)
-    if scale > 1:  # F.6.6: radii too small, scale them up
+    if scale > 1:
         rx, ry = rx * math.sqrt(scale), ry * math.sqrt(scale)
     numerator = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p
     denominator = rx * rx * y1p * y1p + ry * ry * x1p * x1p
@@ -621,9 +538,7 @@ def _elliptical_arc(p0: Point, rx: float, ry: float, rotation: float, large: flo
     out[-1] = p1
     return out
 
-
 def flatten_route(node: Node, name: str) -> Route:
-    """Flatten an arc element to the stroke a browser draws."""
     segments: list[tuple[Point, Point, int]] = []
     pieces: list[tuple[str, Point, Point]] = []
 
@@ -661,7 +576,7 @@ def flatten_route(node: Node, name: str) -> Route:
     start: Point | None = None
     first: Point | None = None
     subpaths = 0
-    control: Point | None = None  # last control point, for S and T reflection
+    control: Point | None = None
     previous_command = ""
     command = ""
     index = 0
@@ -740,21 +655,13 @@ def flatten_route(node: Node, name: str) -> Route:
         raise ValueError("empty path")
     return Route(node, name, segments, pieces, first, current, subpaths)
 
-
 def _cross(ax: float, ay: float, bx: float, by: float) -> float:
     return ax * by - ay * bx
-
 
 def _same(a: Point, b: Point) -> bool:
     return abs(a[0] - b[0]) <= TOUCH and abs(a[1] - b[1]) <= TOUCH
 
-
 def segment_contact(s: tuple[Point, Point], t: tuple[Point, Point]) -> list[Point]:
-    """Points where two segments meet, endpoints and joints included.
-
-    A collinear overlap returns both ends of the shared run, so a caller can
-    tell an overlap (two distinct points) from a single contact.
-    """
     (p, p2), (q, q2) = s, t
     r = (p2[0] - p[0], p2[1] - p[1])
     d = (q2[0] - q[0], q2[1] - q[1])
@@ -772,7 +679,7 @@ def segment_contact(s: tuple[Point, Point], t: tuple[Point, Point]) -> list[Poin
             return [(p[0] + t_value * r[0], p[1] + t_value * r[1])]
         return []
     if abs(_cross(qp[0], qp[1], r[0], r[1])) / r_len > TOUCH:
-        return []  # parallel, apart
+        return []
     rr = r[0] * r[0] + r[1] * r[1]
     t0 = (qp[0] * r[0] + qp[1] * r[1]) / rr
     t1 = t0 + (d[0] * r[0] + d[1] * r[1]) / rr
@@ -785,7 +692,6 @@ def segment_contact(s: tuple[Point, Point], t: tuple[Point, Point]) -> list[Poin
         points.append((p[0] + high * r[0], p[1] + high * r[1]))
     return points
 
-
 def on_bounds_edge(point: Point, box: Box) -> bool:
     x, y = point
     inside_x = box.x - TOUCH <= x <= box.right + TOUCH
@@ -793,9 +699,7 @@ def on_bounds_edge(point: Point, box: Box) -> bool:
     return ((inside_x and (abs(y - box.y) <= TOUCH or abs(y - box.bottom) <= TOUCH))
             or (inside_y and (abs(x - box.x) <= TOUCH or abs(x - box.right) <= TOUCH)))
 
-
 def segment_box_contact(s0: Point, s1: Point, box: Box) -> tuple[Point, Point] | None:
-    """The run of a segment inside or on a glyph's bounds (Liang-Barsky), or None."""
     low, high = 0.0, 1.0
     dx, dy = s1[0] - s0[0], s1[1] - s0[1]
     for delta, offset in ((-dx, s0[0] - (box.x - TOUCH)), (dx, (box.right + TOUCH) - s0[0]),
@@ -813,10 +717,8 @@ def segment_box_contact(s0: Point, s1: Point, box: Box) -> tuple[Point, Point] |
             return None
     return ((s0[0] + low * dx, s0[1] + low * dy), (s0[0] + high * dx, s0[1] + high * dy))
 
-
 HIDING_PROPERTIES = ("display", "visibility", "opacity", "stroke-opacity", "stroke", "stroke-width")
 COLOR_FUNCTION_RE = re.compile(r"(?:rgba?|hsla?)\((.*)\)\Z", re.DOTALL)
-
 
 def _is_zero(value: str) -> bool:
     raw = value.strip().rstrip("%").strip()
@@ -824,7 +726,6 @@ def _is_zero(value: str) -> bool:
         return float(raw) == 0
     except ValueError:
         return False
-
 
 def _transparent_color(value: str) -> bool:
     if value in {"none", "transparent"}:
@@ -839,7 +740,6 @@ def _transparent_color(value: str) -> bool:
         return len(parts) == 4 and _is_zero(parts[3])
     return False
 
-
 def hiding_value(name: str, value: str) -> bool:
     value = _css_unescape(CSS_COMMENT_RE.sub("", value)).replace("!important", "").strip().lower()
     if name == "display":
@@ -852,9 +752,7 @@ def hiding_value(name: str, value: str) -> bool:
         return _transparent_color(value)
     return False
 
-
 def hiding_declarations(declarations: str) -> list[str]:
-    """Declarations in a CSS block that hide a stroke, as "name: value"."""
     found = []
     for declaration in _split_top_level(CSS_COMMENT_RE.sub("", declarations), ";"):
         name, colon, value = declaration.partition(":")
@@ -863,17 +761,13 @@ def hiding_declarations(declarations: str) -> list[str]:
             found.append(f"{name}: {value.strip()}")
     return found
 
-
 def hidden_by(node: Node) -> list[str]:
-    """Presentation attributes and inline style on one element that hide it."""
     found = [f'{name}="{node.attrs[name]}"' for name in HIDING_PROPERTIES
              if name in node.attrs and hiding_value(name, node.attrs[name])]
     found.extend(hiding_declarations(node.attrs.get("style", "")))
     return found
 
-
 def drawn_extent(node: Node) -> tuple[float, float, float, float] | None:
-    """Extent of a drawn glyph part; None for an anchorless tspan. Raises if unmeasurable."""
     attrs = node.attrs
     if node.tag in {"path", "line", "polyline", "polygon"}:
         route = flatten_route(node, node.tag)
@@ -893,9 +787,7 @@ def drawn_extent(node: Node) -> tuple[float, float, float, float] | None:
         return x, y, x, y
     raise ValueError(f"<{node.tag}> cannot be measured")
 
-
 def route_contacts(a: Route, b: Route) -> list[tuple[Point, int, int, bool]]:
-    """Every contact between two routes: (point, piece in a, piece in b, overlap)."""
     found = []
     for s0, s1, piece_a in a.segments:
         for t0, t1, piece_b in b.segments:
@@ -904,15 +796,7 @@ def route_contacts(a: Route, b: Route) -> list[tuple[Point, int, int, bool]]:
                 found.append((point, piece_a, piece_b, len(points) > 1))
     return found
 
-
 def valid_hops(routes: list[Route]) -> set[tuple[int, int, int]]:
-    """(route, piece, other route) for each documented hop.
-
-    A hop is an elliptical arc command on route R1 whose chord (the gap it
-    leaves) is crossed by exactly one other route R2, and whose drawn arc no
-    route other than R2 touches. Contacts between that arc and R2 are the
-    bridge itself.
-    """
     allowed = set()
     for index, route in enumerate(routes):
         for piece, (kind, start, end) in enumerate(route.pieces):
@@ -932,13 +816,11 @@ def valid_hops(routes: list[Route]) -> set[tuple[int, int, int]]:
                 allowed.add((index, piece, next(iter(under))))
     return allowed
 
-
 def looks_like_sbgn(source: str) -> bool:
     scanner = Scanner()
     scanner.finish(source)
     return any(node.tag == "svg" and node.attrs.get("data-diagram") == DIAGRAM
                for node in scanner.nodes)
-
 
 def check_source(path: Path, source: str) -> list[str]:
     scanner = Scanner()
@@ -987,10 +869,6 @@ def check_source(path: Path, source: str) -> list[str]:
 
     def check_position(node: Node, where: str, owner: str | None = None,
                        remedy: str = "place glyphs with x, y, width and height only") -> None:
-        """Containment reads x/y/width/height; nothing may move what is drawn.
-
-        owner names what an ancestor holds, so a nested <svg> can be reported.
-        """
         if id(node) in position_checked:
             return
         position_checked.add(id(node))
@@ -1004,11 +882,6 @@ def check_source(path: Path, source: str) -> list[str]:
             fail(node, f"{owner} sits inside a nested <{node.tag}>, which offsets and scales it")
 
     def check_glyph_parts(carrier: Node, box: Box, owner: str) -> None:
-        """Everything a glyph group draws stays inside its bounds rect.
-
-        The undeclared-connector check exempts glyph content, so a glyph's
-        own <g> could otherwise draw a connector between two other glyphs.
-        """
         pending = list(carrier.children)
         while pending:
             part = pending.pop(0)
@@ -1067,9 +940,6 @@ def check_source(path: Path, source: str) -> list[str]:
             if kind != "compartment":
                 check_glyph_parts(node, glyphs[identity], owner)
 
-    # The crossing check below compares raw path data, so a transform or
-    # positional CSS on an arc or its ancestors would move the drawn stroke
-    # without moving what is measured.
     arc_remedy = "draw arcs in map coordinates with path data only"
     arc_chains: list[Node] = []
     for node in scanner.nodes:
@@ -1078,8 +948,6 @@ def check_source(path: Path, source: str) -> list[str]:
         owner = f'arc {node.attrs.get("data-from", "?")} to {node.attrs.get("data-to", "?")}'
         check_position(node, f"<{node.tag}> of {owner}", owner, remedy=arc_remedy)
         check_ancestors(node, owner, remedy=arc_remedy)
-        # A hidden arc passes every check below while another element draws
-        # the connection the reader sees.
         for item in [node, *node.ancestors()]:
             if item is root:
                 break
@@ -1194,8 +1062,6 @@ def check_source(path: Path, source: str) -> list[str]:
         kind = node.attrs.get("data-kind", "")
         is_arc = "data-from" in node.attrs or "data-to" in node.attrs
         if kind not in ARC_KINDS:
-            # An unknown kind must fail here: skipping it would also skip the
-            # endpoint checks, so a typo would pass a species-to-species arc.
             if is_arc and not kind:
                 fail(node, f"arc data-kind is missing; use one of {ARC_LIST}")
             elif is_arc:
@@ -1222,10 +1088,6 @@ def check_source(path: Path, source: str) -> list[str]:
             if not (pair & species and pair & process_ids):
                 fail(node, "reversible must join a species and a process")
 
-    # Arcs must not cross, stack, touch, or end on one another: any contact
-    # without a gap reads as a junction. Two exemptions only: two arcs ending
-    # at the same port on a glyph's bounds, and the documented hop over
-    # exactly one other route (type-architecture.md).
     routes: list[Route] = []
     for node in scanner.nodes:
         if root not in node.ancestors() or node.attrs.get("data-kind") not in ARC_KINDS:
@@ -1235,9 +1097,6 @@ def check_source(path: Path, source: str) -> list[str]:
             routes.append(flatten_route(node, name))
         except ValueError as error:
             fail(node, f"arc {name}: path data could not be read ({error})")
-    # data-from and data-to are what the bipartite check reads, so the drawn
-    # stroke must actually start on the first glyph's edge and end on the
-    # second's; otherwise an arc can declare a valid pair and draw another.
     for route in routes:
         if route.subpaths > 1:
             fail(route.node, f"arc {route.name} draws {route.subpaths} subpaths; use a single M")
@@ -1309,9 +1168,8 @@ def check_source(path: Path, source: str) -> list[str]:
 
     return findings
 
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("paths", nargs="*", help="HTML files to check")
     parser.add_argument("--all", action="store_true", help="check every shipped SBGN example")
     args = parser.parse_args()
@@ -1339,7 +1197,6 @@ def main() -> int:
         return 1
     print(f"OK SBGN: {checked} file(s); IDs, bipartite arcs, compartments and budget agree.")
     return 0
-
 
 if __name__ == "__main__":
     for _stream in (sys.stdout, sys.stderr):

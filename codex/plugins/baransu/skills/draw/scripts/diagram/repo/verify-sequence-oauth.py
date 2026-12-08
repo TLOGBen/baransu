@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Structural + skin-lint verification for sequence combined-fragment work.
-
-Drives the real shipped artifacts (type-sequence.md, oauth examples, lint-skin.py).
-Exit 0 only when all gates pass. Intended for local/PR checks alongside:
-  python scripts/lint-skin.py --all --baseline
-"""
-
 from __future__ import annotations
 
 import math
@@ -16,7 +9,7 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 TYPE_SEQ = ROOT / "references/diagram/type-sequence.md"
 ASSETS = ROOT / "assets/diagram"
 COLD = [
@@ -40,7 +33,6 @@ CSS_SIZE = {"width", "height"}
 VISIBILITY_ALPHA = {"opacity", "fill-opacity", "stroke-opacity"}
 VISIBILITY_VALUES = VISIBILITY_ALPHA | {"display", "visibility", "content-visibility", "font-size", "fill", "stroke"}
 
-
 @dataclass(eq=False)
 class Element:
     tag: str
@@ -54,9 +46,7 @@ class Element:
             yield node
             node = node.parent
 
-
 class SequenceParser(HTMLParser):
-    """Read actual elements, excluding comments and raw style/script markup."""
 
     def __init__(self, source: str):
         super().__init__(convert_charrefs=True)
@@ -127,10 +117,8 @@ class SequenceParser(HTMLParser):
         return True
 
     def text(self, node: Element) -> str:
-        # A text container can have no own paint while a tspan restores it.
         return "".join((part if self.visible(node) else "") if isinstance(part, str)
                        else self.text(part) for part in node.content)
-
 
 def properties(node: Element) -> dict[str, str]:
     values = dict(node.attrs)
@@ -138,7 +126,6 @@ def properties(node: Element) -> dict[str, str]:
     values.update((key.lower(), value) for key, value in re.findall(r"([\w-]+)\s*:\s*([^;]+)", inline))
     return {key: re.sub(r"\s*!important\s*$", "", value, flags=re.I).strip().lower()
             for key, value in values.items()}
-
 
 def marker(node: Element) -> str:
     value = ""
@@ -148,7 +135,6 @@ def marker(node: Element) -> str:
             value = "" if own in {"none", "initial"} else own
     return value
 
-
 def positive(raw: str) -> bool:
     try:
         value = float(raw.removesuffix("%").removesuffix("px"))
@@ -156,16 +142,13 @@ def positive(raw: str) -> bool:
     except ValueError:
         return False
 
-
 def transparent(fill: str) -> bool:
     return (fill in {"none", "transparent"}
             or bool(re.fullmatch(r"#(?:[0-9a-f]{6}00|[0-9a-f]{3}0)", fill))
             or bool(re.search(r"(?:rgba|hsla)\([^()]*,\s*0(?:\.0*)?%?\s*\)$", fill))
             or bool(re.search(r"/\s*0(?:\.0*)?%?\s*\)$", fill)))
 
-
 def unresolved_visibility(values: dict[str, str]) -> list[str]:
-    """Refuse visual values this static checker cannot resolve, never guess them."""
     findings = []
     for name, raw in values.items():
         name = name.lower()
@@ -181,7 +164,6 @@ def unresolved_visibility(values: dict[str, str]) -> list[str]:
         if unknown:
             findings.append(f"unresolved visibility value for {name}: {raw!r}")
     return findings
-
 
 def hides(values: dict[str, str], text: bool = False) -> bool:
     values = {key.lower(): re.sub(r"\s*!important\s*$", "", value, flags=re.I).strip().lower()
@@ -205,9 +187,7 @@ def hides(values: dict[str, str], text: bool = False) -> bool:
             pass
     return False
 
-
 def css_parts(source: str, separators: str) -> list[str]:
-    """Split selector lists/compounds outside quoted attributes and functions."""
     parts, start, depth, quote, escaped = [], 0, 0, "", False
     for index, char in enumerate(source):
         if escaped:
@@ -231,13 +211,7 @@ def css_parts(source: str, separators: str) -> list[str]:
         parts.append(source[start:].strip())
     return parts
 
-
 def selector_may_match(selector: str, node: Element) -> bool:
-    """Conservative CSS hiding check, following the architecture verifier.
-
-    This bounded static checker does not implement the CSS cascade: a possible
-    hiding rule is refused even if another rule might restore visibility.
-    """
     compounds = css_parts(selector, " >+~")
     last = compounds[-1] if compounds else ""
     if not last:
@@ -250,7 +224,6 @@ def selector_may_match(selector: str, node: Element) -> bool:
         return True
     return (all(value == node.attrs.get("id") for value in re.findall(r"#([\w-]+)", last))
             and set(re.findall(r"\.([\w-]+)", last)) <= set(node.attrs.get("class", "").split()))
-
 
 def coordinate(node: Element, name: str) -> float:
     value = float(node.attrs.get(name, "nan"))
@@ -275,7 +248,6 @@ def coordinate(node: Element, name: str) -> float:
             value += offset
     return value
 
-
 def dashed(node: Element) -> bool:
     raw = ""
     for ancestor in reversed(list(node.ancestors())):
@@ -293,16 +265,7 @@ def dashed(node: Element) -> bool:
     return (all(math.isfinite(x) and x >= 0 for x in values)
             and any(x > 0 for x in values[::2]) and any(x > 0 for x in values[1::2]))
 
-
 def check_oauth(source: str) -> list[str]:
-    """Check the shipped OAuth story, not arbitrary sequence diagrams.
-
-    All ordinary returns travel right-to-left in this example. Derive their
-    positions and the two ALT regions from the SVG rather than fixed y values.
-    The named accent marker is the existing headline-success exception.
-    Guard spans must inherit their parent text position; independently positioned
-    spans need a renderer and are refused rather than checked at the wrong point.
-    """
     document = SequenceParser(source)
     diagrams = [node for node in document.elements if node.tag == "svg" and node.attrs.get("role") == "img"
                 and not any(ancestor.tag == "svg" for ancestor in list(node.ancestors())[1:])]
@@ -315,8 +278,6 @@ def check_oauth(source: str) -> list[str]:
     lines = [node for node in visible if node.tag == "line"]
     rects = [node for node in visible if node.tag == "rect"]
     errors = []
-    # No CSS cascade is implemented for paint or geometry. Refuse matching
-    # overrides rather than certify the attributes while CSS changes the marks.
     for node in scoped:
         chain = list(node.ancestors())
         if (node.tag not in {"line", "rect", "text", "tspan"} and not any(x.tag == "text" for x in chain)
@@ -360,11 +321,9 @@ def check_oauth(source: str) -> list[str]:
                     and coordinate(rect, "y") <= y <= coordinate(rect, "y") + coordinate(rect, "height"))
 
         def positioned_children(node):
-            # Even an empty/whitespace span can move the following text cursor.
             return any(any(key in child.attrs for key in ("x", "y", "dx", "dy", "transform"))
                        for child in scoped if node in list(child.ancestors())[1:])
 
-        # Percentage backgrounds are not fragment rectangles.
         rects = [node for node in rects if all(re.fullmatch(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?", node.attrs.get(key, ""))
                                                for key in ("x", "y", "width", "height"))]
         fragments = []
@@ -401,8 +360,6 @@ def check_oauth(source: str) -> list[str]:
             if not region2:
                 errors.append("missing visible else-region guard in the second ALT region")
 
-            # Bind the required responses to their visible labels inside the
-            # failure region. Legend samples cannot stand in for story messages.
             story = [line for line in horizontal if marker(line)
                      and contains(frame, coordinate(line, "x1"), coordinate(line, "y1"))
                      and contains(frame, coordinate(line, "x2"), coordinate(line, "y2"))]
@@ -440,7 +397,6 @@ def check_oauth(source: str) -> list[str]:
         initial_call = min(initial_calls, key=lambda line: coordinate(line, "y1")) if initial_calls else None
         if len(headlines) != 1 or initial_call is None or not any(
             coordinate(rect, "width") == 8 and contains(rect, coordinate(headlines[0], "x1"), coordinate(headlines[0], "y1"))
-            # Allow the existing half-width inset at the request endpoint.
             and coordinate(rect, "y") <= coordinate(initial_call, "y1") + coordinate(rect, "width") / 2
             and any(math.isclose(coordinate(lifeline, "x1"), coordinate(rect, "x") + coordinate(rect, "width") / 2,
                                  rel_tol=0, abs_tol=1e-6)
@@ -454,15 +410,12 @@ def check_oauth(source: str) -> list[str]:
         errors.append(f"cannot check OAuth geometry: {exc}")
     return errors
 
-
 def fail(msg: str) -> None:
     print(f"FAIL: {msg}", file=sys.stderr)
     raise SystemExit(1)
 
-
 def ok(msg: str) -> None:
     print(f"OK: {msg}")
-
 
 def main() -> int:
     if not TYPE_SEQ.is_file():
@@ -493,8 +446,6 @@ def main() -> int:
         if "cold cache" not in body.lower() and "Article request" not in body:
             fail(f"{path.name} no longer looks like the cold-cache example")
         if "ALT" in body and "example-sequence-oauth" not in path.name:
-            # cold-cache must not grow an ALT frame (special example only)
-            # allow the word only in unrelated comments; require no ALT operator tab content
             if re.search(r">ALT<", body):
                 fail(f"{path.name} unexpectedly contains ALT fragment tab")
     ok("cold-cache sequence trio intact (no ALT tab)")
@@ -512,7 +463,6 @@ def main() -> int:
             fail(f"{path.name} missing bearer call")
     ok("oauth trio has ALT two-region structure + async open + dashed returns")
 
-    # Drive real skin linter entry point on new files
     cmd = [
         sys.executable,
         str(LINT),
@@ -528,7 +478,6 @@ def main() -> int:
         fail("lint-skin.py did not report 0 findings on oauth examples")
     ok("lint-skin.py clean on oauth examples")
 
-    # Full repo gate
     proc2 = subprocess.run(
         [sys.executable, str(LINT), "--all", "--baseline"],
         cwd=ROOT,
@@ -544,7 +493,6 @@ def main() -> int:
 
     print("ALL GATES PASSED")
     return 0
-
 
 if __name__ == "__main__":
     for _stream in (sys.stdout, sys.stderr):

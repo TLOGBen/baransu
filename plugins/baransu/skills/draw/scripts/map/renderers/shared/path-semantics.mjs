@@ -84,8 +84,6 @@ function rootFailure(code, side) {
 
 function splitWindowsExtendedTail(tail, side, { internalRelativeLinkTarget = false } = {}) {
   const authoredSegments = tail.split('\\');
-  // A single final separator is harmless, while an internal empty segment
-  // would require normalizing a raw extended path before it reaches Windows.
   if (!internalRelativeLinkTarget
     && authoredSegments.slice(0, -1).some((component) => component.length === 0)) {
     return rootFailure('windows-root-invalid', side);
@@ -222,7 +220,6 @@ function compareKnownEntries(left, right, operation) {
     });
   }
 
-  // path-contract-allow: lexical-capability -- Canonical paths are compared inside the identity primitive.
   if (left.realPath === right.realPath) {
     return result('match', 'native-realpath-match', {
       operation,
@@ -262,8 +259,6 @@ function preserveQuarantinedReplacement(quarantinePath, targetPath) {
     fs.linkSync(quarantinePath, targetPath);
     return { restoredAtTarget: true };
   } catch {
-    // Preserve the quarantined entry when the original name was concurrently
-    // occupied or the host cannot create a hard link. Never overwrite either.
     return { restoredAtTarget: false };
   }
 }
@@ -286,8 +281,6 @@ function removeOwnedProbe(targetPath, expectedStat) {
   const quarantinePath = path.join(path.dirname(targetPath), quarantineName);
   rememberProbeName(quarantineName);
   try {
-    // Move the checked name into a fresh, unpublished quarantine namespace.
-    // A replacement introduced after the check is moved rather than deleted.
     fs.renameSync(targetPath, quarantinePath);
   } catch (error) {
     return error;
@@ -311,9 +304,6 @@ function removeOwnedProbe(targetPath, expectedStat) {
   }
 
   try {
-    // The quarantine spelling did not exist before the atomic rename and is
-    // never returned to callers. Legitimate target-path replacements therefore
-    // remain outside the only namespace we unlink.
     fs.unlinkSync(quarantinePath);
     return null;
   } catch (error) {
@@ -336,10 +326,6 @@ function resolvePlan({ root, segments }, side, depth) {
   try {
     current = fs.realpathSync.native(root);
   } catch (error) {
-    // Node on Windows can report EISDIR while resolving a valid extended
-    // filesystem root (for example \\?\C:\). The namespace was already
-    // validated by splitWindowsAbsolute, so retain its exact spelling for
-    // traversal.
     if (process.platform === 'win32'
       && error?.code === 'EISDIR'
       && ordinaryWindowsRoot(root)) {
@@ -355,9 +341,6 @@ function resolvePlan({ root, segments }, side, depth) {
   try {
     currentStat = statBigInt(current);
   } catch (error) {
-    // The same Node/Windows edge can occur during stat after realpath succeeds.
-    // A drive or share root is short enough for its ordinary spelling, while
-    // `current` remains namespaced so descendants keep long-path semantics.
     const ordinaryRoot = process.platform === 'win32'
       && error?.code === 'EISDIR'
       ? ordinaryWindowsRoot(root)
@@ -556,10 +539,6 @@ function futureWindowsNameRisk(leftName, rightName) {
   return null;
 }
 
-/**
- * Resolve one existing or future path through the host filesystem without
- * exposing a string key for identity comparisons.
- */
 export function resolvePhysicalLocation(targetPath) {
   const resolution = resolveLocation(targetPath, 'target');
   if (!resolution.ok) return resolution.failure;
@@ -622,8 +601,6 @@ function probeNameAlias(directoryPath, leftName, rightName) {
   let comparison;
   let cleanupError;
   try {
-    // Probe entries must live directly in the directory being queried. On
-    // Windows case sensitivity is per-directory and a child may not inherit it.
     rememberProbeName(probeName);
     rememberProbeName(lookupName);
     probePath = path.join(directoryPath, probeName);
@@ -661,8 +638,6 @@ function probeNameAlias(directoryPath, leftName, rightName) {
   } catch (error) {
     comparison = systemFailure('future-name-probe-failed', error, { method: 'filesystem-probe' });
   } finally {
-    // Pin the inode until cleanup finishes. Once the final handle is closed,
-    // an unlinked probe's inode can be reused by a replacement at the same name.
     if (probeStat) cleanupError = removeOwnedProbe(probePath, probeStat);
     if (descriptor !== undefined) {
       try {
@@ -683,8 +658,6 @@ function probeNameAlias(directoryPath, leftName, rightName) {
 }
 
 function sidecarCaseKey(component) {
-  // The candidate is accepted only after the containing filesystem confirms
-  // that the original grapheme and this spelling name the same entry.
   return component.toLocaleUpperCase('en-US').toLocaleLowerCase('en-US');
 }
 
@@ -729,11 +702,6 @@ function transformSidecarComponent(directoryPath, component, transform, phase) {
   };
 }
 
-/**
- * Produce a stable component for a sidecar namespace in one existing
- * directory. The returned string is a collision-domain key, not a canonical
- * path and must never be used to decide whether two filesystem entries match.
- */
 export function sidecarNamespaceComponentKey(directoryPath, component) {
   if (typeof component !== 'string' || component.length === 0
     || component === '.' || component === '..'
@@ -842,10 +810,6 @@ function compareFutureLocations(left, right) {
   });
 }
 
-/**
- * Compare two existing filesystem entries by physical identity.
- * Missing or unidentifiable entries return `unknown`, never `different`.
- */
 export function sameEntry(leftPath, rightPath) {
   const left = resolveLocation(leftPath, 'left');
   if (!left.ok) return left.failure;
@@ -865,10 +829,6 @@ export function sameEntry(leftPath, rightPath) {
   return compareKnownEntries(left.entry, right.entry, 'same-entry');
 }
 
-/**
- * Compare two existing or future write targets using the containing filesystem's
- * actual name semantics. Existing hard links and resolved symbolic links match.
- */
 export function sameLocation(leftPath, rightPath) {
   const left = resolveLocation(leftPath, 'left');
   if (!left.ok) return left.failure;
@@ -887,7 +847,6 @@ export function sameLocation(leftPath, rightPath) {
   return compareFutureLocations(left, right);
 }
 
-/** Compare the physical locations of the two paths' parent directories. */
 export function sameParent(leftPath, rightPath) {
   const left = absolutePath(leftPath, 'left');
   if (!left.ok) return left.failure;
@@ -899,7 +858,6 @@ export function sameParent(leftPath, rightPath) {
 
 function parentEntry(entry) {
   const parentPath = hostPath().dirname(entry.realPath);
-  // path-contract-allow: lexical-capability -- Both values are canonical paths captured by this primitive.
   if (parentPath === entry.realPath) return null;
   try {
     const realPath = fs.realpathSync.native(parentPath);
@@ -920,10 +878,6 @@ function parentEntry(entry) {
   }
 }
 
-/**
- * Determine physical containment in an existing directory. The comparison is
- * inclusive and follows links; the target may exist or name a future location.
- */
 export function containedBy(directoryPath, targetPath) {
   const directory = resolveLocation(directoryPath, 'directory');
   if (!directory.ok) return directory.failure;

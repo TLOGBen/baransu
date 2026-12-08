@@ -1,22 +1,4 @@
 #!/usr/bin/env python3
-"""Self-check a generated diagram HTML file, with no third-party deps.
-
-Ships inside the skill so an installed agent can verify its own output:
-
-    python3 <skill-dir>/scripts/self_check.py my-diagram.html
-
-Checks the accessible-SVG contract, the single-file safety rules (no remote
-assets beyond the approved Google Fonts stylesheet, no executable attributes,
-no scripts other than the one canonical motion controller), document
-completeness (a truncated or mojibake file is rejected rather than passed),
-painted content
-staying inside each SVG's viewBox, text inside a visible box staying within
-the style-guide width budget, and — when motion markup is present — the
-structural motion contract. This is a distilled
-subset of the repository gates (`lint-skin.py`, `verify-motion.py`), which
-remain the authority for contributions to the repository itself.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -29,7 +11,9 @@ from pathlib import Path
 from typing import Callable
 from urllib.parse import urlparse
 
-SKILL_DIR = Path(__file__).resolve().parent.parent.parent  # draw skill root; this file is vendored under scripts/diagram/
+DESCRIPTION = "Self-check a generated diagram HTML file, with no third-party deps.\n\nShips inside the skill so an installed agent can verify its own output:\n\n    python3 <skill-dir>/scripts/self_check.py my-diagram.html\n\nChecks the accessible-SVG contract, the single-file safety rules (no remote\nassets beyond the approved Google Fonts stylesheet, no executable attributes,\nno scripts other than the one canonical motion controller), document\ncompleteness (a truncated or mojibake file is rejected rather than passed),\npainted content\nstaying inside each SVG's viewBox, text inside a visible box staying within\nthe style-guide width budget, and — when motion markup is present — the\nstructural motion contract. This is a distilled\nsubset of the repository gates (`lint-skin.py`, `verify-motion.py`), which\nremain the authority for contributions to the repository itself.\n"
+
+SKILL_DIR = Path(__file__).resolve().parent.parent.parent
 MOTION_TEMPLATE = SKILL_DIR / "assets" / "diagram" / "template-motion.html"
 MODES = {"none", "reveal", "step", "loop"}
 ACTIONS = {"play", "pause", "replay", "prev", "next"}
@@ -64,30 +48,19 @@ REFERENCE_ATTRS = {
     "formaction",
 }
 VIEWBOX_TOLERANCE = 2.0
-# Width budget from references/style-guide.md: em per character by face; wide and
-# full-width characters cost 1em.
 SANS_ADVANCE = 0.60
 MONO_ADVANCE = 0.62
 WIDE_ADVANCE = 1.0
 TEXT_FIT_PROPERTIES = ("font-size", "font-family", "text-anchor", "letter-spacing")
-# Weight and style move real glyph widths, but the budget already averages over them.
 TEXT_FIT_IGNORED = {"font-weight", "font-style"}
 PAINT_PROPERTIES = frozenset({"fill", "stroke", "stroke-width", "fill-opacity", "stroke-opacity", "opacity"})
-# Bidi, vertical and preserved-space text lays out in ways the left-to-right budget can't place.
 TEXT_LAYOUT_PROPERTIES = ("direction", "unicode-bidi", "writing-mode", "white-space", "xml:space")
-# Half a narrow glyph. The budget is an average that runs wide of Geist (about 0.52em
-# sans, 0.60em mono drawn), so a smaller overshoot is budget error on a label that
-# draws inside its box; a whole character past the edge is the real defect.
 TEXT_FIT_TOLERANCE_EM = 0.3
 SVG_NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
 SVG_NUMBER_RE = re.compile(SVG_NUMBER)
 SVG_PLAIN_NUMBER_RE = re.compile(rf"^\s*{SVG_NUMBER}\s*$")
 TRANSLATE_RE = re.compile(rf"^\s*translate\(\s*({SVG_NUMBER})(?:[\s,]+({SVG_NUMBER}))?\s*\)\s*$")
 REPLACEMENT_CHAR = "\ufffd"
-# Container elements whose end tag HTML requires, so an unmatched count is real damage: a
-# file that stops mid-element, a dropped </text>, a stray </span>. Void elements and the
-# optional-end-tag elements (html, head, body, p, li, ...) stay out, so valid HTML cannot
-# trip the count; the closing </html> of the generated shell is checked separately.
 PAIRED_CONTAINER_TAGS = (
     "title",
     "desc",
@@ -110,7 +83,6 @@ PAIRED_CONTAINER_TAGS = (
     "text",
     "tspan",
 )
-# Their children are not painted where they are declared, or use another coordinate system.
 UNPAINTED_TAGS = {
     "defs",
     "symbol",
@@ -121,7 +93,6 @@ UNPAINTED_TAGS = {
     "foreignobject",
     "svg",
 }
-# CSS that can move, hide or clip an element, so its painted position is not its attributes.
 UNSTATIC_CSS_PROPERTIES = {
     "transform",
     "translate",
@@ -161,7 +132,6 @@ GEOMETRY_ATTRS = {
     "polyline": ("points",),
     "text": ("x", "y"),
 }
-
 
 class DiagramParser(HTMLParser):
     def __init__(self) -> None:
@@ -289,19 +259,16 @@ class DiagramParser(HTMLParser):
             assert isinstance(node, dict)
             node["text"] = str(node.get("text", "")) + data
 
-
 class SvgExtent:
     def __init__(self, attrs: dict[str, str]) -> None:
         self.attrs = attrs
         self.points: list[tuple[float, float, str]] = []
-
 
 def svg_length(attrs: dict[str, str], name: str, default: float | None = None) -> float | None:
     value = attrs.get(name)
     if value is None:
         return default
     return float(value) if SVG_PLAIN_NUMBER_RE.match(value) else None
-
 
 def painted_points(tag: str, attrs: dict[str, str]) -> list[tuple[float, float]]:
     if tag == "rect":
@@ -335,7 +302,6 @@ def painted_points(tag: str, attrs: dict[str, str]) -> list[tuple[float, float]]
         return [] if x is None or y is None else [(x, y)]
     return []
 
-
 def declares_unstatic_css(declarations: str) -> bool:
     for declaration in declarations.split(";"):
         name = declaration.split(":", 1)[0].strip().casefold()
@@ -343,9 +309,7 @@ def declares_unstatic_css(declarations: str) -> bool:
             return True
     return False
 
-
 def selector_subjects(selector: str) -> list[tuple[str, set[str], set[str], set[str]]]:
-    """Tag, classes, IDs and attribute names a selector's last compound requires."""
     subjects = []
     for alternative in CSS_PARENS_RE.sub("", CSS_STRING_RE.sub("", selector)).split(","):
         parts = [part for part in CSS_COMBINATOR_RE.split(alternative.strip()) if part]
@@ -361,13 +325,7 @@ def selector_subjects(selector: str) -> list[tuple[str, set[str], set[str], set[
         ))
     return subjects
 
-
 def unstatic_css_subjects(source: str) -> list[tuple[str, set[str], set[str], set[str]]]:
-    """Selector subjects of stylesheet rules that move, hide or clip what they match.
-
-    Matching keeps only the last compound and drops pseudo-classes, so it can match more
-    elements than the browser does. That only skips checks; it never adds a finding.
-    """
     styles = re.findall(r"<style\b[^>]*>(.*?)</style\s*>", source, re.IGNORECASE | re.DOTALL)
     sheet = CSS_KEYFRAMES_RE.sub("", CSS_COMMENT_RE.sub("", "\n".join(styles)))
     subjects = []
@@ -375,7 +333,6 @@ def unstatic_css_subjects(source: str) -> list[tuple[str, set[str], set[str], se
         if declares_unstatic_css(declarations):
             subjects.extend(selector_subjects(selector))
     return subjects
-
 
 def matches_subject(
     tag: str, attrs: dict[str, str], subject: tuple[str, set[str], set[str], set[str]]
@@ -389,14 +346,12 @@ def matches_subject(
         return False
     return attribute_names <= set(attrs)
 
-
 def child_offset(
     tag: str,
     attrs: dict[str, str],
     parent: tuple[float, float] | None,
     css_subjects: list[tuple[str, set[str], set[str], set[str]]],
 ) -> tuple[float, float] | None:
-    """Offset of an element in viewBox units, or None when its paint is not static."""
     if parent is None or tag in UNPAINTED_TAGS:
         return None
     if declares_unstatic_css(attrs.get("style", "")):
@@ -418,7 +373,6 @@ def child_offset(
     if match is None:
         return None
     return parent[0] + float(match.group(1)), parent[1] + float(match.group(2) or 0)
-
 
 class ViewBoxParser(HTMLParser):
     def __init__(self, css_subjects: list[tuple[str, set[str], set[str], set[str]]]) -> None:
@@ -453,17 +407,14 @@ class ViewBoxParser(HTMLParser):
                 del self._frames[index:]
                 return
 
-
 def normalized_controller(body: str) -> str:
     return body.replace("\r\n", "\n").replace("\r", "\n").strip()
-
 
 def parsed_document(source: str) -> DiagramParser:
     parser = DiagramParser()
     parser.feed(source)
     parser.close()
     return parser
-
 
 def is_approved_google_fonts_stylesheet(value: str) -> bool:
     try:
@@ -478,7 +429,6 @@ def is_approved_google_fonts_stylesheet(value: str) -> bool:
         and parsed.path == "/css2"
         and not parsed.fragment
     )
-
 
 def reference_error(tag: str, rel: str, value: str) -> str | None:
     stripped = value.strip()
@@ -500,7 +450,6 @@ def reference_error(tag: str, rel: str, value: str) -> str | None:
         return f"remote stylesheet is not the approved Google Fonts /css2 URL: {stripped[:80]}"
     return f"remote reference on <{tag}>: {stripped[:80]}"
 
-
 def normalize_css_escapes(source: str) -> str:
     source = source.replace("\r\n", "\n").replace("\r", "\n").replace("\f", "\n")
 
@@ -515,9 +464,7 @@ def normalize_css_escapes(source: str) -> str:
 
     return CSS_ESCAPE_RE.sub(replace, source)
 
-
 def check_css_references(parser: DiagramParser, errors: list[str]) -> None:
-    # Match the repository linter's fail-closed treatment of CSS loader syntax.
     source = normalize_css_escapes("\n".join(parser.styles + parser.css_attributes))
     found_loader = False
     if CSS_IMPORT_RE.search(source):
@@ -534,7 +481,6 @@ def check_css_references(parser: DiagramParser, errors: list[str]) -> None:
     if CSS_REMOTE_RE.search(source) and not found_loader:
         errors.append("remote reference in CSS is not allowed")
 
-
 def canonical_controller() -> str:
     if not MOTION_TEMPLATE.is_file():
         raise RuntimeError(
@@ -548,20 +494,7 @@ def canonical_controller() -> str:
     assert isinstance(body, list)
     return normalized_controller("".join(body))
 
-
 class BalanceParser(HTMLParser):
-    """Counts start and end tags as parsed, so attribute values and CDATA stay opaque.
-
-    Reading the raw source with a regular expression instead would count tag-like text
-    inside a quoted attribute or a stylesheet as markup, and report an imbalance the
-    document does not have. A self-closing tag arrives as both a start and an end tag,
-    so it balances itself.
-
-    Titles and text areas are RCDATA: `<title>Using <span> labels</title>` is literal
-    text, not a span element. `HTMLParser` only separates RCDATA from markup from
-    Python 3.13 on, so on the versions the skill supports the inner tag arrives here as
-    a real one; this class ignores markup until the matching end tag instead.
-    """
 
     RCDATA_ELEMENTS = ("title", "textarea")
 
@@ -586,14 +519,7 @@ class BalanceParser(HTMLParser):
             return
         self.closes[tag] += 1
 
-
 def ends_with_shell_close(source: str) -> bool:
-    """True when the last markup in the document is `</html>`.
-
-    HTML allows comments and whitespace after the `</html>` end tag, so stripping only
-    whitespace would reject valid files; a document that really stopped early has no
-    closing tag left once trailing comments are removed.
-    """
     tail = source.rstrip()
     while True:
         start = tail.rfind("<!--")
@@ -605,15 +531,7 @@ def ends_with_shell_close(source: str) -> bool:
         tail = tail[:start].rstrip()
     return re.search(r"</html\s*>\Z", tail, re.IGNORECASE) is not None
 
-
 def check_document_completeness(source: str, errors: list[str]) -> None:
-    """Reject a document that is not whole: truncation, mojibake, unbalanced markup.
-
-    The other checks read a document's contents; none of them notices that the document
-    stopped early. A generated file that was cut off mid-write still satisfies the
-    accessible-SVG contract for the part that survived, so this check reads the shape of
-    the whole file instead.
-    """
     if not ends_with_shell_close(source):
         errors.append("document does not end with </html>; the file looks truncated")
 
@@ -629,8 +547,6 @@ def check_document_completeness(source: str, errors: list[str]) -> None:
     parser.feed(source)
     parser.close()
     if parser.rcdata:
-        # Everything after an unterminated RCDATA element is text, so the tag counts
-        # below describe the damage rather than the cause; report the cause alone.
         errors.append(
             f"<{parser.rcdata}> is never closed; the rest of the document reads as its text"
         )
@@ -642,7 +558,6 @@ def check_document_completeness(source: str, errors: list[str]) -> None:
                 f"<{tag}> opens {opens} time(s) and closes {closes} time(s);"
                 " the document is not balanced"
             )
-
 
 def check_svgs(parser: DiagramParser, errors: list[str]) -> None:
     checkable = [
@@ -679,7 +594,6 @@ def check_svgs(parser: DiagramParser, errors: list[str]) -> None:
         if labelled != [title_id, desc_id]:
             errors.append(f"svg {number} aria-labelledby must name title then desc")
 
-
 def check_viewbox(source: str, errors: list[str]) -> None:
     parser = ViewBoxParser(unstatic_css_subjects(source))
     parser.feed(source)
@@ -708,11 +622,9 @@ def check_viewbox(source: str, errors: list[str]) -> None:
                 "and is clipped; grow the viewBox or move the content inside it"
             )
 
-
 def declaring_css_subjects(
     source: str, declares: Callable[[str], bool]
 ) -> list[tuple[str, set[str], set[str], set[str]]]:
-    """Selector subjects of stylesheet rules that declare a property `declares` accepts."""
     styles = re.findall(r"<style\b[^>]*>(.*?)</style\s*>", source, re.IGNORECASE | re.DOTALL)
     sheet = CSS_KEYFRAMES_RE.sub("", CSS_COMMENT_RE.sub("", "\n".join(styles)))
     subjects = []
@@ -722,7 +634,6 @@ def declaring_css_subjects(
             subjects.extend(selector_subjects(selector))
     return subjects
 
-
 def inline_paint(attrs: dict[str, str]) -> dict[str, str]:
     values = {name: attrs[name].strip().casefold() for name in PAINT_PROPERTIES if name in attrs}
     for declaration in attrs.get("style", "").split(";"):
@@ -731,7 +642,6 @@ def inline_paint(attrs: dict[str, str]) -> dict[str, str]:
         if name in PAINT_PROPERTIES:
             values[name] = value.strip().casefold()
     return values
-
 
 def inline_text_style(attrs: dict[str, str]) -> dict[str, str]:
     values = {name: attrs[name] for name in TEXT_FIT_PROPERTIES if name in attrs}
@@ -743,7 +653,6 @@ def inline_text_style(attrs: dict[str, str]) -> dict[str, str]:
             values[name] = value.strip() if name in TEXT_FIT_PROPERTIES else ""
     return values
 
-
 def restyles_text_width(name: str) -> bool:
     if name in TEXT_FIT_IGNORED:
         return False
@@ -753,9 +662,7 @@ def restyles_text_width(name: str) -> bool:
         or name in TEXT_LAYOUT_PROPERTIES
     )
 
-
 def zero_alpha(value: str) -> bool | None:
-    """True for an opacity or colour that paints nothing; None when it can't be read."""
     value = value.strip().casefold()
     if value in {"none", "transparent"}:
         return True
@@ -770,9 +677,7 @@ def zero_alpha(value: str) -> bool | None:
         return zero_alpha(parts[3]) if len(parts) == 4 else False
     return False if value.startswith("#") or value.isalpha() else None
 
-
 def text_advance(text: str, mono: bool) -> float:
-    """Text advance in em under the style-guide width budget."""
     narrow = MONO_ADVANCE if mono else SANS_ADVANCE
     advance = 0.0
     for char in text:
@@ -781,14 +686,11 @@ def text_advance(text: str, mono: bool) -> float:
         advance += WIDE_ADVANCE if unicodedata.east_asian_width(char) in {"W", "F"} else narrow
     return advance
 
-
 def font_size_px(style: dict[str, str]) -> float | None:
     match = re.fullmatch(rf"\s*({SVG_NUMBER})\s*(?:px)?\s*", style.get("font-size", ""))
     return float(match.group(1)) if match else None
 
-
 def text_run_width(text: str, style: dict[str, str]) -> float | None:
-    """Estimated width in px of one run, or None when its style cannot be read statically."""
     size = font_size_px(style)
     if size is None:
         return None
@@ -804,9 +706,7 @@ def text_run_width(text: str, style: dict[str, str]) -> float | None:
     mono = "mono" in style.get("font-family", "").casefold()
     return text_advance(text, mono) * size + tracking * glyphs
 
-
 class TextFitParser(HTMLParser):
-    """Collects static rects and text lines per top-level SVG, in paint order."""
 
     def __init__(self, source: str) -> None:
         super().__init__(convert_charrefs=True)
@@ -814,8 +714,6 @@ class TextFitParser(HTMLParser):
         self._css_subjects = unstatic_css_subjects(source)
         self._text_subjects = declaring_css_subjects(source, restyles_text_width)
         self._paint_subjects = declaring_css_subjects(source, PAINT_PROPERTIES.__contains__)
-        # (tag, offset, inherited text style, inherited paint); a style or paint is None
-        # once a stylesheet rule can change it, since its value is then unknown here.
         self._frames: list[
             tuple[str, tuple[float, float] | None, dict[str, str] | None, dict[str, str] | None]
         ] = []
@@ -953,20 +851,10 @@ class TextFitParser(HTMLParser):
                 svg_lines.extend(self._text["lines"])
             self._text = None
 
-
 def rect_area(rect: tuple) -> float:
     return (rect[2] - rect[0]) * (rect[3] - rect[1])
 
-
 def check_text_fit(source: str, errors: list[str]) -> None:
-    """Flag text whose budgeted width runs past the rect it sits in.
-
-    A line's box is the smallest rect painted before it that contains the line's
-    anchor point; a rect whose opacity, fill and stroke draw nothing is no box.
-    Text with no such rect (a free label, a caption), text on a paper-coloured
-    mask, bidi, vertical or space-preserving text, and text whose size, spacing,
-    layout or position CSS can change are not checked.
-    """
     parser = TextFitParser(source)
     parser.feed(source)
     parser.close()
@@ -994,10 +882,6 @@ def check_text_fit(source: str, errors: list[str]) -> None:
                 rect for rect in rects[: line["rects"]]
                 if rect[0] <= x <= rect[2] and rect[1] <= y <= rect[3]
             ]
-            # A paper-coloured mask has no visible edge to overflow; text past it shows
-            # only where something crosses behind, which is a collision, not a fit problem.
-            # Nodes paint such a mask under their tinted body, so it only decides when it
-            # is strictly smaller than every visible rect around the anchor.
             visible = [
                 rect for rect in behind
                 if rect[5] or (rect[4] is not None and rect[4] not in papers)
@@ -1017,7 +901,6 @@ def check_text_fit(source: str, errors: list[str]) -> None:
                     f"{width:.0f}px and overflows its {right - left:g}px box by {overshoot:.0f}px; "
                     "widen the box or shorten the label (budget: 0.60em sans, 0.62em mono per char)"
                 )
-
 
 def check_scripts(parser: DiagramParser, errors: list[str]) -> None:
     if not parser.scripts:
@@ -1039,7 +922,6 @@ def check_scripts(parser: DiagramParser, errors: list[str]) -> None:
                 errors.append(f"script {number} must exactly match the controller in template-motion.html")
         except RuntimeError as exc:
             errors.append(str(exc))
-
 
 def check_motion(parser: DiagramParser, source: str, errors: list[str]) -> None:
     has_motion_markup = bool(parser.roots or parser.items or parser.scripts)
@@ -1124,7 +1006,6 @@ def check_motion(parser: DiagramParser, source: str, errors: list[str]) -> None:
         if "<noscript" not in source.casefold():
             errors.append("motion file needs a <noscript> explanation of the complete static frame")
 
-
 def verify(path: Path, offline: bool = False) -> list[str]:
     source = path.read_text(encoding="utf-8")
     parser = parsed_document(source)
@@ -1147,9 +1028,8 @@ def verify(path: Path, offline: bool = False) -> list[str]:
     check_motion(parser, source, errors)
     return errors
 
-
 def main() -> int:
-    argument_parser = argparse.ArgumentParser(description=__doc__)
+    argument_parser = argparse.ArgumentParser(description=DESCRIPTION)
     argument_parser.add_argument("files", nargs="+", type=Path)
     argument_parser.add_argument(
         "--offline",
@@ -1171,7 +1051,6 @@ def main() -> int:
         else:
             print(f"OK {path}")
     return 1 if failed else 0
-
 
 if __name__ == "__main__":
     for _stream in (sys.stdout, sys.stderr):

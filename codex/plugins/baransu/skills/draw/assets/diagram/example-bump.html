@@ -40,14 +40,8 @@
       <rect width="100%" height="100%" fill="#f5f5f5"/>
       <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
 
-      <!-- Rank is ORDINAL: every vertex sits exactly on a rank row, y = 88 + 56 x
-           (rank - 1), and every snapshot's ranks are a permutation of 1..6.
-           scripts/verify-bump.py enforces both against the ranks each series
-           declares - there is no tolerance, because rank has no fractions. -->
       <text transform="rotate(-90 24 228)" x="24" y="228" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" letter-spacing="0.14em" text-anchor="middle">RANK BY WEEKLY DOWNLOADS · 1 = MOST</text>
 
-      <!-- One axis rule per snapshot. No gridlines: the dots are the readable
-           positions and each series prints its first and last rank. -->
       <line x1="320" y1="64" x2="320" y2="392" stroke="rgba(45,49,66,0.25)" stroke-width="1"/>
       <text data-axis="0" data-state="Q1" x="320" y="416" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" letter-spacing="0.14em" text-anchor="middle">Q1</text>
       <line x1="440" y1="64" x2="440" y2="392" stroke="rgba(45,49,66,0.25)" stroke-width="1"/>
@@ -57,9 +51,6 @@
       <line x1="680" y1="64" x2="680" y2="392" stroke="rgba(45,49,66,0.25)" stroke-width="1"/>
       <text data-axis="3" data-state="Q4" x="680" y="416" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" letter-spacing="0.14em" text-anchor="middle">Q4</text>
 
-      <!-- Straight segments between adjacent snapshots - never splines, which
-           invent a trajectory between ranks that were only measured quarterly.
-           Ramp ordered by Q1 rank: opacity records the opening order. -->
       <path data-series="authx" data-ranks="2,3,3,2" d="M320,144 L440,200 L560,200 L680,144" fill="none" stroke="rgba(45,49,66,0.80)" stroke-width="1.2"/>
       <circle cx="320" cy="144" r="3" fill="rgba(45,49,66,0.80)"/>
       <circle cx="440" cy="200" r="3" fill="rgba(45,49,66,0.80)"/>
@@ -110,11 +101,6 @@
       <text data-series="schema-gen" data-end="last" data-role="rank" x="696" y="315.5" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">#5</text>
       <text data-series="schema-gen" data-end="last" data-role="name" x="728" y="315.5" fill="#2d3142" font-size="11" font-weight="500" font-family="'Geist', sans-serif">schema-gen</text>
 
-      <!-- legacy-http FOCAL - and it is the series that FELL. The accent marks the
-           editorially focal line, never the winner. Focus is carried by stroke
-           weight, not tone, for the reason the slopegraph section gives: the
-           accent measures 4.71:1 on light paper, mid-ramp. Drawn last so its descent
-           crosses over, not under, the lines it overtakes downward. -->
       <path data-series="legacy-http" data-ranks="1,2,4,6" d="M320,88 L440,144 L560,256 L680,368" fill="none" stroke="#bf4520" stroke-width="2.4"/>
       <circle cx="320" cy="88" r="4" fill="#bf4520"/>
       <circle cx="440" cy="144" r="4" fill="#bf4520"/>
@@ -125,7 +111,6 @@
       <text data-series="legacy-http" data-end="last" data-role="rank" x="696" y="371.5" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">#6</text>
       <text data-series="legacy-http" data-end="last" data-role="name" x="728" y="371.5" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', sans-serif">legacy-http</text>
 
-      <!-- Legend -->
       <line x1="40" y1="462" x2="960" y2="462" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
       <text x="40" y="478" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">LEGEND</text>
       <text x="960" y="478" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.06em" text-anchor="end">RANKED BY WEEKLY DOWNLOADS, TIES KEEP PRIOR ORDER · SAME MEASURE EVERY QUARTER · ILLUSTRATIVE FIGURES, NOT A MEASURED REGISTRY</text>

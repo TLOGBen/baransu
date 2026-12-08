@@ -1,5 +1,3 @@
-"""Visibility contract for the static traceability and event-modeling examples."""
-
 from __future__ import annotations
 
 import math
@@ -8,8 +6,6 @@ import re
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable
 
-
-# At 10% a house ink is about 1.2:1 against the paper; at 40% it stays near 2:1.
 MIN_OPACITY = 0.4
 MIN_FONT_SIZE = 8
 MAX_STROKE_WIDTH = 4
@@ -20,10 +16,8 @@ INK = {
 RULE_INK = {"#f5f5f5": "#bfc0c0", "#2d3142": "rgba(245,245,245,0.12)"}
 PAGE_COLOURS = {*INK, *INK["#f5f5f5"], *INK["#2d3142"], *RULE_INK.values()}
 VIEW_WIDTH = "1200"
-# One to six trace rows at the shipped 176px row pitch.
 VIEW_HEIGHTS = (368, 1248)
 ROOT_ATTRIBUTES = {"viewBox", "role", "aria-labelledby", "data-diagram-type"}
-# Twice the largest shipped label.
 MAX_FONT_SIZE = 32
 FONT_FAMILIES = {"geist,sans-serif", "geist mono,monospace"}
 FONTS_HREF = (
@@ -31,7 +25,6 @@ FONTS_HREF = (
     "&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;600"
     "&family=Noto+Serif+KR:wght@400&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400&display=swap"
 )
-# The page skeleton every example shares; anything else around the SVG can hide it.
 PAGE_TAGS = {
     "html": {"lang"}, "head": set(), "meta": {"charset", "name", "content"}, "title": set(),
     "link": {"href", "rel"}, "style": set(), "body": set(), "div": {"class"}, "p": {"class"},
@@ -40,11 +33,9 @@ PAGE_TAGS = {
 PAGE_CLASSES = {"div": {"frame", "canvas", "cards"}, "p": {"eyebrow", "subtitle"}}
 HEAD = [("html", None), ("head", None)]
 SVG_PARENTS = [("html", None), ("body", None), ("div", "frame"), ("div", "canvas")]
-# Body elements as (depth, tag, class): the minimal page, then optional summary cards.
 BODY = [(2, "div", "frame"), (3, "p", "eyebrow"), (3, "h1", None), (3, "p", "subtitle"), (3, "div", "canvas")]
 CARDS = [(3, "div", "cards")]
 CARD = [(4, "section", None), (5, "h2", None), (5, "p", None)]
-# The shared page stylesheet; colours may be any house colour.
 TEMPLATE_CSS = """
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:#f5f5f5;color:#2d3142;font-family:Geist,system-ui,sans-serif;padding:48px 32px}
@@ -77,16 +68,13 @@ SVG_ATTRIBUTES = SVG_PROPERTIES | {
 SVG_TAGS = {"svg", "g", "defs", "title", "desc", "rect", "line", "path", "text", "tspan"}
 STATIC_ONLY = {"transform", "translate", "scale", "rotate", "filter", "clip-path", "mask"}
 
-
 def local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
-
 
 def normalize(value: str) -> str:
     value = CSS_ESCAPE_RE.sub(decode_css_escape, value).casefold()
     value = re.sub(r"\s*([(),])\s*", r"\1", value)
     return re.sub(r"\s*!\s*important\s*$", "", value).strip()
-
 
 def decode_css_escape(match: re.Match[str]) -> str:
     token = match[0][1:]
@@ -97,7 +85,6 @@ def decode_css_escape(match: re.Match[str]) -> str:
         return chr(point)
     return "\ufffd"
 
-
 def declarations(source: str) -> list[tuple[str, str]]:
     return [
         (CSS_ESCAPE_RE.sub(decode_css_escape, key.strip()).casefold(), normalize(value))
@@ -106,20 +93,16 @@ def declarations(source: str) -> list[tuple[str, str]]:
         if separator and key.strip()
     ]
 
-
 def canonical(css: str) -> str:
     css = re.sub(r"\s+", " ", CSS_COMMENT_RE.sub(" ", css).casefold())
     css = re.sub(r" ?([{}:;,()]) ?", r"\1", css).replace(";}", "}").strip()
     return COLOUR_RE.sub(lambda match: "\0" if match[0] in PAGE_COLOURS else match[0], css)
 
-
 TEMPLATE = canonical(TEMPLATE_CSS)
 TEMPLATE_CLASSES = set().union(*PAGE_CLASSES.values())
 
-
 def styles(bodies: list[str], classes: set[str]) -> Iterable[str]:
     for body in bodies:
-        # A rule for a class that is neither in the template nor on any element cannot apply.
         css = CSS_RULE_RE.sub(
             lambda rule: "" if CLASS_SELECTOR_RE.fullmatch(rule[1].strip())
             and CSS_ESCAPE_RE.sub(decode_css_escape, rule[1].strip()[1:]) not in classes | TEMPLATE_CLASSES else rule[0],
@@ -128,9 +111,7 @@ def styles(bodies: list[str], classes: set[str]) -> Iterable[str]:
         if canonical(css) != TEMPLATE:
             yield "stylesheet must not select SVG or use an unsupported page rule: page CSS differs from the template"
 
-
 class PageSkeleton(HTMLParser):
-    """Check the HTML around the SVG against the shared page skeleton."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -168,7 +149,7 @@ class PageSkeleton(HTMLParser):
         if tag == "style":
             self.styles.append("")
         if tag == "title":
-            self.set_cdata_mode(tag)  # raw text, as in the browser
+            self.set_cdata_mode(tag)
         if tag not in {"meta", "link"}:
             self.stack.append((tag, names.get("class")))
 
@@ -187,13 +168,11 @@ class PageSkeleton(HTMLParser):
         else:
             self.errors.append(f"unbalanced HTML around the SVG: </{tag}>")
 
-
 def page(source: str) -> list[str]:
     skeleton = PageSkeleton()
     skeleton.feed(source)
     skeleton.close()
     errors = skeleton.errors
-    # Parsers disagree on where comments and declarations end; the template has none.
     if re.sub(r"^\s*<!doctype html>", "", source, flags=re.I).count("<!") or "<?" in source:
         errors.append("HTML comments and declarations are not allowed around the SVG")
     if skeleton.svgs != 1 or len(re.findall(r"<svg\b", source, re.I)) != 1:
@@ -210,7 +189,6 @@ def page(source: str) -> list[str]:
     errors.extend(styles(skeleton.styles, skeleton.classes))
     return errors
 
-
 def number(value: str) -> float:
     try:
         parsed = float(value)
@@ -218,10 +196,8 @@ def number(value: str) -> float:
         return math.nan
     return parsed if math.isfinite(parsed) else math.nan
 
-
 def opacity(value: str) -> float:
     return number(value[:-1]) / 100 if value.endswith("%") else number(value)
-
 
 def properties(node: ET.Element, key: str) -> Iterable[str]:
     if key in node.attrib:
@@ -229,7 +205,6 @@ def properties(node: ET.Element, key: str) -> Iterable[str]:
     for name, value in declarations(node.get("style", "")):
         if name == key:
             yield value
-
 
 def hidden(node: ET.Element) -> bool:
     return (
@@ -241,7 +216,6 @@ def hidden(node: ET.Element) -> bool:
         or any(not opacity(value) >= MIN_OPACITY for value in properties(node, "opacity"))
     )
 
-
 def ancestry(node: ET.Element, parents: dict[ET.Element, ET.Element]) -> Iterable[ET.Element]:
     while True:
         yield node
@@ -249,7 +223,6 @@ def ancestry(node: ET.Element, parents: dict[ET.Element, ET.Element]) -> Iterabl
         if parent is None:
             break
         node = parent
-
 
 def paint_visible(chain: list[ET.Element], channel: str) -> bool:
     if any(hidden(node) for node in chain):
@@ -263,11 +236,9 @@ def paint_visible(chain: list[ET.Element], channel: str) -> bool:
         for node in chain for value in properties(node, f"{channel}-opacity")
     )
 
-
 def rectangle(node: ET.Element) -> tuple[float, float, float, float]:
     x, y, width, height = (number(node.get(key, "0")) for key in ("x", "y", "width", "height"))
     return x, y, x + width, y + height
-
 
 def overlaps(first: tuple[float, ...], second: tuple[float, ...]) -> bool:
     return (
@@ -275,9 +246,7 @@ def overlaps(first: tuple[float, ...], second: tuple[float, ...]) -> bool:
         and max(first[1], second[1]) < min(first[3], second[3])
     )
 
-
 def drawn_path(source: str, viewport: tuple[float, ...]) -> bool:
-    """Recognize the explicit absolute line commands emitted by the examples."""
     fields = source.replace(",", " ").split()
     if len(fields) < 5 or fields[0] != "M" or len(viewport) != 4:
         return False
@@ -303,7 +272,6 @@ def drawn_path(source: str, viewport: tuple[float, ...]) -> bool:
     return all(left <= x <= right and top <= y <= bottom for x, y in points) and any(
         first != second for first, second in zip(points, points[1:])
     )
-
 
 def check_static_svg(
     source: str, svg: ET.Element, parents: dict[ET.Element, ET.Element],
@@ -379,7 +347,6 @@ def check_static_svg(
                     errors.append(f"SVG label is outside {where}")
             if cell is None and tag == "text":
                 headings.append((point["x"], point["y"]))
-            # Without a measured width, only start-anchored text provably stays in its cell.
             if cell is not None and any(anchor != "start" for parent in chain for anchor in properties(parent, "text-anchor")):
                 errors.append("SVG text-anchor must be start so labels stay in their cell")
         widths = [number(value) for value in properties(node, "stroke-width")]

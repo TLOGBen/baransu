@@ -17,8 +17,6 @@ const decode = value => value.replace(/&(?:amp|lt|gt|quot|apos|#39|#x[0-9a-f]+|#
   return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '\uFFFD';
 });
 
-// Bounded HTML token scanner: quoted attributes, comments, and raw-text elements
-// are consumed together, so a JSON string containing markup is never a DOM ID.
 export function scanHtml(html) {
   const elements = [];
   const scripts = [];
@@ -32,8 +30,6 @@ export function scanHtml(html) {
     const raw = match[0].slice(match[0].indexOf(match[2]) + match[2].length, -1);
     let a;
     while ((a = attr.exec(raw))) attrs[a[1].toLowerCase()] = decode(a[2] ?? a[3] ?? a[4] ?? '');
-    // Advance once through the input, including skipped raw text, instead of
-    // recounting every preceding line for each element of a large native SVG.
     for (let newline = html.indexOf('\n', lineOffset); newline >= 0 && newline < match.index; newline = html.indexOf('\n', newline + 1)) line++;
     lineOffset = match.index;
     const element = {tag,attrs,line,index:match.index};
@@ -76,7 +72,7 @@ export function checkExplainerHtml(html, { file = '<html>', checkNative = true }
       const value=e.attrs[attr];
       if (!value) continue;
       if (/^(?:javascript|vbscript):/i.test(value)) issue('unsafe-url','An executable URL is not allowed.','Use an https URL or a stable #anchor.',e);
-      if (value.startsWith('#') && !ids.has(decodeURIComponentSafe(value.slice(1)))) { /* resolved after all IDs */ }
+      if (value.startsWith('#') && !ids.has(decodeURIComponentSafe(value.slice(1)))) {  }
     }
     if (e.tag==='img' && !/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(e.attrs.src || '')) issue('external-image','Images must contain their frozen local bytes.','Use a prepared local image with a data:image URL.',e,'image');
   }

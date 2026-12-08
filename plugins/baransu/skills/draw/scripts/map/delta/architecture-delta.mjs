@@ -581,8 +581,6 @@ function boundarySymbolMarkup(markup, state) {
 export function buildDeltaSvg(baseSvg, headSvg, receipt) {
   const [baseW, baseH] = viewBoxSize(baseSvg);
   const [headW, headH] = viewBoxSize(headSvg);
-  // Baseline paths and their definitions must travel together in a namespace
-  // distinct from the current snapshot before the final Delta prefix is added.
   const baseRelationshipsSvg = prefixSvgIds(baseSvg, 'base');
   const nodes = changeMap(receipt.changes.components);
   const edges = changeMap(receipt.changes.connections);
@@ -626,8 +624,6 @@ export function buildDeltaSvg(baseSvg, headSvg, receipt) {
     }
   }
 
-  // Insert generated markup literally: authored labels can contain replacement
-  // tokens such as $$, $&, and $` that string replacements would interpret.
   let delta = annotateArchitectureSideSvg(headSvg, receipt, 'head');
   if (baseEdgePhantoms.length) {
     const baseDefinitions = baseRelationshipsSvg.match(/<defs>([\s\S]*?)<\/defs>/)?.[1] || '';
@@ -1301,9 +1297,6 @@ export function validateArchitectureDeltaHtml(html, receipt) {
     const classifications = row.classifications.join(',');
     if (primary.some((tag) => tag.match(/\bdata-delta-classifications="([^"]*)"/)?.[1] !== classifications)) failures.push(`conflicting Delta classification ${row.key}`);
   }
-  // Before/After embed the complete existing explorer runtime. Validate claims
-  // made by the Delta shell itself, not implementation vocabulary inside an
-  // escaped srcdoc script (for example, "safe scale" in image export code).
   const deltaShell = html.replace(/<iframe\b[^>]*><\/iframe>/g, '');
   if (/\b(?:SAFE|LOW RISK|MERGEABLE|NO IMPACT|VERIFIED PR)\b/i.test(deltaShell)) failures.push('contains a forbidden risk or mergeability claim');
   if (/\b(?:NaN|Infinity)\b/.test(html)) failures.push('contains non-finite output');

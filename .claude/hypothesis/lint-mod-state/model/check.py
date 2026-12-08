@@ -1,13 +1,3 @@
-"""Run every TLC question of the lint-mod-state hypothesis.
-
-Each run: its own scratch directory (copied .tla files and a generated .cfg),
--workers 1, a time limit, a Java heap limit. Prints held/violated, states, seconds,
-and whether that matches the expected verdict.
-
-  uv run python check.py           # full list
-  uv run python check.py --quick   # MaxSteps 5 (same expected verdicts)
-  uv run python check.py --quick --from R13   # resume at a rule after the budget stopped a run
-"""
 import os
 import re
 import shutil
@@ -19,37 +9,28 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TLC = shutil.which("tlc") or str(Path.home() / ".local" / "bin" / "tlc")
-TIME_LIMIT = 180  # seconds per run (R3 on v1 takes ~125s since the redo-check actions)
-BUDGET = 1500     # seconds for the whole list
+TIME_LIMIT = 180
+BUDGET = 1500
 
 INVARIANTS = {"R1", "R2", "R4", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R19", "R21"}
 PROPERTIES = {"R3", "R5"}
 
-# (version, break, rule, expected)  expected: "held" or "violated"
-# version: "v1" the source before the first fix, "v2" the source at 0917b911, "now" the source now.
 ALL = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11"]
-V2_BROKEN = {"R1", "R4", "R5", "R6", "R7", "R8", "R11"}  # what the review of 0917b911 found, each a path below
+V2_BROKEN = {"R1", "R4", "R5", "R6", "R7", "R8", "R11"}
 RUNS = (
     [("v1", "none", r, "held" if r == "R3" else "violated") for r in ALL]
     + [("v2", "none", r, "violated" if r in V2_BROKEN else "held") for r in ALL]
     + [("now", "none", r, "held") for r in ALL + ["R12", "R13"]]
-    # the checks can say no: one planted bug per rule the newest source keeps that it would otherwise hold
     + [("now", r, r, "violated") for r in ["R2", "R3", "R5", "R7", "R8", "R11"]]
-    # the redo checks (lint-scope sketch): held as designed, broken by a naive take and by each planted bug
     + [("now", "none", r, "held") for r in ["R14", "R15", "R16", "R17"]]
     + [("now-naive", "none", "R16", "violated")]
     + [("now", r, r, "violated") for r in ["R14", "R15", "R17"]]
-    # each part of the fix is needed: taking on a row with nothing visible, and dropping an unread 重新 at turn end
     + [("now", "vis", "R14", "violated"), ("now", "queued", "R14", "violated")]
-    # 8.43: the stop is held a bounded number of times, and a queued line reaches the model once
     + [("now", "none", r, "held") for r in ["R19", "R21"]]
     + [("now", r, r, "violated") for r in ["R19", "R21"]]
 )
 CONSTS = {"v1": ("FALSE", "FALSE"), "v2": ("TRUE", "FALSE"), "now": ("TRUE", "TRUE"), "now-naive": ("TRUE", "TRUE")}
 
-
-# --mutants: which hook steps no rule can do without. Each mutant removes one step's core effect from the
-# newest source (Mut in LintMod.tla); the rules it breaks say where a unit test must hold that step.
 MUTANTS = {
     "prompt-take": "prompt.submit hands over what is owed",
     "start-reset": "turn.start resets the turn's flags",
@@ -65,7 +46,6 @@ MUTANTS = {
     "reload-forgets": "a reload keeps the state",
     "clear-keeps": "/clear starts the state over",
 }
-
 
 def cfg(version: str, brk: str, rule: str, steps: int, mut: str = "none") -> str:
     rules = rule.split(",")
@@ -84,7 +64,6 @@ def cfg(version: str, brk: str, rule: str, steps: int, mut: str = "none") -> str
         f'  Ans = "{"naive" if version == "now-naive" else "step"}"\n'
         + "".join(f"{kind} {r}\n" for r in rules)
     )
-
 
 def run_one(fix: str, brk: str, rule: str, steps: int, mut: str = "none"):
     work = Path(tempfile.mkdtemp(prefix="lintmod-"))
@@ -116,7 +95,6 @@ def run_one(fix: str, brk: str, rule: str, steps: int, mut: str = "none"):
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
-
 def mutants(steps: int) -> int:
     inv = ",".join(sorted(INVARIANTS, key=lambda r: int(r[1:])))
     spent = 0.0
@@ -136,9 +114,7 @@ def mutants(steps: int) -> int:
     print(f"MaxSteps={steps}; {len(MUTANTS)} mutants; {spent:.0f}s")
     return 0
 
-
 def main() -> int:
-    # 7 is the smallest scope where the parallel double restate (R2) appears; quick runs it too.
     steps = 7 if "--quick" in sys.argv else 8
     if "--mutants" in sys.argv:
         return mutants(steps)
@@ -146,7 +122,6 @@ def main() -> int:
     bad = 0
     traces = HERE / "traces"
     traces.mkdir(exist_ok=True)
-    # --from R13: start at that rule's first run, to finish a list a budget stopped (the earlier runs already passed).
     start = sys.argv[sys.argv.index("--from") + 1] if "--from" in sys.argv else None
     for fix, brk, rule, expected in RUNS:
         if start and rule != start:
@@ -162,11 +137,9 @@ def main() -> int:
         label = f"{rule:<4} {fix:<9} break={brk:<4}"
         print(f"{'ok ' if ok else 'BAD'} {label} {verdict:<8} (expected {expected}) states={n} {secs:.1f}s")
         if verdict == "violated" and brk == "none":
-            # newline="\n": the traces are LF in git; the default would write CRLF on Windows.
             (traces / f"{rule}-{fix}.txt").write_text(text, encoding="utf-8", newline="\n")
     print(f"MaxSteps={steps}; {len(RUNS) - bad}/{len(RUNS)} as expected; {spent:.0f}s")
     return 1 if bad else 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

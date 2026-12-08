@@ -1,4 +1,3 @@
-# Source: _shared/tdd.md — behavior tests assert named values, never tautologies. (.js copy)
 id: js-tautological-expect
 language: javascript
 severity: error

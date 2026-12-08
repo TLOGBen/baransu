@@ -112,8 +112,6 @@ function throwNativeOutputDiagnostic(rawOutput, reason, details = {}) {
 
 function windowsExtendedTailComponents(rawOutput, tail) {
   const authoredComponents = tail.split('\\');
-  // Preserve one trailing separator for directory arguments, but never repair
-  // an empty component inside the raw extended namespace.
   if (authoredComponents.slice(0, -1).some((component) => component.length === 0)) {
     throwNativeOutputDiagnostic(rawOutput, 'windows-extended-root');
   }
@@ -133,15 +131,10 @@ function validateWindowsNativeComponent(
   { allowReservedName = false } = {},
 ) {
   try {
-    // Prefix the component so a colon is classified as an ADS separator,
-    // rather than allowing the generic URI detector to claim it first.
     validatePortablePath(`native/${component}`, { profile: 'output' });
   } catch (error) {
     if (!(error instanceof PortablePathError)) throw error;
     if (allowReservedName && error.reason === 'windows-reserved-name') return;
-    // Native Windows arguments may intentionally name an existing 8.3 alias.
-    // Portable authored/archive paths reject that ambiguous spelling, while
-    // native resolution lets the filesystem prove the existing target.
     if (error.reason === 'windows-short-name') {
       if (component.length <= 255) return;
       throwNativeOutputDiagnostic(rawOutput, 'component-too-long', {
@@ -151,8 +144,6 @@ function validateWindowsNativeComponent(
         limit: 255,
       });
     }
-    // Native Windows filesystems bound components in UTF-16 code units. The
-    // stricter UTF-8 bound belongs to portable authored/archive names only.
     if (error.reason === 'component-too-long' && error.utf16CodeUnits <= 255) return;
     throwNativeOutputDiagnostic(rawOutput, error.reason, {
       component,
@@ -174,14 +165,10 @@ function validateWindowsUncRootComponents(rawOutput, server, share) {
       limit: 80,
     });
   }
-  // UNC servers and shares are root components, not DOS file names. Keep the
-  // server's ordinary native syntax checks while allowing names such as CON.
   validateWindowsNativeComponent(rawOutput, server, 0, { allowReservedName: true });
 }
 
 function windowsExtendedPathComponents(rawOutput) {
-  // The extended-length namespace deliberately bypasses Win32 normalization.
-  // Inspect its original spelling so a dot segment cannot retarget a UNC share.
   if (rawOutput.includes('/')) {
     throwNativeOutputDiagnostic(rawOutput, 'windows-extended-separator', { character: '/' });
   }
@@ -210,8 +197,6 @@ function windowsExtendedPathComponents(rawOutput) {
 
 function validateWindowsRawUncRoot(rawOutput) {
   if (!/^[\\/]{2}/u.test(rawOutput) || /^[\\/]{2}[.?][\\/]/u.test(rawOutput)) return;
-  // Validate the raw server/share boundary before win32.normalize can collapse
-  // an empty share or mix the two UNC separator spellings.
   const unc = rawOutput.match(/^([\\/])\1([^\\/]+)\1([^\\/]+)(?:[\\/]|$)/u);
   if (!unc) {
     throwNativeOutputDiagnostic(rawOutput, 'windows-unc-root');
@@ -240,19 +225,9 @@ function windowsPathComponents(rawOutput, normalized) {
   return normalized
     .slice(root.length)
     .split(/[\\/]+/u)
-    // normalize() retains leading navigation for a relative path. Those dot
-    // segments are path syntax, not filename components subject to name rules.
     .filter((component) => component && component !== '.' && component !== '..');
 }
 
-/**
- * Validate command-line/default output paths using the active host's native
- * syntax. Unlike authored portable paths, absolute paths and native separators
- * remain supported. File outputs reject a trailing separator before native
- * resolution can erase it; directory callers must opt in explicitly. The
- * component bound also protects derived sidecars from failing after an
- * operation has already started mutating the destination.
- */
 export function validateNativeOutputPath(
   rawOutput,
   { platform = process.platform, kind = 'file' } = {},
@@ -310,7 +285,6 @@ export function validateNativeOutputPath(
   return rawOutput;
 }
 
-/** Validate a CLI directory argument before native resolution can normalize away its raw syntax. */
 export function resolveNativeOutputDirectory(
   rawDirectory,
   { platform = process.platform, cwd = process.cwd() } = {},
@@ -409,8 +383,6 @@ export function resolveOutputPath({
     });
   }
 
-  // Keep explicit CLI directories unrestricted, but reject mistaken file types.
-  // Alias checks above retain priority when a target would overwrite an input.
   if (source === 'cli') {
     const resolvedOutput = canonicalFuturePath(outputPath);
     const authoredExtension = path.extname(rawOutput).toLowerCase();

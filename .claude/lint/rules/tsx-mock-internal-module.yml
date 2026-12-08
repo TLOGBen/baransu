@@ -1,5 +1,3 @@
-# from: baransu-preset@8.35.0
-# Source: _shared/tdd.md — mock only at system boundaries. (.tsx copy)
 id: tsx-mock-internal-module
 language: tsx
 severity: warning

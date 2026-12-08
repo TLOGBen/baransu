@@ -1,5 +1,3 @@
-# from: baransu-preset@8.35.0
-# Source: _shared/tdd.md — behavior tests assert named values, never tautologies. (.tsx copy)
 id: tsx-tautological-expect
 language: tsx
 severity: error

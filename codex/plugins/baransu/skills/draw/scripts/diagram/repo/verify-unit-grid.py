@@ -1,17 +1,4 @@
 #!/usr/bin/env python3
-"""Verify the equal-unit contract for shipped Unit Grid waffle charts.
-
-Usage:
-    python3 scripts/verify-unit-grid.py --all
-    python3 scripts/verify-unit-grid.py path/to/example-unit-grid.html
-
-The checks are static and deliberately strict: anything a browser could use to
-draw a cell differently from its declared state is rejected rather than
-resolved. Not covered: HTML ancestors of the SVG (clip-path, mask-image,
-opacity on a wrapping div), scripts (lint-skin pins those), page CSS that
-resizes SVG text, and engine differences between browsers.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -22,18 +9,15 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSET_DIR = ROOT / "assets/diagram"
 
-# Match declarations, not text-transform or custom-property names. As in the
-# waterfall verifier, CSS movement is rejected rather than cascade-resolved.
 CSS_MOVES_MARK_RE = re.compile(
     r"(?:^|[{;}\n])\s*(?:-(?:webkit|moz|ms|o)-)?"
     r"(?P<prop>transform|translate|rotate|scale|x|y"
     r"|offset(?:-(?:path|distance|position|anchor|rotate))?)\s*:",
     re.IGNORECASE,
 )
-# Paint is rejected in page CSS for the same reason: the cells carry their own fill.
 CSS_PAINTS_MARK_RE = re.compile(
     r"(?:^|[{;}\n])\s*(?:-(?:webkit|moz|ms|o)-)?"
     r"(?P<prop>fill|fill-opacity|opacity|visibility|filter|mask|mask-image|clip-path"
@@ -41,8 +25,6 @@ CSS_PAINTS_MARK_RE = re.compile(
     r"|display(?=\s*:\s*none\b))\s*:",
     re.IGNORECASE,
 )
-# Geometry a stylesheet can override on a cell. Rules whose subject is the svg or an HTML
-# element cannot reach a cell; class-only rules cannot either, because cells may not carry class.
 CSS_GEOMETRY = ("width", "height", "rx", "ry", "r", "cx", "cy")
 CSS_RULE_RE = re.compile(r"([^{}]*)\{([^{}]*)\}")
 SAFE_SUBJECT_RE = re.compile(
@@ -53,7 +35,6 @@ SAFE_SUBJECT_RE = re.compile(
 )
 CSS_ESCAPE_RE = re.compile(r"\\(?:([0-9a-fA-F]{1,6})[ \t\n\r\f]?|(.))", re.DOTALL)
 FONTS_HREF = "https://fonts.googleapis.com/"
-# A cell may sit only inside the chart root and plain groups or links.
 CELL_ANCESTORS = {"g", "a"}
 CONDITIONAL = ("systemlanguage", "requiredextensions", "requiredfeatures")
 BLENDS = ("mix-blend-mode", "paint-order")
@@ -61,38 +42,17 @@ ANIMATIONS = {"animate", "set", "animatetransform", "animatemotion", "animatecol
 DRAWABLES = {"rect", "path", "polygon", "polyline", "line", "circle", "ellipse", "text",
              "image", "use", "foreignobject", "svg"}
 MAX_CELL_STROKE = 2.0
-GLYPH_EM = 0.65  # shortcut: a Geist upper bound; a wider face or all-caps W/M runs can exceed it
+GLYPH_EM = 0.65
 TEXT_INHERITED = ("font-size", "text-anchor", "letter-spacing")
-# A tspan with none of these draws inside its parent's line and box.
 TSPAN_MOVES = ("x", "y", "dx", "dy", "rotate", "textlength", "font-size", "letter-spacing", "style", "transform",
                "stroke", "stroke-width")
-MIN_EMPTY_DISTANCE = 64.0  # RGB distance; the shipped empty fills sit above 150
+MIN_EMPTY_DISTANCE = 64.0
 HEX_RE = re.compile(r"#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})")
 RGB_RE = re.compile(r"rgba?\(([^)]*)\)")
 NUMBER_RE = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
 PATH_TOKEN_RE = re.compile(r"[MmLlHhVvCcSsQqTtZzAa]|" + NUMBER_RE.pattern)
 PATH_ARITY = {"m": 2, "l": 2, "h": 1, "v": 1, "c": 6, "s": 4, "q": 4, "t": 2}
 
-
-# Quoted CSS data is not a declaration: `--note: "a;transform:b"` moves nothing (#431).
-# A quote opens a string only where the browser tokenizes one, so a comment, an
-# unquoted url() (escapes included, so `url(a\)"b)` is one token; not a `url(` right
-# after a name character, `#`, `@` or a NUL (read as U+FFFD), as in `myurl(`, `#url(` or
-# `@url(`) and an escaped character are consumed first and kept as written. A string
-# that never closes on its line is kept as well - a line feed, carriage return or form
-# feed ends it - so the checker still fails closed on it, though its `/*` and `*/`
-# become spaces: they open and close no comment. Every other character of a string becomes a space and its newlines
-# stay, so each offset and line number still points into the CSS as written.
-# Only a string in a declaration is blanked. One the next `{` follows before any `;` or `}`
-# sits in a selector or an at-rule prelude, as does one in a statement that starts with
-# `@`; it is kept exactly as written, because selectors are matched against it. Inside
-# a url() every character but a name character becomes `_`. Comments are removed with
-# blank_comments_outside_strings, never a bare `/* ... */` regex, so a `/*` or `*/` in a
-# kept string opens and closes no comment.
-# CSS the browser may read differently comes back unblanked: a character reference
-# (decoded before CSS sees it inside <svg> and in every attribute value) or an escape
-# left outside a string (`u\72 l(` is `url(`). Its `/*` and `*/` become spaces, since
-# a string may hold them, so no comment remover can hide a declaration in it.
 CSS_STRING_RE = re.compile(
     r"""/\*.*?(?:\*/|\Z)|(?<![-#@\w\x00\x80-\U0010ffff])url\((?![ \t\n\r\f]*["'])(?:\\[\s\S]|[^)\\])*\)|\\[\s\S]"""
     r"""|(?P<string>"(?:\\[\s\S]|[^"\\\n\r\f])*"|'(?:\\[\s\S]|[^'\\\n\r\f])*')"""
@@ -100,19 +60,17 @@ CSS_STRING_RE = re.compile(
     re.DOTALL | re.IGNORECASE,
 )
 
-
 def blank_css_strings(css: str) -> str:
-    """CSS with the contents of every quoted string in a declaration blanked, same length and lines."""
     masked = CSS_STRING_RE.sub(lambda found: " " * len(found.group()), css)
 
     def blank(found):
         text = found.group()
         if text[0] in "/\\":
-            return text  # a comment or an escape
+            return text
         if found.group("bad") is not None:
             return text.replace("/*", "  ").replace("*/", "  ")
         if text[0] not in "\"'":
-            return text[:4] + re.sub(r"[^\w\n-]", "_", text[4:-1]) + ")"  # url()
+            return text[:4] + re.sub(r"[^\w\n-]", "_", text[4:-1]) + ")"
         after = re.compile(r"[{;}]").search(masked, found.end())
         start = max(masked.rfind(mark, 0, found.start()) for mark in "{;}") + 1
         if (after and after.group() == "{") or masked[start:found.start()].lstrip().startswith("@"):
@@ -124,44 +82,31 @@ def blank_css_strings(css: str) -> str:
         return css.replace("/*", "  ").replace("*/", "  ")
     return blanked
 
-
 def blank_comments_outside_strings(css: str) -> str:
-    """CSS with every comment the browser sees turned to spaces, newlines kept, same length.
-
-    A `/*` inside a string or a url() opens no comment, as in the CSS tokenizer.
-    """
     return CSS_STRING_RE.sub(
         lambda found: re.sub(r"[^\n]", " ", found.group()) if found.group().startswith("/*") else found.group(),
         css,
     )
 
-
 def decode_css(text: str) -> str:
-    """Undo HTML references and CSS escapes so `f\\69ll` reads as `fill`."""
     def char(match: re.Match[str]) -> str:
         if match.group(1):
             value = chr(min(int(match.group(1), 16), 0x10FFFF) or 0xFFFD)
         else:
             value = match.group(2)
-        # An escaped / or * is an identifier character, never a comment delimiter.
         return "_" if value in "/*" else value
     return CSS_ESCAPE_RE.sub(char, html.unescape(text))
-
 
 def declarations(style: str | None) -> dict[str, str]:
     pairs = (part.split(":", 1) for part in decode_css(style or "").split(";") if ":" in part)
     return {name.strip().lower(): value.replace("!important", "").strip() for name, value in pairs}
 
-
 def number(value: str | None, default: float | None = None) -> float | None:
-    """A unitless SVG number, the default when absent, or None when it cannot be read exactly."""
     if value is None:
         return default
     return float(value) if NUMBER_RE.fullmatch(value.strip()) else None
 
-
 def color(value: str | None) -> tuple[float, float, float, float] | None:
-    """Literal hex or rgb()/rgba() as RGBA with channels on 0..255 and alpha on 0..1; anything else is unresolvable."""
     value = (value or "").strip().lower()
     if match := HEX_RE.fullmatch(value):
         digits = match.group(1)
@@ -174,7 +119,6 @@ def color(value: str | None) -> tuple[float, float, float, float] | None:
         if len(parts) not in (3, 4):
             return None
         try:
-            # A percentage is of 255 for a colour channel and of 1 for alpha.
             numbers = [float(part[:-1]) * (2.55 if index < 3 else 0.01) if part.endswith("%") else float(part)
                        for index, part in enumerate(parts)]
         except ValueError:
@@ -182,9 +126,7 @@ def color(value: str | None) -> tuple[float, float, float, float] | None:
         return (*numbers[:3], numbers[3] if len(numbers) == 4 else 1.0)
     return None
 
-
 def hidden_by(attributes: dict[str, str], style: dict[str, str]) -> list[str]:
-    """Properties on one element that can hide a cell whatever its fill."""
     found = []
     for prop in ("opacity", "fill-opacity", "visibility", "display", "filter", "mask", "clip-path"):
         for value in (attributes.get(prop), style.get(prop)):
@@ -206,19 +148,13 @@ def hidden_by(attributes: dict[str, str], style: dict[str, str]) -> list[str]:
                 found.append(prop)
     return found
 
-
 def points_box(points: list[tuple[float, float]]) -> tuple[float, float, float, float] | None:
     if not points:
         return None
     xs, ys = [x for x, _ in points], [y for _, y in points]
     return min(xs), min(ys), max(xs), max(ys)
 
-
 def path_box(d: str) -> tuple[float, float, float, float] | None:
-    """Bounds of every end and control point (a Bezier stays inside its control hull).
-
-    Arcs and smooth S/T segments, whose reflected control points are not tracked, are unbounded.
-    """
     if PATH_TOKEN_RE.sub("", d).strip(" \t\n\r,"):
         return None
     tokens = PATH_TOKEN_RE.findall(d)
@@ -260,9 +196,7 @@ def path_box(d: str) -> tuple[float, float, float, float] | None:
                 command = "l" if relative else "L"
     return points_box(points)
 
-
 def text_box(attributes: dict[str, str], text: str) -> tuple[float, float, float, float] | None:
-    """Generous bounds for one line of text: each glyph at most 0.65em wide (Geist), 1.2em above and 0.4em below."""
     if any(name in attributes for name in ("dx", "dy", "rotate", "textlength", "writing-mode", "direction")):
         return None
     x, y, size = number(attributes.get("x"), 0.0), number(attributes.get("y"), 0.0), number(attributes.get("font-size"), 16.0)
@@ -278,10 +212,8 @@ def text_box(attributes: dict[str, str], text: str) -> tuple[float, float, float
         return None
     return left, y - 1.2 * size, left + width, y + 0.4 * size
 
-
 def drawn_box(tag: str, attributes: dict[str, str], text: str,
               stroke_width: float | None) -> tuple[float, float, float, float] | None:
-    """Exact-or-larger bounds of a drawable, or None when they cannot be computed from its attributes."""
     get = attributes.get
     if tag in {"rect", "image", "foreignobject"}:
         box = (number(get("x"), 0.0), number(get("y"), 0.0), number(get("width")), number(get("height")))
@@ -308,17 +240,14 @@ def drawn_box(tag: str, attributes: dict[str, str], text: str,
         found = path_box(get("d") or "")
     elif tag == "text":
         found = text_box(attributes, text)
-    else:  # use, nested svg: their drawing depends on content elsewhere
+    else:
         return None
     if found is None or stroke_width is None:
         return None
-    # Half the stroke falls outside the geometry; markers and miters on outlines can reach further.
     pad = stroke_width * (2 if tag in {"path", "polygon", "polyline", "line", "text"} else 0.5)
     return found[0] - pad, found[1] - pad, found[2] + pad, found[3] + pad
 
-
 class Presentation(HTMLParser):
-    """Find cells, labels, styles and later drawables the way a browser parses them."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -328,7 +257,6 @@ class Presentation(HTMLParser):
         self.styles: list[str] = []
         self.in_style = False
         self.root: dict[str, str] | None = None
-        # Elements open inside the chart root, root first.
         self.open: list[tuple[str, dict[str, str]]] = []
         self.cells: list[dict[str, str]] = []
         self.paints: list[tuple[str | None, str | None, str, list[str]]] = []
@@ -342,7 +270,7 @@ class Presentation(HTMLParser):
         names = [name for name, _ in attributes]
         for name in dict.fromkeys(name for name in names if names.count(name) > 1):
             self.errors.append(f"<{tag}> repeats attribute {name}; browsers keep only the first")
-        tag_attrs = {name: value or "" for name, value in reversed(attributes)}  # first wins, as in browsers
+        tag_attrs = {name: value or "" for name, value in reversed(attributes)}
         style = declarations(tag_attrs.get("style"))
         if tag == "style":
             self.in_style = True
@@ -378,7 +306,6 @@ class Presentation(HTMLParser):
                 self.active_labels.append((tag, name, []))
 
     def label(self, name: str, tag: str, attributes: dict[str, str]) -> None:
-        """A printed value counts only as visible text inside the chart, held to the cells' rules."""
         if tag != "text" or not self.open or self.open[-1][1] is not attributes:
             self.errors.append(f"the {name} label must be a <text> inside the data-unit-grid svg")
             return
@@ -419,7 +346,6 @@ class Presentation(HTMLParser):
             for name in BLENDS:
                 if name in element:
                     self.errors.append(f"{name} on <{tag}> can change how unit cell {index} is painted")
-            # The nearest declared fill, stroke and stroke-width win; inline style beats the attribute.
             own = {name: element_style.get(name) or element.get(name) for name in ("fill", "stroke", "stroke-width")}
             own = {name: value for name, value in own.items() if value is not None and value.strip().lower() != "inherit"}
             fill = fill if fill is not None else own.get("fill")
@@ -437,7 +363,6 @@ class Presentation(HTMLParser):
         if "class" in attributes:
             self.errors.append(f"unit cell {index} class can attach stylesheet rules; use presentation attributes")
         self.cells.append(attributes)
-        # SVG paints an element with no fill anywhere in its ancestry black.
         self.paints.append((index, attributes.get("data-unit-cell"), fill or "#000000", hides))
 
     def drawable(self, tag: str, attributes: dict[str, str]) -> None:
@@ -447,8 +372,8 @@ class Presentation(HTMLParser):
         stroke_width = next((element.get("stroke-width") for _, element in chain if "stroke-width" in element), None)
         stroke = next((element.get("stroke") for _, element in chain if "stroke" in element), None)
         if tag == "text" and (stroke or "none").strip().lower() == "none":
-            stroke_width = "0"  # unstroked glyphs draw only their fill
-        if tag == "text":  # font-size, anchor and spacing inherit from the nearest group that sets them
+            stroke_width = "0"
+        if tag == "text":
             attributes = {**{name: value for name in TEXT_INHERITED for _, element in self.open
                              if (value := element.get(name)) is not None}, **attributes}
         record: dict[str, object] = {
@@ -481,7 +406,7 @@ class Presentation(HTMLParser):
         if self.in_style:
             self.styles.append(decode_css(blank_css_strings(data)))
         for text in self.active_texts:
-            text["text"].append(data)  # type: ignore[union-attr]
+            text["text"].append(data)
         for _, _, fragments in self.active_labels:
             fragments.append(data)
 
@@ -512,7 +437,6 @@ class Presentation(HTMLParser):
         return list(dict.fromkeys(self.errors))
 
     def check_paint(self) -> None:
-        """Bind each cell's drawn fill to its declared state."""
         css = blank_comments_outside_strings("".join(self.styles))
         root = ";".join(re.findall(r":root\s*\{([^}]*)\}", css))
         tokens = {name: color(value) for name, value in declarations(root).items()}
@@ -560,7 +484,6 @@ class Presentation(HTMLParser):
         for paint in remaining:
             if min(math.dist(paint[:3], token[:3]) for token in (ink, accent)) <= MIN_EMPTY_DISTANCE:
                 self.errors.append(f"remaining-cell fill is too close to --ink or --accent to read as empty (RGB distance must exceed {MIN_EMPTY_DISTANCE:g})")
-
 
 def check(path: Path) -> list[str]:
     source = path.read_text(encoding="utf-8")
@@ -648,7 +571,7 @@ def check(path: Path) -> list[str]:
         for record in presentation.later:
             tag = str(record["tag"])
             box = drawn_box(tag, record["attrs"], "".join(record["text"]), record["stroke"]) \
-                if record["exact"] else None  # type: ignore[arg-type]
+                if record["exact"] else None
             if box is None:
                 findings.append(f"{path.name}: a later <{tag}> cannot be bounded exactly, so it may cover the unit grid; draw it before the cells or with plain numeric geometry")
             elif box[0] < grid[2] and grid[0] < box[2] and box[1] < grid[3] and grid[1] < box[3]:
@@ -663,10 +586,8 @@ def check(path: Path) -> list[str]:
             findings.append(f"{path.name}: filled cells must occupy the first indices in reading order")
     return findings
 
-
 def targets(args: argparse.Namespace) -> list[Path]:
     return sorted(ASSET_DIR.glob("example-unit-grid*.html")) if args.all else [Path(p) for p in args.paths]
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify Unit Grid equal-cell waffle charts.")
@@ -687,7 +608,6 @@ def main() -> int:
         return 1
     print(f"OK Unit Grid: {len(targets(args))} file(s) preserve equal unit cells and declared counts")
     return 0
-
 
 if __name__ == "__main__":
     for _stream in (sys.stdout, sys.stderr):

@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-// Compare two statechart runs drawn with the same view, and write one merged chart.
-//
-//   node compare-charts.mjs A_DIR B_DIR --mode fixed|against [--a WORDS] [--b WORDS] [--title WORDS] --out DIR
-//
-// A_DIR and B_DIR are --out folders of the statechart program (chart.mmd and report.md).
-//   --mode fixed    A is the model today, B the model with the change.
-//                   States: fixed (breaks in A, not in B), stillBreaks, newBreak (only in B).
-//   --mode against  A models the code, B is the agreed spec.
-//                   States and steps only one side has are marked; a state takes the worse mark.
-// States match by their label path (groups, regions and the state's own label); steps match
-// by from, to and label. Writes DIR/chart.mmd and DIR/report.md. Exit 0 written, 2 failed.
 import fs from "node:fs";
 import path from "node:path";
 import { encode, parseChart, SEP } from "./chart-model.mjs";
@@ -54,7 +43,6 @@ const b = readRun(dirs[1]);
 const warnings = [];
 if (a.chart.title !== b.chart.title) warnings.push(`the two charts have different titles (${a.chart.title} / ${b.chart.title}); check that both used the same view`);
 
-// --- merge ---
 const bad = (s) => s && (s.marks.has("breaks") || s.marks.has("mayBreak"));
 const worse = (x, y) => (x?.marks.has("breaks") || y?.marks.has("breaks") ? "breaks" : bad(x) || bad(y) ? "mayBreak" : null);
 const keys = [...a.chart.order, ...b.chart.order.filter((k) => !a.chart.states.has(k))];
@@ -90,7 +78,6 @@ for (const [k, e] of ea) edges.push({ ...e, label: eb.has(k) ? e.label : `${only
 for (const [k, e] of eb) if (!ea.has(k)) edges.push({ ...e, label: `${onlyWord.B}：${e.label}`, side: "B" });
 const startKeys = new Set([...a.chart.starts, ...b.chart.starts]);
 
-// --- write the merged chart ---
 const id = new Map(keys.map((k, i) => [k, `s${i}`]));
 const regions = [...new Set([...a.chart.regions, ...b.chart.regions])];
 const lines = [];
@@ -158,7 +145,6 @@ const CLASSDEF = {
   bugPath: "stroke:#1680f3,stroke-width:2.5px",
   repeats: "stroke:#9b35d6,stroke-width:2.5px,stroke-dasharray:6 3",
 };
-// Border-only marks first, fill marks last, so a red, green or purple state keeps its border.
 for (const c of ["onlyA", "onlyB", "bugPath", "repeats", "mayBreak", "breaks", "stillBreaks", "newBreak", "fixed"])
   if (counts[c] || used.some(([u]) => u === c)) lines.push(`  classDef ${c} ${CLASSDEF[c]}`);
 for (const k of keys) {
@@ -167,7 +153,6 @@ for (const k of keys) {
   for (const c of set) lines.push(`  class ${id.get(k)} ${c}`);
 }
 
-// --- report ---
 const rules = [...new Set([...a.rules.broken, ...a.rules.hold, ...a.rules.unchecked, ...b.rules.broken, ...b.rules.hold, ...b.rules.unchecked])].sort();
 const state = (r, x) => (x.broken.has(r) ? "被打破" : x.hold.has(r) ? "守住" : x.unchecked.has(r) ? "沒檢查完" : "沒有這條");
 const change = (r) => {

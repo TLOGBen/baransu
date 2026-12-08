@@ -22,10 +22,6 @@ function verifyIdentity(expected) {
   }
 }
 
-// Bind cleanup to this creation, never to a caller-supplied deletion path.
-// This detects substitution between creation and cleanup (including junctions)
-// and between retries. Path-based Node APIs cannot eliminate a hostile mutation
-// racing the final check and rm; this is not a filesystem sandbox.
 export function createOwnedTempDirectory(prefix, { parent = os.tmpdir() } = {}) {
   if (!/^[a-zA-Z0-9-]+-$/.test(prefix)) throw new Error('Invalid temporary directory prefix');
   const canonicalParent = fs.realpathSync.native(path.resolve(parent));
@@ -39,7 +35,6 @@ export function createOwnedTempDirectory(prefix, { parent = os.tmpdir() } = {}) 
     }
   }
   const verifyAncestors = () => {
-    // Check from the filesystem root down, before traversing a replaced parent.
     for (const ancestor of [...ancestors].reverse()) verifyIdentity(ancestor);
   };
   verifyAncestors();
@@ -55,7 +50,6 @@ export function createOwnedTempDirectory(prefix, { parent = os.tmpdir() } = {}) 
       if (error.code === 'ENOENT') return;
       throw error;
     }
-    // No internal retry: each new attempt must revalidate the entire binding.
     fs.rmSync(directory, { recursive: true, force: false, maxRetries: 0 });
   }
 

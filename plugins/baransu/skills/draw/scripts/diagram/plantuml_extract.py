@@ -1,23 +1,4 @@
 #!/usr/bin/env python3
-"""Extract a normalized intermediate representation (IR) from PlantUML text.
-
-Trust boundary: this program parses bounded text. It never evaluates, renders,
-fetches, or executes PlantUML, Graphviz, URLs, includes, macros, or label
-content. Every label, note, stereotype, and URL is untrusted data. Includes,
-themes loaded from a URL, and preprocessor bodies that would run fail closed.
-Skinparams and local themes are counted and discarded; retained labels are
-emitted only as inert text.
-
-Supported kinds are sequence and class. Inputs may be .puml, .plantuml, .pu,
-or Markdown files containing fenced ``plantuml`` / ``puml`` blocks.
-
-Usage:
-    python3 plantuml_extract.py <file> [--diagram N|all] [--json]
-                                [--max-rows N] [--out PATH]
-
-Exit codes: 0 success, 2 unreadable, unsupported, malformed, or over limits.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -29,6 +10,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, NoReturn
 
+DESCRIPTION = 'Extract a normalized intermediate representation (IR) from PlantUML text.\n\nTrust boundary: this program parses bounded text. It never evaluates, renders,\nfetches, or executes PlantUML, Graphviz, URLs, includes, macros, or label\ncontent. Every label, note, stereotype, and URL is untrusted data. Includes,\nthemes loaded from a URL, and preprocessor bodies that would run fail closed.\nSkinparams and local themes are counted and discarded; retained labels are\nemitted only as inert text.\n\nSupported kinds are sequence and class. Inputs may be .puml, .plantuml, .pu,\nor Markdown files containing fenced ``plantuml`` / ``puml`` blocks.\n\nUsage:\n    python3 plantuml_extract.py <file> [--diagram N|all] [--json]\n                                [--max-rows N] [--out PATH]\n\nExit codes: 0 success, 2 unreadable, unsupported, malformed, or over limits.\n'
 
 MAX_SOURCE_BYTES = 4 * 1024 * 1024
 MAX_NODES = 2000
@@ -87,15 +69,10 @@ CLASS_DECL_RE = re.compile(
 )
 CLASS_REL_RE = re.compile(r"<\|--|-\|>|\*--|o--|<\|\.\.|\.\.\|>")
 SEQ_ARROW_RE = re.compile(r"(->>|<<-|<->|-->|<--|<-|->)")
-# One whole arrow, matched at a candidate position. Sequence arrows are a
-# dash run with an optional `[#color]` style and `<`/`<<` or `>`/`>>` heads,
-# plus a leading `o` or a trailing `x`/`o` (lost or circle) decoration.
 SEQ_ARROW_AT = re.compile(
     r"(?P<lead>o(?=[-<]))?(?P<left><<?)?(?P<body1>-+)(?P<style>\[[^\[\]]*\])?(?P<body2>-*)(?P<right>>>?)?"
     r"(?P<decoration>[ox](?=[\s:]|$))?"
 )
-# Class arrows are a `-` or `.` run with an optional `[style]` or direction
-# hint (`-up->`) and a head on either end.
 CLASS_ARROW_AT = re.compile(
     r"(?P<left><\|(?=[-.])|[<*o#x}+^](?=[-.]))?"
     r"(?P<body1>(?P<char>[-.])(?P=char)*)"
@@ -146,15 +123,12 @@ SKIN_COMMANDS = (
     "left to right direction",
     "top to bottom direction",
 )
-# A styling command is a whole word followed by whitespace, `{`, or the end of
-# the statement, so `ShowService -> Client` and `show(): void` stay content.
 SKIN_RE = re.compile(
     r"^(?:"
     + "|".join(re.escape(command).replace(r"\ ", r"\s+") for command in SKIN_COMMANDS)
     + r")(?=\s|\{|$)",
     re.I,
 )
-# Multi-line text blocks that end with a matching `end...` line.
 TEXT_BLOCK_RE = re.compile(
     r"^(?:(?:left|right|center)\s+)?(header|footer|legend)(?:\s+(?:left|right|center|top|bottom))*\s*$",
     re.I,
@@ -180,21 +154,16 @@ UNSUPPORTED_CLASS = {
     "stereotype",
 }
 
-
 def _configure_stdout_utf8() -> None:
-    """Emit digests as UTF-8 even when Windows selects a legacy codepage."""
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if reconfigure is not None:
         reconfigure(encoding="utf-8", errors="strict")
 
-
 class ExtractError(Exception):
-    """An input the extractor refuses. `main()` reports it and exits 2."""
-
+    pass
 
 def _fail(message: str) -> NoReturn:
     raise ExtractError(message)
-
 
 @dataclass
 class Node:
@@ -210,7 +179,6 @@ class Node:
     in_degree: int = 0
     out_degree: int = 0
 
-
 @dataclass
 class Edge:
     id: str
@@ -221,16 +189,11 @@ class Edge:
     arrowhead: str = "arrow"
     bidirectional: bool = False
     undirected: bool = False
-    # `cardinality` is "<source> .. <target>" with `-` for an end that has
-    # none, so `A "1" --> B` and `A --> B "1"` never read the same.
     cardinality: str = ""
     source_cardinality: str = ""
     target_cardinality: str = ""
-    # Which end a diamond relationship can refer to when the arrow also has
-    # a plain head (`*-->`, `o-->`). Empty when the diamond stands alone.
     navigable: str = ""
     order: int = 0
-
 
 @dataclass
 class Diagram:
@@ -244,17 +207,11 @@ class Diagram:
     fragments: list[dict[str, Any]] = field(default_factory=list)
     activations: list[dict[str, Any]] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
-    # One entry per note: text, position (left/right/over/across/top/bottom),
-    # every participant or class it covers, and where it sits in the message
-    # sequence (`after_message`; `message` when it is attached to a message).
     note_details: list[dict[str, Any]] = field(default_factory=list)
     discarded: dict[str, int] = field(
         default_factory=lambda: {"skin": 0, "includes": 0}
     )
     _nodes_by_id: dict[str, Node] = field(default_factory=dict, init=False, repr=False)
-    # Per statement line: "edge", "declaration", or "statement", as kind
-    # detection read it and as the parser used it. Not part of the IR; the
-    # verifier compares the two so they cannot drift apart.
     detected_roles: dict[int, str] = field(default_factory=dict, init=False, repr=False)
     parsed_roles: dict[int, str] = field(default_factory=dict, init=False, repr=False)
     _aliases: dict[str, str] = field(default_factory=dict, init=False, repr=False)
@@ -265,12 +222,6 @@ class Diagram:
         return self._nodes_by_id
 
     def resolve(self, token: str, scope: list[str] | None = None) -> str:
-        """Resolve a name exactly (PlantUML names are case-sensitive).
-
-        Class names declared inside a package get a package-qualified id. A
-        bare reference resolves against the enclosing *scope* first, then to
-        the one class with that bare name; an ambiguous bare name fails.
-        """
         key = token.strip()
         for package in reversed(scope or []):
             qualified = f"{package}.{key}"
@@ -389,11 +340,6 @@ class Diagram:
         return edge
 
     def add_activation(self, participant: str, action: str, after_message: int | None = None) -> None:
-        """Record an activation change on the message timeline.
-
-        ``after_message`` is the order of the last message before the bar
-        starts or ends (0 = before the first message).
-        """
         self.activations.append(
             {
                 "participant": participant,
@@ -403,22 +349,14 @@ class Diagram:
             }
         )
 
-
 @dataclass
 class SourceBlock:
     index: int
     text: str
     source_line: int
     start_kind: str = "uml"
-    # A failure found while splitting the file (an unclosed block comment).
-    # It belongs to this block alone and is raised only when it is selected.
     error: str | None = None
 
-
-# Markup that PlantUML Creole or HTML would interpret. Only these tags are
-# stripped, so `Box<T>`, `List<Order>`, and `Map<K, V>` keep their type
-# parameters. Single-letter tags match lowercase only so a type parameter
-# such as `<B>` or `<A, B>` stays text.
 _MARKUP_TAGS = (
     "abbr|applet|audio|back|base|big|blockquote|body|br|button|canvas|center|"
     "code|color|del|div|em|embed|font|form|frame|frameset|h[1-6]|head|hr|html|"
@@ -426,8 +364,6 @@ _MARKUP_TAGS = (
     "option|plain|pre|script|select|size|small|source|span|strike|strong|style|"
     "sub|sup|svg|table|td|template|textarea|th|title|tr|tt|ul|video|wbr|xmp"
 )
-# Active-content tags are always stripped. Formatting tags are stripped only
-# when they are not doubled, so `<<b>>` inside a quoted name stays text.
 _ACTIVE_TAGS = (
     "applet|audio|base|button|canvas|embed|form|frame|frameset|iframe|img|input|"
     "link|math|meta|noscript|object|option|script|select|source|style|svg|"
@@ -439,14 +375,7 @@ MARKUP_TAG_RE = re.compile(
     r"|<[$&][^<>]*>"
 )
 
-
 def clean_label(value: str) -> str:
-    """Flatten PlantUML / Creole / HTML label markup without interpreting it.
-
-    Entities are decoded before tags are stripped, and stripping repeats until
-    nothing changes, so `&lt;script&gt;` or a split tag cannot reassemble a
-    tag in the output. Angle-bracket text that is not markup is kept.
-    """
     text = value.strip()
     if len(text) >= 2 and text[0] == text[-1] and text[0] in "\"'":
         text = text[1:-1]
@@ -465,7 +394,6 @@ def clean_label(value: str) -> str:
     text = text.replace('\\"', '"').replace("\\'", "'")
     return "\n".join(part.strip() for part in text.splitlines()).strip()
 
-
 def _read_bounded(path: Path) -> str:
     try:
         with path.open("rb") as source:
@@ -475,25 +403,13 @@ def _read_bounded(path: Path) -> str:
     if len(data) > MAX_SOURCE_BYTES:
         _fail(f"source exceeds the {MAX_SOURCE_BYTES // (1024 * 1024)} MiB limit")
     try:
-        # `utf-8-sig` drops a leading byte-order mark, so `@startuml` on the
-        # first line is still found.
         return data.decode("utf-8-sig")
     except UnicodeDecodeError:
         _fail(f"{path.name}: source is not valid UTF-8 text")
 
-
 def _split_uml_regions(
     text: str, base_line: int
 ) -> list[tuple[int, str, str, str | None]]:
-    """Return (start_line, body, start_kind, error) for each @start/@end region.
-
-    Block comments are tracked inside a region, so an ``@enduml`` line inside
-    ``/' ... '/`` does not close the diagram early. A block must close with
-    its own marker (`@startuml` with `@enduml`). An unclosed comment, a
-    missing or mismatched closing marker, or a nested `@start` is recorded as
-    that region's error instead of stopping the whole file, so other blocks
-    stay selectable and the error is raised only when the block is selected.
-    """
     regions: list[tuple[int, str, str, str | None]] = []
     lines = text.splitlines()
     start: int | None = None
@@ -544,7 +460,6 @@ def _split_uml_regions(
         regions.append((start, "\n".join(body), kind, error))
     return regions
 
-
 def load_blocks(path: Path) -> list[SourceBlock]:
     suffix = path.suffix.casefold()
     if suffix not in PLANTUML_SUFFIXES | MARKDOWN_SUFFIXES:
@@ -563,8 +478,6 @@ def load_blocks(path: Path) -> list[SourceBlock]:
             add(start_line, text, kind, error)
         return collected
 
-    # Every fence is tracked, as the Mermaid importer does, so a plantuml
-    # fence quoted inside another fence (a Markdown example) is not imported.
     lines = source.splitlines()
     start: int | None = None
     fence = ""
@@ -598,20 +511,12 @@ def load_blocks(path: Path) -> list[SourceBlock]:
         elif capture:
             content.append(line)
     if start is not None and capture:
-        # The open fence is its own block's error, so earlier blocks stay
-        # selectable; it is raised only when this block is selected.
         add(start, "\n".join(content), "uml", f"unterminated plantuml fence starting at line {start - 1}")
     if not collected:
         _fail(f"{path.name}: no fenced plantuml block found")
     return collected
 
-
 def _strip_block_comments(raw: str, in_block: bool) -> tuple[str, bool]:
-    """Remove ``/' ... '/`` spans from one line, wherever they start.
-
-    Returns the visible text and whether a block comment is still open at
-    the end of the line, so a comment opened mid-line hides what follows.
-    """
     visible: list[str] = []
     index = 0
     while index <= len(raw):
@@ -631,7 +536,6 @@ def _strip_block_comments(raw: str, in_block: bool) -> tuple[str, bool]:
         in_block = True
     return "".join(visible), in_block
 
-
 def _blank_comments(lines: list[str]) -> list[str]:
     prepared: list[str] = []
     in_block = False
@@ -645,7 +549,6 @@ def _blank_comments(lines: list[str]) -> list[str]:
         _fail("unterminated block comment")
     return prepared
 
-
 def _refuse_includes(lines: list[tuple[int, str]]) -> None:
     for _line_number, raw in lines:
         text = raw.strip()
@@ -654,13 +557,10 @@ def _refuse_includes(lines: list[tuple[int, str]]) -> None:
         if INCLUDE_RE.match(text) or DEFINE_INCLUDE_RE.match(text) or THEME_URL_RE.match(text):
             _fail("include not inlined")
 
-
 def _unsupported_kind_message(token: str) -> str:
     return f"unsupported diagram kind: `{token}` (supported: {SUPPORTED_KINDS})"
 
-
 def _unsupported_body_kind(text: str) -> str | None:
-    """Return a named unsupported kind when the body is clearly not sequence/class."""
     if text.startswith("[*]"):
         return "state"
     if re.match(r"^state\b", text, re.I) and not _scan_arrow(text, "sequence"):
@@ -670,14 +570,7 @@ def _unsupported_body_kind(text: str) -> str | None:
         return match.group(1).casefold()
     return None
 
-
 def _statement_lines(lines: list[tuple[int, str]]) -> list[tuple[int, str]]:
-    """Return statement text, skipping note, legend, styling, and class bodies.
-
-    Body lines are content for the parser, so they must not decide the kind:
-    a note that mentions ``class Foo`` or a member named ``participant`` is
-    still text inside a block.
-    """
     statements: list[tuple[int, str]] = []
     skin = _SkinBlocks()
     scratch = Diagram(0, "", 0)
@@ -699,16 +592,14 @@ def _statement_lines(lines: list[tuple[int, str]]) -> list[tuple[int, str]]:
             continue
         statements.append((_line_number, text))
         if _edge_split(text, "sequence") or _edge_split(text, "class"):
-            continue  # an edge never opens a note or class body
+            continue
         if re.match(r"^note\b", text, re.I) and not _note_has_inline_body(text):
             in_note = True
         elif CLASS_DECL_RE.match(text) and text.endswith("{"):
             in_class_body = True
     return statements
 
-
 def _note_has_inline_body(text: str) -> bool:
-    """True for a one-line note (`note over A : text`), False for a block opener."""
     in_quote: str | None = None
     for character in text:
         if in_quote:
@@ -720,36 +611,19 @@ def _note_has_inline_body(text: str) -> bool:
             return True
     return False
 
-
 def _edge_split(text: str, kind: str) -> tuple[str, re.Match[str], str] | None:
-    """The one edge classifier, shared by kind detection and both parsers.
-
-    A line is an edge when it has an arrow and the text before the arrow is
-    one reference (a name, a quoted name, an inline `as` declaration for a
-    sequence, plus a cardinality for a class). This runs before any
-    declaration check, so `class -> B : hi` is a message from a participant
-    named `class`. Problems on the far side of the arrow are reported by the
-    edge parser as a malformed edge.
-    """
     split = _scan_arrow(text, kind)
     if not split:
         return None
     left = split[0]
     if kind == "sequence":
         if left in {"[", "?"}:
-            return split  # a boundary message; the parser names it
+            return split
         return split if _endpoint_code(left, allow_as=True) else None
     left_name, _cardinality = _split_cardinality(left, before_arrow=True)
     return split if _endpoint_code(left_name) else None
 
-
 def _detect_kind(lines: list[tuple[int, str]]) -> tuple[str, dict[int, str]]:
-    """Return the diagram kind and the role of each statement line for it.
-
-    Arrow and declaration forms decide the kind. A message label does not:
-    a structural class relationship wins over a later plain arrow, and an
-    unlabeled ``->`` is still a sequence message.
-    """
     has_class = False
     has_seq_decl = False
     has_class_rel = False
@@ -761,7 +635,6 @@ def _detect_kind(lines: list[tuple[int, str]]) -> tuple[str, dict[int, str]]:
         class_split = _edge_split(text, "class")
         is_class_decl = is_seq_decl = False
         if seq_split or class_split:
-            # Arrow first: an edge line is never a declaration.
             if class_split and _is_structural_link(class_split[1]):
                 has_class_rel = True
             if seq_split:
@@ -779,7 +652,6 @@ def _detect_kind(lines: list[tuple[int, str]]) -> tuple[str, dict[int, str]]:
         _fail("mixed or unknown kind")
     if unsupported and not has_class and not has_seq_decl:
         _fail(_unsupported_kind_message(unsupported))
-    # A structural relationship is class even when a later plain arrow is labeled.
     if has_class or (has_class_rel and not has_seq_decl):
         kind = "class"
     elif has_seq_decl or has_seq_arrow:
@@ -795,16 +667,13 @@ def _detect_kind(lines: list[tuple[int, str]]) -> tuple[str, dict[int, str]]:
         roles[line_number] = "edge" if edge else "declaration" if declaration else "statement"
     return kind, roles
 
-
 def _statement_too_long(line_number: int) -> NoReturn:
     _fail(
         f"statement at line {line_number} exceeds the "
         f"{MAX_STATEMENT_CHARS}-character limit"
     )
 
-
 def _quoted_or_token(text: str) -> tuple[str, str]:
-    """Return (display_or_id, remainder) from a leading quoted string or token."""
     stripped = text.strip()
     if stripped[:1] in "\"'":
         quote = stripped[0]
@@ -821,28 +690,16 @@ def _quoted_or_token(text: str) -> tuple[str, str]:
         return stripped, ""
     return match.group(1), match.group(2).strip()
 
-
 COLOR_TOKEN_RE = re.compile(r"^#{1,2}(?:\[[^\]]*\])?[\w:;.#/\\|-]*$")
-# A participant or class reference: one quoted string, or one bare name with
-# no whitespace, quotes, arrow heads, colons, brackets, or commas.
 _BARE_NAME = r'[^\s"\'<>:\[\]{}|,#][^\s"\'<>:\[\]{}|,]*'
 ENDPOINT_RE = re.compile(rf'^(?:"[^"]+"|{_BARE_NAME})$')
-# An arrow end may declare a participant inline: `"Long Name" as L` or
-# `L as "Long Name"` (code L, display "Long Name").
 INLINE_DECLARATION_RE = re.compile(
     rf'^(?:"(?P<long>[^"]+)"\s*as\s+(?P<long_code>{_BARE_NAME})'
     rf'|(?P<code>{_BARE_NAME})\s+as\s*"(?P<code_long>[^"]+)")$',
     re.I,
 )
 
-
 def _endpoint_code(token: str, *, allow_as: bool = False) -> tuple[str, str] | None:
-    """Return (code, display) for a reference, or None when it is not one name.
-
-    PlantUML looks participants and classes up by code: a bare name, or the
-    text inside quotes, exactly as written. Markup cleanup applies to the
-    display label only, so `"**A**"` is its own participant, not `A`.
-    """
     text = token.strip()
     if allow_as:
         inline = INLINE_DECLARATION_RE.match(text)
@@ -859,13 +716,7 @@ NOTE_HEAD_RE = re.compile(
     r"^note\s+(?P<position>left|right|over|across|top|bottom)\b(?P<rest>.*)$", re.I
 )
 
-
 def _parse_note(text: str) -> tuple[str, str, str | None] | None:
-    """Return (position, targets, body) for a note; body is None for a block.
-
-    The body starts at the first colon outside double quotes, so a quoted
-    target such as `"A:B"` stays whole.
-    """
     head = NOTE_HEAD_RE.match(text)
     if not head:
         return None
@@ -878,17 +729,14 @@ def _parse_note(text: str) -> tuple[str, str, str | None] | None:
             return head.group("position").casefold(), rest[:index].strip(), rest[index + 1 :].strip()
     return head.group("position").casefold(), rest.strip(), None
 
-
 def _strip_trailing_colors(text: str) -> str:
     tokens = text.split()
     while tokens and COLOR_TOKEN_RE.match(tokens[-1]):
         tokens.pop()
     return " ".join(tokens)
 
-
 STEREOTYPE_AT = re.compile(r"<<\s*(?:\(\s*[^)]*\)\s*)?(?P<name>[^<>]*?)\s*>>")
 DECLARED_NAME_AT = re.compile(r'"(?P<quoted>[^"]*)"|(?P<bare>[^\s"<>{}#]+)')
-
 
 def _parse_declaration_tail(
     rest: str,
@@ -897,17 +745,6 @@ def _parse_declaration_tail(
     allow_order: bool = False,
     allow_generic: bool = False,
 ) -> tuple[str, str, str, list[str]]:
-    """The one declaration tokenizer: participants, classifiers, and packages.
-
-    Reads, in order: a name (bare or quoted), a generic for classifiers, an
-    optional `as` alias (one bare or quoted token), then styling tokens:
-    `#color` / `#line:...` / `##[style]color`, `<<stereotype>>`, `order N`
-    where allowed, and a final `{` (or an inline `{ ... }` body). Anything
-    else is a malformed statement, so styling never becomes part of an id.
-
-    Returns (node_id, label, stereotype, body) where body is `["{"]` for an
-    opening brace, `["{}", members...]` for an inline body, or `[]`.
-    """
     def malformed() -> NoReturn:
         _fail(f"malformed statement at line {line_number}")
 
@@ -930,7 +767,7 @@ def _parse_declaration_tail(
         if not alias or not (alias.group("quoted") or alias.group("bare")):
             malformed()
         if alias.group("quoted") is not None and not quoted_display:
-            node_id, label = display, alias.group("quoted")  # `L as "Long Name"`
+            node_id, label = display, alias.group("quoted")
         else:
             node_id = alias.group("quoted") if alias.group("quoted") is not None else alias.group("bare")
         position = alias.end()
@@ -966,12 +803,9 @@ def _parse_declaration_tail(
             continue
         malformed()
     stereotype = ", ".join(item for item in stereotypes if item)
-    # The generic is kept verbatim: markup cleanup would read `<T>` as a tag.
     return node_id, (clean_label(label) or node_id) + generic, stereotype, body
 
-
 def _split_generic(text: str, line_number: int) -> tuple[str, str]:
-    """Split a balanced ``<...>`` type parameter list from the front of *text*."""
     depth = 0
     for index, character in enumerate(text):
         if character == "<":
@@ -981,7 +815,6 @@ def _split_generic(text: str, line_number: int) -> tuple[str, str]:
             if depth == 0:
                 return text[: index + 1], text[index + 1 :].strip()
     _fail(f"malformed statement at line {line_number}")
-
 
 def _parse_classifier_header(
     text: str, line_number: int = 0
@@ -1001,7 +834,6 @@ def _parse_classifier_header(
     members = body[1:] if body[:1] == ["{}"] else []
     return node_id, label, CLASSIFIER_KINDS[kind], stereotype, opens, members
 
-
 def _parse_participant(text: str, line_number: int = 0) -> tuple[str, str, str, str] | None:
     match = re.match(
         rf"^({'|'.join(LIFELINE_KINDS)})\s+(.+)$",
@@ -1018,14 +850,7 @@ def _parse_participant(text: str, line_number: int = 0) -> tuple[str, str, str, 
         _fail(f"malformed statement at line {line_number}")
     return node_id, label, LIFELINE_KINDS[kind], stereotype
 
-
 def _scan_arrow(text: str, kind: str) -> tuple[str, re.Match[str], str] | None:
-    """Split *text* around its first whole arrow outside double quotes.
-
-    The arrow is matched in full (``--->``, ``-[#red]->``, ``-up->``), so no
-    part of it is left behind on either side to become a node name. Returns
-    (left, match, right) or None when the text has no arrow.
-    """
     pattern = SEQ_ARROW_AT if kind == "sequence" else CLASS_ARROW_AT
     in_quote = False
     for index, character in enumerate(text):
@@ -1040,36 +865,27 @@ def _scan_arrow(text: str, kind: str) -> tuple[str, re.Match[str], str] | None:
         left_head, right_head = match.group("left"), match.group("right")
         before = text[index - 1] if index else " "
         if kind == "sequence":
-            # `o->` is a circle on the arrow. `Bo->Alice` keeps the `o` in the name.
             if match.group("lead") and not (before.isspace() or before == '"'):
                 continue
             if not (left_head or right_head):
                 continue
         else:
             if left_head in {"o", "x"} and not (before.isspace() or before == '"'):
-                continue  # the `o` ends a name such as `Foo--Bar`
+                continue
             body = len(match.group("body1")) + len(match.group("body2"))
             if not (left_head or right_head) and (
                 body < 2 or not (before.isspace() or before == '"')
             ):
-                continue  # a headless link needs `--` or `..` set apart from names
+                continue
         return text[:index].strip(), match, text[match.end() :].strip()
     return None
 
-
 def _is_structural_link(match: re.Match[str]) -> bool:
-    """True for an inheritance, composition, or aggregation head, which only
-    a class diagram draws (a plain `-->` is shared with sequence messages).
-
-    A one-dash circle (`o->`, `<-o`) is a sequence decoration. Aggregation
-    keeps two marks (`o--`, `o-->`).
-    """
     heads = {match.group("left") or "", match.group("right") or ""}
     body = len(match.group("body1")) + len(match.group("body2"))
     if "o" in heads and match.group("char") == "-" and body < 2:
         heads = heads - {"o", "<", ">"}
     return bool(heads & {"<|", "|>", "^", "*", "o"})
-
 
 def _partition_unquoted(text: str, separator: str) -> tuple[str, str]:
     in_quote = False
@@ -1080,15 +896,7 @@ def _partition_unquoted(text: str, separator: str) -> tuple[str, str]:
             return text[:index], text[index + 1 :]
     return text, ""
 
-
 def _split_cardinality(side: str, *, before_arrow: bool) -> tuple[str, str]:
-    """Split a class name from the quoted cardinality written next to the arrow.
-
-    PlantUML puts a cardinality between the class and the arrow
-    (`A "1" --> "many" B`), so it is the last quoted string before the arrow
-    and the first one after it. Reading only that position keeps a quoted
-    class name such as `"My A" "1"` a name.
-    """
     text = side.strip()
     if before_arrow:
         trailing = re.match(r'^(.+?)\s+"([^"]*)"$', text)
@@ -1100,17 +908,9 @@ def _split_cardinality(side: str, *, before_arrow: bool) -> tuple[str, str]:
         return leading.group(2).strip(), leading.group(1)
     return text, ""
 
-
 def _class_relationship(
     match: re.Match[str], line_number: int
 ) -> tuple[str, str, bool, bool, bool, bool, str]:
-    """Return (arrowhead, style, reverse, bidirectional, undirected, hidden, navigable).
-
-    The source of an edge is the child for inheritance, the whole (diamond
-    side) for composition and aggregation, and the tail for an association.
-    ``navigable`` is ``source`` or ``target`` in pre-swap coordinates when a
-    diamond shares the arrow with a plain head, and empty when it does not.
-    """
     style_hint = (match.group("style") or "").casefold()
     dashed = match.group("char") == "." or "dashed" in style_hint or "dotted" in style_hint
     style = "dashed" if dashed else "solid"
@@ -1124,7 +924,6 @@ def _class_relationship(
     if left == "plain" and right == "plain":
         return "association", style, False, True, False, hidden, ""
     if left and right:
-        # The diamond keeps ownership; the plain head says which end is navigable.
         if left in {"composition", "aggregation"} and right == "plain":
             return left, style, False, False, False, hidden, "target"
         if right in {"composition", "aggregation"} and left == "plain":
@@ -1135,12 +934,9 @@ def _class_relationship(
         return "association", style, bool(left), False, False, hidden, ""
     if head == "inheritance":
         return "inheritance", style, bool(left), False, False, hidden, ""
-    # Composition and aggregation: the diamond side is the source.
     return head, style, bool(right), False, False, hidden, ""
 
-
 def _sequence_arrow(match: re.Match[str]) -> tuple[str, str, bool, bool]:
-    """Return (style, arrowhead, reverse, bidirectional) for a sequence arrow."""
     left, right = match.group("left"), match.group("right")
     style_hint = (match.group("style") or "").casefold()
     dashes = len(match.group("body1")) + len(match.group("body2"))
@@ -1156,7 +952,6 @@ def _sequence_arrow(match: re.Match[str]) -> tuple[str, str, bool, bool]:
         arrowhead = "arrow"
     return ("dashed" if dashed else "solid"), arrowhead, bool(left and not right), bool(left and right)
 
-
 ACTIVATION_SHORTCUT_RE = re.compile(
     r"^(?P<name>.+?)\s*(?P<mark>\+\+--|--\+\+|\+\+|--|\*\*|!!)?\s*"
     r"(?P<color>#{1,2}[\w:;.#-]*)?$"
@@ -1170,18 +965,11 @@ SHORTCUT_ACTIONS = {
     "!!": ("destroy",),
 }
 
-
 def _activation_shortcut(text: str) -> tuple[str, tuple[str, ...]]:
-    """Split ``B ++ #gold`` into the receiver name and its shortcut actions.
-
-    PlantUML writes these after the second participant only. ``++``, ``**``,
-    and ``!!`` act on the message receiver; ``--`` deactivates the sender.
-    """
     match = ACTIVATION_SHORTCUT_RE.match(text.strip())
     if not match:
         return text.strip(), ()
     return match.group("name").strip(), SHORTCUT_ACTIONS.get(match.group("mark") or "", ())
-
 
 def _is_skin(text: str) -> bool:
     if re.match(r"^(?:left|right|center)\s+(?:header|footer)\b", text, re.I):
@@ -1189,7 +977,6 @@ def _is_skin(text: str) -> bool:
     match = SKIN_RE.match(text)
     if not match:
         return False
-    # `Scale -> Client : x` or `Show <|-- Base` uses the word as a name.
     split = _edge_split(text, "sequence") or _edge_split(text, "class")
     if split:
         left, _cardinality = _split_cardinality(split[0], before_arrow=True)
@@ -1197,10 +984,7 @@ def _is_skin(text: str) -> bool:
             return False
     return True
 
-
 class _SkinBlocks:
-    """Consume multi-line styling: `skinparam x {` ... `}` and
-    `legend` / `header` / `footer` ... `endlegend` / `endheader` / `endfooter`."""
 
     def __init__(self) -> None:
         self.brace_depth = 0
@@ -1212,7 +996,6 @@ class _SkinBlocks:
         return self.brace_depth > 0 or self.text_end is not None
 
     def consume(self, diagram: Diagram, text: str, line_number: int) -> bool:
-        """Return True when *text* is styling that the caller must skip."""
         if self.text_end is not None:
             if re.match(rf"^end\s*{self.text_end}$", text, re.I):
                 self.text_end = None
@@ -1238,7 +1021,6 @@ class _SkinBlocks:
         if self.open:
             _fail(f"unterminated styling block at line {self.start_line}")
 
-
 def _split_unquoted(text: str, separator: str) -> list[str]:
     parts: list[str] = []
     current: list[str] = []
@@ -1254,17 +1036,13 @@ def _split_unquoted(text: str, separator: str) -> list[str]:
     parts.append("".join(current))
     return parts
 
-
 def _record_note(diagram: Diagram, placement: dict[str, Any], body: str) -> None:
-    """Store a note's text plus where it sits. A note on exactly one
-    participant or class is also listed in that node's fields."""
     diagram.notes.append(body)
     diagram.note_details.append({"text": body, **placement})
     if len(placement["participants"]) == 1:
         node = diagram.node_map.get(placement["participants"][0])
         if node is not None:
             node.fields.append(body)
-
 
 def _parse_sequence(diagram: Diagram, lines: list[tuple[int, str]]) -> None:
     fragment_stack: list[dict[str, Any]] = []
@@ -1291,7 +1069,6 @@ def _parse_sequence(diagram: Diagram, lines: list[tuple[int, str]]) -> None:
         note_lines = []
 
     def note_participants(raw: str, line_number: int) -> list[str]:
-        """Resolve every participant a note covers (`note over A, B`)."""
         text = _strip_trailing_colors(raw)
         if not text:
             return []
@@ -1308,9 +1085,6 @@ def _parse_sequence(diagram: Diagram, lines: list[tuple[int, str]]) -> None:
         right, actions = _activation_shortcut(right)
         if left in {"[", "?"} or right in {"]", "?"}:
             _fail(f"unsupported sequence construct: boundary message at line {line_number}")
-        # Both ends must be one whole name (or an inline `as` declaration).
-        # Shortcuts follow the second participant only, so `A ++ -> B`
-        # fails here too. Participants are created in source order.
         edge_error = f"malformed edge at line {line_number}"
         source = lifeline(left, edge_error, allow_as=True)
         target = lifeline(right, edge_error, allow_as=True)
@@ -1325,13 +1099,10 @@ def _parse_sequence(diagram: Diagram, lines: list[tuple[int, str]]) -> None:
             arrowhead,
             bidirectional=bidirectional,
         )
-        # `source` and `target` are already the sender and receiver after
-        # a reverse arrow swapped them, so shortcuts follow the message.
         for action in actions:
             diagram.add_activation(source if action == "deactivate" else target, action)
 
     def lifeline(token: str, error: str, *, allow_as: bool = False) -> str:
-        """Get or create the participant a reference names, by its code."""
         parsed = _endpoint_code(token, allow_as=allow_as)
         if parsed is None:
             _fail(error)
@@ -1355,7 +1126,6 @@ def _parse_sequence(diagram: Diagram, lines: list[tuple[int, str]]) -> None:
             continue
         if skin.consume(diagram, text, line_number):
             continue
-        # Arrow first, with the classifier kind detection uses.
         split = _edge_split(text, "sequence")
         if split:
             diagram.parsed_roles[line_number] = "edge"
@@ -1437,7 +1207,6 @@ def _parse_sequence(diagram: Diagram, lines: list[tuple[int, str]]) -> None:
         activate = re.match(r"^(activate|deactivate|destroy)\s+(.+)$", text, re.I)
         if activate:
             action = activate.group(1).casefold()
-            # `activate A #red` colors the bar; the color is not a name.
             target = lifeline(
                 _strip_trailing_colors(activate.group(2)),
                 f"malformed statement at line {line_number}",
@@ -1454,7 +1223,6 @@ def _parse_sequence(diagram: Diagram, lines: list[tuple[int, str]]) -> None:
             message: int | None = None
             if not participants:
                 if position in {"left", "right"} and not of_prefix:
-                    # `note left: text` sits beside the message just sent.
                     if not diagram.edges:
                         _fail(f"malformed statement at line {line_number}")
                     message = len(diagram.edges)
@@ -1487,11 +1255,9 @@ def _parse_sequence(diagram: Diagram, lines: list[tuple[int, str]]) -> None:
     if fragment_stack:
         _fail(f"unterminated fragment at line {fragment_stack[-1]['line']}")
 
-
 def _parse_class(diagram: Diagram, lines: list[tuple[int, str]]) -> None:
     current: Node | None = None
     current_line = 0
-    # Open `{` blocks: a package id, or None for a layout-only `together`.
     blocks: list[tuple[str | None, int]] = []
 
     def scope() -> list[str]:
@@ -1515,7 +1281,6 @@ def _parse_class(diagram: Diagram, lines: list[tuple[int, str]]) -> None:
             left_card, right_card = right_card, left_card
             navigable = {"source": "target", "target": "source"}.get(navigable, navigable)
         if hidden:
-            # `-[hidden]-` is a layout hint with no drawn link.
             diagram.discarded["skin"] += 1
             return
         diagram.add_edge(
@@ -1532,7 +1297,6 @@ def _parse_class(diagram: Diagram, lines: list[tuple[int, str]]) -> None:
         )
 
     def class_ref(token: str, error: str, link_scope: list[str] | None = None) -> str:
-        """Get or create the class a reference names, by its code."""
         parsed = _endpoint_code(token)
         if parsed is None:
             _fail(error)
@@ -1542,8 +1306,6 @@ def _parse_class(diagram: Diagram, lines: list[tuple[int, str]]) -> None:
             diagram.add_node(node_id, clean_label(display) or node_id, "class")
         return node_id
 
-    # Declarations register first. A link or note before `class A` inside the
-    # same package then resolves to that class instead of a new top-level one.
     pending_links: list[tuple[tuple[str, re.Match[str], str], int, list[str]]] = []
     pending_notes: list[tuple[str, str, str, int, list[str]]] = []
     skin = _SkinBlocks()
@@ -1554,7 +1316,6 @@ def _parse_class(diagram: Diagram, lines: list[tuple[int, str]]) -> None:
         if len(text) > MAX_STATEMENT_CHARS:
             _statement_too_long(line_number)
         if current is not None:
-            # Everything inside a class body is a member until its `}`.
             if text == "}":
                 current = None
                 continue
@@ -1564,7 +1325,6 @@ def _parse_class(diagram: Diagram, lines: list[tuple[int, str]]) -> None:
             continue
         if skin.consume(diagram, text, line_number):
             continue
-        # Arrow first, with the classifier kind detection uses.
         split = _edge_split(text, "class")
         if split:
             diagram.parsed_roles[line_number] = "edge"
@@ -1588,17 +1348,13 @@ def _parse_class(diagram: Diagram, lines: list[tuple[int, str]]) -> None:
             if opens:
                 rest = rest[:-1].strip()
             if package.group(1).casefold() == "together":
-                # A layout hint that keeps classes near each other: no
-                # container, and the classes keep their enclosing ids.
                 if rest or not opens:
                     _fail(f"malformed statement at line {line_number}")
                 blocks.append((None, line_number))
                 continue
-            # Same tokenizer as participants and classes: one name, one alias,
-            # then color and stereotype, and nothing else.
             name, label, stereotype, body = _parse_declaration_tail(rest, line_number)
             if body not in ([], ["{}"]):
-                _fail(f"malformed statement at line {line_number}")  # `package p { class A }`
+                _fail(f"malformed statement at line {line_number}")
             enclosing = scope()
             parent = enclosing[-1] if enclosing else None
             node_id = f"{parent}.{name}" if parent else name
@@ -1628,7 +1384,6 @@ def _parse_class(diagram: Diagram, lines: list[tuple[int, str]]) -> None:
             raw_target = _strip_trailing_colors(of_prefix.group(1) if of_prefix else rest)
             if body is None or position in {"over", "across"}:
                 _fail(f"malformed statement at line {line_number}")
-            # Resolve after declarations, with the package scope of this line.
             pending_notes.append((position, raw_target, body, line_number, list(scope())))
             continue
         if CLASS_REL_RE.search(text) or "--" in text or ".." in text:
@@ -1660,7 +1415,6 @@ def _parse_class(diagram: Diagram, lines: list[tuple[int, str]]) -> None:
         _fail(f"unterminated package at line {blocks[-1][1]}")
     skin.check_closed()
 
-
 def parse_block(block: SourceBlock) -> Diagram:
     if block.error:
         _fail(block.error)
@@ -1672,7 +1426,6 @@ def parse_block(block: SourceBlock) -> Diagram:
         (block.source_line + offset, text)
         for offset, text in enumerate(_blank_comments(block.text.splitlines()))
     ]
-    # Before kind detection: a dash-only line makes the arrow scan quadratic.
     for line_number, text in lines:
         if len(text.strip()) > MAX_STATEMENT_CHARS:
             _statement_too_long(line_number)
@@ -1689,7 +1442,6 @@ def parse_block(block: SourceBlock) -> Diagram:
     _finalize_degrees(diagram)
     return diagram
 
-
 def _finalize_degrees(diagram: Diagram) -> None:
     nodes = diagram.node_map
     for edge in diagram.edges:
@@ -1697,7 +1449,6 @@ def _finalize_degrees(diagram: Diagram) -> None:
             nodes[edge.source].out_degree += 1
         if edge.target in nodes:
             nodes[edge.target].in_degree += 1
-
 
 def _has_cycle(nodes: list[Node], edges: list[Edge]) -> bool:
     adjacency: dict[str, list[str]] = {node.id: [] for node in nodes}
@@ -1726,18 +1477,11 @@ def _has_cycle(nodes: list[Node], edges: list[Edge]) -> bool:
 
     return any(colors[node.id] == WHITE and visit(node.id) for node in nodes)
 
-
 def node_ref(node: Node) -> str:
-    """Name a node unambiguously: its id, plus its label when that differs.
-
-    Two classes named `User` in different packages share a label, so every
-    digest reference that points at a node carries the id the edges use.
-    """
     label = node.label.replace("\n", " · ")
     if not label or label == node.id:
         return node.id
     return f"{node.id} ({label})"
-
 
 def analyze(diagram: Diagram) -> dict[str, Any]:
     containers = [node for node in diagram.nodes if node.container or node.children]
@@ -1805,21 +1549,17 @@ def analyze(diagram: Diagram) -> dict[str, Any]:
         "over_edge_budget": len(diagram.edges) > 12,
     }
 
-
 def _escape_markdown(text: str) -> str:
     encoded = html.escape(text, quote=False)
     return re.sub(r"([\\`*{}\[\]()#+\-.!_|>])", r"\\\1", encoded)
 
-
 def _escape_table(text: str) -> str:
     return _escape_markdown(text.replace("\n", " ⏎ "))
-
 
 def _message_span(first: int | None, last: int | None) -> str:
     if first is None or last is None:
         return "no messages"
     return f"msg {first}" if first == last else f"msgs {first}-{last}"
-
 
 def _note_summary(item: dict[str, Any]) -> str:
     text = _escape_markdown(item["text"].replace("\n", " ⏎ "))
@@ -1833,7 +1573,6 @@ def _note_summary(item: dict[str, Any]) -> str:
     if item["after_message"] is not None:
         where += f" @{item['after_message']}"
     return f"{where}: {text}"
-
 
 def _fragment_summary(item: dict[str, Any]) -> str:
     label = _escape_markdown(item["label"] or "unlabeled")
@@ -1852,10 +1591,7 @@ def _fragment_summary(item: dict[str, Any]) -> str:
         )
     return "; ".join(parts)
 
-
 def _block_summary(block: SourceBlock, selected: list[Diagram]) -> str:
-    """One header entry. A block that was not selected is parsed only to
-    describe it, so a failure there is listed instead of ending the run."""
     diagram = next((item for item in selected if item.index == block.index), None)
     if diagram is None:
         try:
@@ -1863,7 +1599,6 @@ def _block_summary(block: SourceBlock, selected: list[Diagram]) -> str:
         except ExtractError as error:
             return f"[{block.index}] unparsed: {_escape_markdown(str(error))}"
     return f"[{diagram.index}] {diagram.kind} ({len(diagram.nodes)}n/{len(diagram.edges)}e)"
-
 
 def digest(
     path: Path,
@@ -2021,7 +1756,6 @@ def digest(
     output.append("")
     return "\n".join(output)
 
-
 def to_json(path: Path, blocks: list[SourceBlock], selected: list[Diagram]) -> str:
     return json.dumps(
         {
@@ -2050,9 +1784,7 @@ def to_json(path: Path, blocks: list[SourceBlock], selected: list[Diagram]) -> s
         ensure_ascii=False,
     )
 
-
 def select_blocks(blocks: list[SourceBlock], selector: str | None) -> list[SourceBlock]:
-    """Pick blocks before parsing, so a bad block fails only when selected."""
     if selector is None:
         return blocks[:1]
     if selector == "all":
@@ -2065,7 +1797,6 @@ def select_blocks(blocks: list[SourceBlock], selector: str | None) -> list[Sourc
         return selected
     _fail("--diagram must be an index or 'all'")
 
-
 def main(argv: list[str] | None = None) -> int:
     try:
         return _run(argv)
@@ -2073,9 +1804,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"plantuml_extract: {error}", file=sys.stderr)
         raise SystemExit(2) from None
 
-
 def _run(argv: list[str] | None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=DESCRIPTION.split("\n")[0])
     parser.add_argument("file", help=".puml, .plantuml, .pu, or Markdown with plantuml fences")
     parser.add_argument(
         "--diagram", help="diagram index or 'all' (default: first diagram)"
@@ -2111,7 +1841,6 @@ def _run(argv: list[str] | None) -> int:
     else:
         sys.stdout.write(output if output.endswith("\n") else output + "\n")
     return 0
-
 
 if __name__ == "__main__":
     _configure_stdout_utf8()

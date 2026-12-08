@@ -1,7 +1,3 @@
-// Repository identity and forge links are independent of local Git object checks.
-// This module never contacts a remote server or reads the user's SSH config.
-// Public forge hosts select their provider automatically. GitLab is also
-// self-hosted, so an explicit `provider: "gitlab"` hint selects it on any host.
 const PROVIDER_HOSTS = { 'github.com': 'github', 'gitee.com': 'gitee', 'gitlab.com': 'gitlab' };
 
 export function parseRepositoryRemote(value, { authored = false, provider: providerHint } = {}) {
@@ -13,11 +9,9 @@ export function parseRepositoryRemote(value, { authored = false, provider: provi
   const expanded = scp ? `ssh://git@${scp[1]}/${scp[2].replace(/^\//, '')}` : raw;
   const match = expanded.match(/^(https?|ssh):\/\/([^/]+)\/(.+)$/i);
   if (!match) return null;
-  // Validate the original path before URL parsing can collapse dot segments.
   let segments;
   try {
     segments = match[3].replace(/\/$/, '').split('/');
-    // Git passes SCP paths literally; percent escapes are decoded only in URIs.
     if (!scp) segments = segments.map(decodeURIComponent);
   }
   catch { return null; }
@@ -34,13 +28,10 @@ export function parseRepositoryRemote(value, { authored = false, provider: provi
   if (provider) segments[last] = segments[last].replace(provider === 'github' ? /\.git$/i : /\.git$/, '');
   if (!segments[last] || segments[last] === '.' || segments[last] === '..') return null;
   const repositoryPath = segments.join('/');
-  // Only known forges map HTTPS and SSH to one repository namespace. Other
-  // hosts retain transport, port and remote-relative/absolute path semantics.
   const port = url.port || (protocol === 'ssh:' ? '22' : protocol === 'https:' ? '443' : '80');
   const endpoint = provider && ((protocol === 'https:' && port === '443') || (protocol === 'ssh:' && port === '22'))
     ? 'standard' : `${protocol}${port}`;
   const pathKind = provider ? 'repository' : scp && !scpAbsolute ? 'relative' : 'absolute';
-  // path-contract-allow: url-path -- GitHub and GitLab repository paths are case-insensitive URL identities.
   const identityPath = provider === 'github' || provider === 'gitlab' ? repositoryPath.toLowerCase() : repositoryPath;
   const encodedPath = segments.map(encodeURIComponent).join('/');
   const canonicalUrl = scp ? `git@${hostname}:${scpAbsolute ? '/' : ''}${repositoryPath}`
@@ -60,8 +51,6 @@ export function repositorySourceHref(provider, url, revision, source) {
     ? `-${provider === 'github' ? 'L' : ''}${source.endLine}` : '';
   const fragment = source.line ? `#L${source.line}${end}` : '';
   if (provider !== 'gitlab') return `${url}/blob/${revision}/${encodedPath}${fragment}`;
-  // GitLab renders Markdown blobs, where line anchors select nothing; the
-  // plain view keeps the cited lines highlighted.
   const plain = source.line && /\.(?:md|markdown)$/i.test(source.path) ? '?plain=1' : '';
   return `${url}/-/blob/${revision}/${encodedPath}${plain}${fragment}`;
 }

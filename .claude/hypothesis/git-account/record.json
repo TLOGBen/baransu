@@ -9,10 +9,10 @@
   },
   "synced": {
    "files": {
-    "plugins/baransu/hooks/engine/moments.ts": "ac7411e2891a8c466bee4c85210579a1bc17dc190fd3ff90d4292c29c6bf1fda"
+    "plugins/baransu/hooks/engine/moments.ts": "a2222da5a0a7b5c3fe007ee41b4755f31e790c9b3206d03f9252e28a17a3cac5"
    },
-   "head": "66e474469e79475e7484d1c2dc61230b1359f3f8",
-   "when": "2026-11-27T03:09:13+00:00"
+   "head": "9cd0e42faf3c2355dd81109efd0f631a7493c05f",
+   "when": "2026-12-07T04:37:37+00:00"
   }
  }
 }

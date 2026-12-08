@@ -1,6 +1,3 @@
-"""Each rule of view-judge.test.ts can say no: break the mod once per rule in a scratch copy of the test kit, run
-the judge, and see that rule's test fail. Usage: python view_mutants.py <test kit folder>
-"""
 import pathlib
 import re
 import shutil
@@ -15,7 +12,6 @@ VIEW = 'hooks/adapters/claude-code/view/hooks.ts'
 CARD = 'hooks/adapters/claude-code/view/card.ts'
 HOOKS = 'hooks/adapters/claude-code/hooks.ts'
 
-# rule → (file, text to replace, broken text, the judge test that must fail)
 MUTANTS = {
     'E1 stop': (ENGINE, "await post(h, ports, memory, cardOf('結束這一輪前', findings, { kind: 'stop'", "void (h, ports, memory, cardOf('結束這一輪前', findings, { kind: 'stop'", 'E1 stop held'),
     'E2 agent call': (ENGINE, "const callId = S().agentCalls?.[e.agent]", "const callId = undefined as string | undefined", 'E2 a background subagent'),
@@ -31,11 +27,9 @@ MUTANTS = {
     'F2 one per agent': (ENGINE, "callId ? `${callId}#agent:${e.agent}` : undefined)", "callId)", 'F2: two agents of one Workflow'),
 }
 
-
 def run(kit: pathlib.Path) -> str:
     r = subprocess.run(['claude', 'plugin', 'test', '.'], cwd=kit, capture_output=True, text=True, encoding='utf-8', timeout=300)
     return r.stdout + r.stderr
-
 
 def main() -> int:
     bad = 0
@@ -55,7 +49,6 @@ def main() -> int:
         bad += 0 if caught else 1
         shutil.rmtree(scratch)
     return 1 if bad else 0
-
 
 if __name__ == '__main__':
     sys.exit(main())

@@ -1,23 +1,14 @@
-/** Uniform spatial grid for "which items can this box reach" queries (#8). */
-
-// A cell box wider than this is not worth walking: the query returns every
-// inserted item instead, which stays a superset of what the box reaches.
 const DEFAULT_MAX_CELLS = 4096;
 
 export function createSpatialGrid(cellSize, { maxCells = DEFAULT_MAX_CELLS } = {}) {
   const buckets = new Map();
   const items = [];
-  // Items whose own box cannot be walked are candidates for every query.
   const overflow = [];
   const keyOf = (x, y) => x + ':' + y;
   const rangeOf = (box) => ({
     x0: Math.floor(box.minX / cellSize), x1: Math.floor(box.maxX / cellSize),
     y0: Math.floor(box.minY / cellSize), y1: Math.floor(box.maxY / cellSize),
   });
-  // Finite coordinates can still land outside the safe-integer range, where
-  // incrementing an index no longer advances it; and a legal coordinate can
-  // name more cells than the grid is worth. Both cases stay out of the buckets
-  // and are answered by the item list, so they never hang or allocate.
   const walkable = (range) => Number.isSafeInteger(range.x0) && Number.isSafeInteger(range.x1)
     && Number.isSafeInteger(range.y0) && Number.isSafeInteger(range.y1)
     && (range.x1 - range.x0 + 1) * (range.y1 - range.y0 + 1) <= maxCells;

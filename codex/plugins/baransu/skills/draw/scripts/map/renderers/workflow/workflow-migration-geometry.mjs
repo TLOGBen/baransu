@@ -1,9 +1,5 @@
 const TARGET_SCHEMA_VERSION = 2;
 
-// Planning removes absolute route assertions, but must keep the same rank
-// policy as the document whose coordinates will be mapped into that plan.
-// An authored canvas likewise keeps its established plan: draft-only optional
-// corridor growth must not consume space that a valid fixed canvas lacks.
 const absoluteGeometryPolicy = Symbol('workflow absolute geometry policy');
 export function preservesWorkflowAbsoluteGeometry(workflow) {
   return workflow[absoluteGeometryPolicy] ?? (Array.isArray(workflow.meta?.viewBox) || (workflow.edges || []).some((edge) => (
@@ -16,11 +12,6 @@ function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-/**
- * Return the authored workflow as a schema-v2 document without its capacity
- * override. The compiler can use this projection to discover the intrinsic v2
- * rank plan before deciding whether an explicit viewBox needs to grow.
- */
 export function intrinsicWorkflow(workflow) {
   const intrinsic = clone(workflow);
   intrinsic.schema_version = TARGET_SCHEMA_VERSION;
@@ -30,11 +21,6 @@ export function intrinsicWorkflow(workflow) {
   return intrinsic;
 }
 
-/**
- * Return a schema-v2 planning projection that removes authored route geometry
- * which may only become valid after its legacy X coordinates are remapped.
- * Rank-affecting automatic and straight relationships remain in the projection.
- */
 export function planningWorkflow(workflow) {
   const planned = intrinsicWorkflow(workflow);
   planned.edges = planned.edges.flatMap((edge) => {
@@ -53,8 +39,6 @@ export function planningWorkflow(workflow) {
     return [automatic];
   });
 
-  // Full-topology contracts cannot be checked against a layout-only subgraph.
-  // The source and final mapped candidate retain and validate these contracts.
   if (planned.edges.length !== workflow.edges.length) delete planned.semanticChecks;
 
   if (Array.isArray(planned.mainPath)) {
@@ -73,12 +57,6 @@ function mappedNumber(value) {
   return Number(value.toFixed(6));
 }
 
-/**
- * Build a deterministic piecewise-linear mapping between corresponding legacy
- * and readable rank centers. Coordinates outside the rank span are extrapolated
- * using the nearest segment so explicitly authored outside corridors retain
- * their relative offset.
- */
 export function createHorizontalRankMapper(oldColumns, newColumns) {
   if (
     !Array.isArray(oldColumns)
@@ -116,11 +94,6 @@ export function createHorizontalRankMapper(oldColumns, newColumns) {
   };
 }
 
-/**
- * Apply one horizontal coordinate mapping to every schema-v1 absolute X pin.
- * The caller owns the supplied workflow; this function reports an audit trail
- * for each changed coordinate in stable document order.
- */
 export function mapExplicitCoordinates(workflow, mapX) {
   const changedCoordinates = [];
   const record = (path, owner, property) => {
@@ -148,10 +121,6 @@ export function mapExplicitCoordinates(workflow, mapX) {
   return changedCoordinates;
 }
 
-/**
- * Construct an independently owned schema-v2 candidate with all authored
- * absolute X pins mapped to the readable rank plan.
- */
 export function createMappedWorkflowCandidate(workflow, oldColumns, newColumns) {
   const document = clone(workflow);
   document.schema_version = TARGET_SCHEMA_VERSION;

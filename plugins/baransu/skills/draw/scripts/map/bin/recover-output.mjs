@@ -32,8 +32,6 @@ if (args.length === 1 && ['--help', '-h'].includes(args[0])) {
       const reason = result.reason?.code || 'publication-recovery-unknown';
       process.stdout.write(`${result.status}: ${reason}\n`);
     }
-    // A complete prior recovery is idempotent. A preserved target is a safe,
-    // deliberate non-action that needs the operator to inspect the claimant.
     process.exitCode = ['recovered', 'absent'].includes(result.status)
       ? 0
       : result.status === 'preserved' ? 2 : 1;

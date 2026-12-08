@@ -28,7 +28,6 @@ const { diagram: wf, template, outPath, sourceEvidence } = loadDiagram({
 });
 const locale = wf.meta.locale;
 const unit = wf.meta.unit || 'ms';
-// The schema spells microseconds `us` for ASCII input; the canvas uses µs.
 const unitLabel = unit === 'us' ? 'µs' : unit;
 const ADVANCE = nodeTextFit.widthFactor;
 
@@ -46,11 +45,6 @@ const layout = {
   minTickPx: 80,
 };
 
-// ---- Timing checks -------------------------------------------------------------
-// Bars are drawn from recorded timing only. A span states `end` or `duration`
-// (not both unless they agree); only `status: "incomplete"` may state neither,
-// and it is drawn as an open bar up to the last recorded instant instead of
-// with an invented end. Parents must exist and must not form a cycle.
 const problems = [];
 const details = [];
 function fail(code, message, subject, evidence, supportedFixes) {
@@ -104,7 +98,6 @@ for (const [index, span] of raw.entries()) {
 }
 if (problems.length) throwDiagnosticProblems('Waterfall validation failed', problems, { code: 'waterfall/input', subject: { diagramType: 'waterfall' }, diagnostics: details });
 
-// ---- Timing model --------------------------------------------------------------
 const recordedEnd = (span) => (Number.isFinite(span.end) ? span.end : Number.isFinite(span.duration) ? span.start + span.duration : null);
 const t0 = Math.min(...raw.map((span) => span.start));
 const t1 = Math.max(...raw.map((span) => recordedEnd(span) ?? span.start));
@@ -113,8 +106,6 @@ const wall = t1 - t0;
 const spans = raw.map((span, index) => {
   const end = recordedEnd(span);
   const open = end === null;
-  // An incomplete span with no end is drawn to the last recorded instant of
-  // the trace and labelled as a lower bound, never as a measured duration.
   return { ...span, index, status: span.status || 'ok', open, end: open ? t1 : end, duration: (open ? t1 : end) - span.start };
 });
 const children = new Map(spans.map((span) => [span.id, []]));
@@ -143,11 +134,6 @@ function percent(value) {
   return `${share >= 10 ? Math.round(share) : Math.round(share * 10) / 10}%`;
 }
 
-// ---- Tones ---------------------------------------------------------------------
-// Colour states who did the work: each service gets its own palette family in
-// order of first appearance, and a span without one inherits its parent's.
-// A span no service owns stays neutral. Red is never a service colour: it is
-// reserved for status "error", so a failure is never mistaken for a team.
 const SERVICE_TONES = ['frontend', 'backend', 'database', 'cloud', 'messagebus'];
 const services = [...new Set(rows.map((row) => row.service).filter(Boolean))];
 const serviceOf = new Map();
@@ -156,8 +142,6 @@ const serviceTone = (service) => (service === undefined ? 'external' : SERVICE_T
 const STATUS_TONE = { error: 'security', cancelled: 'external' };
 const toneOf = (row) => STATUS_TONE[row.status] ?? serviceTone(serviceOf.get(row.id));
 
-// ---- Geometry ------------------------------------------------------------------
-// Name column: tree indent, then a service dot, then the name.
 const NAME_DOT = 14;
 const nameWidth = (row) => row.depth * layout.indent + NAME_DOT + textUnits(row.name) * layout.nameFont * ADVANCE * 1.04;
 const labelW = Math.ceil(Math.max(140, ...rows.map(nameWidth)));
@@ -187,13 +171,9 @@ const firstTick = Math.ceil(t0 / tickStep) * tickStep;
 const tickCount = Math.max(0, Math.floor((t1 - firstTick) / tickStep + 1e-9) + 1);
 for (let index = 0; index < tickCount; index += 1) {
   const t = firstTick + index * tickStep;
-  // Large timestamps can round adjacent ticks to the same double. Index-based
-  // iteration remains bounded even when adding tickStep cannot advance t.
   if (ticks.at(-1)?.t !== t) ticks.push({ t, x: xOf(t) });
 }
 
-// Absolute times need enough precision for the axis and the shortest recorded
-// span, rather than the duration formatter's fixed significant-digit floor.
 const timeResolution = Math.min(tickStep, ...spans.filter(row => row.duration > 0).map(row => row.duration));
 function timeNumber(value) {
   const ordinary = number(value);
@@ -212,19 +192,10 @@ const placed = rows.map((row, index) => {
   const width = Math.max(2, x1 - x0);
   const label = row.open ? i18nText(locale, 'waterfall.incomplete', { duration: formatDuration(row.duration) }) : formatDuration(row.duration);
   const labelWidth = textUnits(label) * layout.durationFont * ADVANCE + 4;
-  // Every duration reads at the same place, just after its bar; the canvas
-  // reserves room past the axis for the widest one, so a short operation and
-  // a bar that ends at the wall-clock edge are labelled the same way.
   return { ...row, y, x0, x1, width, label, labelWidth, placement: 'after', tone: toneOf(row), parentBar: parentIds.has(row.id) };
 });
 
-// ---- Legend & canvas -----------------------------------------------------------
-// The legend names the services (when more than one does work) and any status
-// that changes a bar's paint; a single-service trace with only ok spans needs
-// no key.
 const presentStatuses = new Set(placed.map((row) => row.status));
-// Past five services the palette repeats. Services that share a colour share
-// one entry, so the key never claims a colour belongs to a single service.
 const serviceLegendEntries = [...services.reduce((byTone, service) => {
   const tone = serviceTone(service);
   byTone.set(tone, [...(byTone.get(tone) || []), service]);
@@ -243,8 +214,6 @@ const axisLabels = ticks.map(tick => {
   const x = Math.max(layout.margin + halfWidth, Math.min(tick.x, width - layout.margin - halfWidth));
   return { text, x, left: x - halfWidth, right: x + halfWidth };
 });
-// Keep the endpoints readable; omit intermediate labels that cannot fit. The
-// ticks and the proportional time geometry remain unchanged.
 if (axisLabels.length > 1) {
   const first = axisLabels[0];
   const last = axisLabels.at(-1);
@@ -269,7 +238,6 @@ const footprint = legendFootprint(legendEntries, { width: width - layout.margin 
 const height = Math.ceil(contentBottom + layout.margin + (legendEntries.length ? 34 + footprint.extraHeight : 0));
 const viewBox = [width, height];
 
-// ---- Rendering -----------------------------------------------------------------
 function renderHeader() {
   const evidence = i18nText(locale, `waterfall.evidence.${wf.meta.evidence}`);
   const evidenceW = Math.ceil(textUnits(evidence) * 10.5 * ADVANCE + 24);
@@ -296,8 +264,6 @@ function renderAxis() {
   ].join('\n');
 }
 
-// Tree guides in the name column state the parent/child structure; the bars
-// themselves only ever state time.
 const dotX = (row) => layout.margin + row.depth * layout.indent + 4;
 
 function renderGuides() {
@@ -311,9 +277,6 @@ function renderGuides() {
   }).join('\n');
 }
 
-// A span with children is drawn as a tinted, outlined bracket over its time;
-// a span that does the work itself is a solid bar. Parent and child are never
-// added together, and the paint says which bars are inclusive summaries.
 function renderRow(row, order) {
   const parent = row.parent !== undefined ? placed.find((candidate) => candidate.id === row.parent) : null;
   const timing = `${timeNumber(row.start)}–${row.open ? '…' : timeNumber(row.end)} ${unitLabel} · ${row.label} · ${i18nText(locale, 'waterfall.share', { percent: percent(row.duration), total: formatDuration(wall) })}`;

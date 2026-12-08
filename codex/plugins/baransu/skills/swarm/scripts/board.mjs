@@ -46,10 +46,7 @@ const text = (words, what) => {
   return s;
 };
 
-// The board lives at <root>/.claude/swarm/<slug>/, so a path inside the project is written relative to <root>.
 const ROOT = path.resolve(dir, "..", "..", "..");
-// One spelling per path: forward slashes, no `.` or `..` segments, no `./` or trailing slash, and relative to the
-// root when it lies inside it — so `./src/a.ts`, `src\a.ts` and the absolute path are one path. `.` is the root.
 const clean = (p) => {
   let s = String(p).trim().replace(/\\/g, "/");
   if (path.isAbsolute(s)) {
@@ -58,7 +55,6 @@ const clean = (p) => {
   }
   return path.posix.normalize(s).replace(/^(\.\/)+/, "").replace(/(.)\/+$/, "$1");
 };
-// Compared in one case: on Windows and macOS `Src/A.ts` and `src/a.ts` are one file; elsewhere it only errs safe.
 const key = (p) => {
   const k = clean(p).toLowerCase();
   return k === "." ? "" : k;
@@ -102,8 +98,6 @@ const failAttempt = (tasks, t, why) => {
   recheck(tasks);
 };
 
-// A report stays where its bee wrote it. Read is what board.json's `read` records: each report's name with a hash
-// of what it held when a command acted on it, so a report written again under the same name is unread again.
 const hash = (name) => crypto.createHash("sha256").update(fs.readFileSync(P("reports", name))).digest("hex").slice(0, 16);
 const unread = () =>
   fs.existsSync(P("reports"))
@@ -261,7 +255,6 @@ if (cmd === "init") {
   const [id, ...json] = rest;
   const t = find(tasks, id);
   if (!["ready", "waiting", "running", "blocked"].includes(t.state)) refuse(`${id} is ${t.state}: only a task not yet ended can be split`);
-  // Too big is split from the report that says so, never retried whole; a bee still at work has left no report.
   if (t.state === "running" && !ofTask(id).length)
     refuse(`${id} is running and its bee has left no report: split it once the bee has ended and reported; if it vanished, record it with fail`);
   let specs;

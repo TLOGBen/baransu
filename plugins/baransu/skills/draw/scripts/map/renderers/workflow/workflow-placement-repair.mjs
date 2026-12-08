@@ -1,5 +1,3 @@
-// One optional placement proposal for a failed readable workflow.
-// Never applied to the authored input; the compiler verifies the complete result.
 export function proposeWorkflowPlacement(input) {
   if (input.schema_version !== 2 || input.meta?.viewBox
     || input.groups?.length || input.phases?.length
@@ -59,7 +57,6 @@ export function proposeWorkflowPlacement(input) {
       const parents = input.edges.filter(e => e.to === id && mainIndex.has(e.from)).map(e => moved.get(e.from));
       n.col = component.cyclic ? 0 : component.ids.length > 1 ? 5
         : Math.min(end, Math.max(start, ...parents.map(p => p.col + 1)));
-      // Place same-lane failure branches below their main-path source row.
       if (component.cyclic && parents.some(p => p.lane === n.lane)) {
         const sameLane = main.map(m => moved.get(m)).filter(m => m.lane === n.lane);
         n.yOffset = Math.max(...sameLane.map(m => (m.yOffset || 0) + (m.height || 52) / 2)) + (n.height || 52) / 2 + 40;

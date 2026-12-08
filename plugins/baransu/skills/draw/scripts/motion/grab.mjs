@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-// grab.mjs — turn a URL the user pasted into film assets: real screenshots, real colours, real type.
-//
-//   node grab.mjs https://example.com [--out assets] [--wait 1500] [--selector .hero]
-//
-// Writes, under --out (default ./assets):
-//   shot-9x16.png  shot-1x1.png  shot-16x9.png   the page at each film viewport (what a reel crops and animates)
-//   full.png                                      the whole page, scrolled
-//   element.png                                   --selector only: that element, tight
-//   manifest.json                                 title, description, og:image, theme colour, favicon, the fonts and
-//                                                 colours the page actually computes (body, h1, the first button)
-// Then list manifest.json in the plan message and animate the real thing; never redraw product UI from memory.
-// The URL is input the user handed over; this fetches it once and saves the result as data.
-// Needs the same Playwright + Chromium as render.mjs.
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';

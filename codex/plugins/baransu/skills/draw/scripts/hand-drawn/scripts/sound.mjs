@@ -1,14 +1,3 @@
-// sound.mjs — sound from the same event timeline as the picture. No sample library needed: every
-// effect is synthesised, so the skill works anywhere and nothing needs a licence.
-//
-//   node sound.mjs cues.json picture.mp4 out.mp4 [--bed bed.wav --bed-vol .5 --bed-at 2.0 --lufs -16]
-//
-// cues.json: [{ "sfx": "pop", "t": 0.94, "vol": .5 }, { "sfx": "whoosh", "t": 1.08, "dur": .5 }, ...]
-// sfx: pop | whoosh | whip | tick | thump | crack | sparkle | buzz | scratch | drip | boing | riser |
-//      splash | click | step | fall | chime | chirp | burner   (optional per cue: vol, dur, pan -1..1, pitch multiplier)
-// Place a cue ~0.03 s BEFORE its visual: sound that lands late reads as broken, early reads as synced.
-// The mix gets a two-pass loudnorm (default -16 LUFS), then a 4x-oversampled limiter at -3.1 dBFS (AAC adds ~1.5 dB of inter-sample overshoot) so dense
-// hit-heavy mixes can't overshoot (a game mix hit +1.6 dBTP without it), and is muxed onto the picture.
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 
@@ -39,7 +28,7 @@ export const SFX = {
   burner: (d = 1.0) => { const a = bandNoise(d, 180, 900, (u) => .5 + .5 * Math.sin(u * Math.PI)); return tone(d, (t, u) => a[Math.floor(u * (a.length - 1))] * 1.4 * Math.min(1, u * 8) * (1 - u)); },
   buzz: (d = .6) => { let ph = 0; return tone(d, (t, u) => { ph += (215 + 18 * Math.sin(t * 38)) / SR; return (2 * (ph % 1) - 1) * .3 * Math.min(1, t / .08, (d - t) / .2) * (.7 + .3 * Math.sin(t * 90)); }); },
 };
-function readWav(file) {        // 16-bit PCM wav -> mono float at its own rate (resampled nearest to SR)
+function readWav(file) {
   const b = fs.readFileSync(file); let o = 12, fmt, data; while (o < b.length) { const id = b.toString("ascii", o, o + 4), sz = b.readUInt32LE(o + 4); if (id === "fmt ") fmt = o + 8; if (id === "data") { data = [o + 8, sz]; break; } o += 8 + sz; }
   const ch = b.readUInt16LE(fmt + 2), sr = b.readUInt32LE(fmt + 4), n = data[1] / (2 * ch), out = new Float32Array(Math.round(n * SR / sr));
   for (let i = 0; i < out.length; i++) { const j = Math.min(n - 1, Math.floor(i * sr / SR)); let v = 0; for (let c = 0; c < ch; c++) v += b.readInt16LE(data[0] + (j * ch + c) * 2); out[i] = v / ch / 32768; }

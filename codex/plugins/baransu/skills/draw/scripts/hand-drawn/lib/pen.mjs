@@ -1,26 +1,14 @@
-// pen.mjs — the hand: brush ink, pencil, watercolour, lettering. Every mark has a STABLE seed taken
-// from a name, never from the frame, so a held drawing keeps its marks. Boil (the redrawn-every-few-
-// frames wobble) is opt-in per drawing: pen.begin(name, reveal, { boil: 10 }) — decide it on purpose.
-//
-//   const pen = new Pen(ctx);
-//   pen.begin("hero/body", reveal);        // reveal 0..1 draws the marks on in order
-//   pen.stroke(points, { w: 5 });          // tapered brush line, drawn on by a round nib
-//   pen.wash(points, "#7DB26A");           // watercolour that blooms from a point
-//   pen.pencil(points, { w: 1.6 });        // 3 thin broken passes, gaps where pressure is low
-//   pen.box(x, y, w, h);                   // corners drawn edge by edge with overshoot
 import { clamp, lerp, hash, noise1, catmull, densify, centroid, eOut, eBack, grainCanvas, INK, Path2D } from "./core.mjs";
 
 const idHash = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) % 100000; };
 
 export class Pen {
   constructor(ctx) { this.ctx = ctx; this.grain = ctx.createPattern(grainCanvas(256, 70, 11), "repeat"); this.rv = 1; this.Wt = 1; this.c = 0; this.seed = 1; this.boilIx = 0; this.act = 0; this.weights = new Map(); }
-  // start a named drawing. reveal: 0..1 progress of drawing it on. opts.boil: redraws per second (0 = still)
   begin(name, reveal = 1, opts = {}) {
     this.name = name; this.seed = idHash(name); this.rv = clamp(reveal); this.c = 0;
     this.Wt = this.weights.get(name) || 1; this.boilIx = opts.boil ? Math.floor((opts.t ?? 0) * opts.boil) : 0; this.jitAmp = opts.jitter ?? 1;
     return this;
   }
-  // call after drawing the full drawing once (reveal 1) so reveal knows how many marks there are
   end() { if (this.rv >= 1) this.weights.set(this.name, Math.max(this.c, .5)); }
   next(wt = 1) {
     const OV = 1.6, c = this.c; this.c += wt; if (this.rv >= 1) return 1;
@@ -28,7 +16,6 @@ export class Pen {
   }
   J(i, amp) { return (hash(this.seed * 91.7 + this.boilIx * 13.37 + i * 7.13) - .5) * 2 * amp * this.jitAmp; }
 
-  // tapered, pressure-wobbled brush line
   stroke(pts, o = {}) {
     const r = this.next(o.wt ?? 1); if (r <= 0 || pts.length < 2) return;
     const { w = 5, color = INK, taper = .75, jit = 1.4, closed = false, alpha = 1, smooth = true, cap = true } = o;
@@ -49,10 +36,9 @@ export class Pen {
     if (!tip) return;
     const ctx = this.ctx; ctx.save(); ctx.globalAlpha *= alpha; ctx.fillStyle = color;
     ctx.beginPath(); ctx.moveTo(Lp[0][0], Lp[0][1]); for (const q of Lp) ctx.lineTo(q[0], q[1]); for (let i = Rp.length - 1; i >= 0; i--) ctx.lineTo(Rp[i][0], Rp[i][1]); ctx.closePath(); ctx.fill();
-    if (cap) { ctx.beginPath(); ctx.arc(tip[0], tip[1], Math.max(tw, r < 1 ? w * .45 : 0), 0, Math.PI * 2); ctx.fill(); }   // the nib
+    if (cap) { ctx.beginPath(); ctx.arc(tip[0], tip[1], Math.max(tw, r < 1 ? w * .45 : 0), 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
   }
-  // graphite: three thin offset passes, broken where "pressure" (noise) is low. No solid ribbon under it.
   pencil(pts, o = {}) {
     const { w = 1.5, color = "#3A3430", passes = 3, alpha = .8 } = o; const r = this.next(o.wt ?? 1); if (r <= 0) return;
     const D = catmull(pts, false, 3), n = Math.max(2, Math.floor(D.length * r)), ctx = this.ctx; ctx.save(); ctx.strokeStyle = color; ctx.lineCap = "round";
@@ -63,19 +49,16 @@ export class Pen {
       ctx.stroke(); }
     ctx.restore();
   }
-  // a hand-drawn ellipse: starts at a random angle, overshoots its own start
   ring(cx, cy, rx, ry, o = {}) {
     const a0 = o.a0 ?? (-2.3 + hash(this.seed + this.c) * .8), n = Math.max(12, Math.round((rx + ry) / 7)), over = o.over ?? 1.07, pts = [];
     for (let i = 0; i <= n; i++) { const a = a0 + i / n * Math.PI * 2 * over, q = 1 + .025 * Math.sin(a * 3 + this.seed); pts.push([cx + Math.cos(a) * rx * q, cy + Math.sin(a) * ry * q]); }
     this.stroke(pts, { taper: .5, ...o });
   }
-  // a box drawn edge by edge, each edge overshooting the corner a little — reads as a human pencil box
   box(x, y, w, h, o = {}) {
     const ov = o.over ?? 8, C = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
     for (let i = 0; i < 4; i++) { const a = C[i], b = C[(i + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
       this.stroke([[a[0] - dx / l * ov * hash(this.seed + i), a[1] - dy / l * ov * hash(this.seed + i)], [b[0] + dx / l * ov * hash(this.seed + i + 9), b[1] + dy / l * ov * hash(this.seed + i + 9)]], { smooth: false, taper: .5, ...o, wt: (o.wt ?? 1) / 4 }); }
   }
-  // watercolour: blooms outward from (ox, oy), three offset translucent passes multiplied, pooled edge, paper grain
   wash(pts, color, o = {}) {
     const r = this.next(o.wt ?? .8); if (r <= 0) return;
     const { alpha = .8, ox, oy, solid = false, over = false } = o;
@@ -93,7 +76,6 @@ export class Pen {
       ctx.globalAlpha = a0 * .55; ctx.save(); ctx.clip(p); ctx.fillStyle = this.grain; ctx.fillRect(-4000, -4000, 8000, 8000); ctx.restore(); }
     ctx.restore();
   }
-  // lettering that writes itself left to right
   text(str, x, y, o = {}) {
     const r = this.next(o.wt ?? 2); if (r <= 0) return;
     const { size = 44, font = "sans-serif", color = INK, align = "center", rot = 0, alpha = 1 } = o, ctx = this.ctx; ctx.save(); ctx.font = `${size}px "${font}"`;

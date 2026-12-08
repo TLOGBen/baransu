@@ -48,7 +48,6 @@ NOISE = tuple(re.compile(p) for p in (
 EXIT_STATE = {0: "ok", 1: "failing"}
 STATE_EXIT = {"ok": 0, "failing": 1}
 
-
 def find_root():
     me = Path(__file__).resolve()
     if me.parent.name == "verify" and me.parent.parent.name == ".claude":
@@ -65,14 +64,12 @@ def find_root():
         pass
     return here
 
-
 def git_head(root):
     try:
         r = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True)
         return r.stdout.strip() if r.returncode == 0 else None
     except OSError:
         return None
-
 
 def load(root):
     checks = []
@@ -117,14 +114,11 @@ def load(root):
         c.id = f"{prefix}{c.folder.name}/{c.cid}"
     return checks
 
-
 def skipped(rel):
     return any(p in SKIP_DIRS for p in rel.parts[:-1]) or any(fnmatch.fnmatch(rel.name, g) for g in SKIP_NAMES)
 
-
 def expand(pattern):
     return pattern + "/*" if pattern == "**" or pattern.endswith("/**") else pattern
-
 
 def covered(root, c):
     names = set()
@@ -134,15 +128,12 @@ def covered(root, c):
                 names.add(p.resolve().relative_to(root).as_posix())
     return names
 
-
 def content_hash(path):
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
-
 
 def code_files(root, c, names):
     own = rel(root, c.folder) + "/"
     return {n: content_hash(root / n) for n in sorted(names) if not n.startswith(own)}
-
 
 def read_records(c):
     try:
@@ -151,11 +142,9 @@ def read_records(c):
     except (OSError, ValueError):
         return {}
 
-
 def read_record(c, key):
     entry = read_records(c).get(c.cid)
     return entry.get(key) if isinstance(entry, dict) else None
-
 
 def write_record(root, c, key, value):
     data = read_records(c)
@@ -163,10 +152,8 @@ def write_record(root, c, key, value):
     (c.folder / RECORD).write_text(json.dumps(data, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
     return rel(root, c.folder / RECORD)
 
-
 def now_iso():
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-
 
 def since_synced(root, c, names):
     record = read_record(c, "synced")
@@ -180,7 +167,6 @@ def since_synced(root, c, names):
             notes.append(f"{kind} since synced {record.get('when', '?')}: {n}")
     return notes
 
-
 def fingerprint(root, c, names):
     names = set(names)
     for p in c.folder.rglob("*"):
@@ -189,7 +175,6 @@ def fingerprint(root, c, names):
     files = {n: content_hash(root / n) for n in sorted(names)}
     digest = hashlib.sha256("".join(f"{n}\0{h}\n" for n, h in files.items()).encode()).hexdigest()
     return digest, files
-
 
 def inspect(root, c):
     if c.error:
@@ -204,21 +189,17 @@ def inspect(root, c):
         return f"covers cannot be read: {e}", None, None, None
     return None, drift, digest, files
 
-
 def results_dir(root):
     return root / ".claude" / "verify" / "results"
 
-
 def stamp_path(root, c, ext):
     return results_dir(root) / f"{c.kind}__{c.folder.name}__{c.cid}.{ext}"
-
 
 def read_stamp(root, c):
     try:
         return json.loads(stamp_path(root, c, "json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-
 
 def write_stamp(root, c, code, secs, out, digest, files):
     d = results_dir(root)
@@ -237,10 +218,8 @@ def write_stamp(root, c, code, secs, out, digest, files):
     stamp_path(root, c, "json").write_text(json.dumps(stamp, indent=1), encoding="utf-8", newline="\n")
     stamp_path(root, c, "log").write_text(out, encoding="utf-8", newline="\n")
 
-
 def rel(root, p):
     return p.relative_to(root).as_posix()
-
 
 def state_of(root, c):
     problem, drift, digest, files = inspect(root, c)
@@ -268,7 +247,6 @@ def state_of(root, c):
     notes = [] if state == "ok" else [f"log: {rel(root, stamp_path(root, c, 'log'))}"]
     return state, stamp, notes
 
-
 def kill_tree(proc):
     if os.name == "nt":
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
@@ -277,7 +255,6 @@ def kill_tree(proc):
             os.killpg(proc.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             pass
-
 
 def execute(root, c):
     cwd = (c.folder / c.spec.get("cwd", ".")).resolve()
@@ -315,7 +292,6 @@ def execute(root, c):
     code = proc.returncode
     return (code if code in (0, 1) else 2), time.monotonic() - start, out
 
-
 def line(state, c, secs, notes=()):
     shown = "-" if secs is None else f"{secs:.1f}s"
     promise = str(c.spec.get("promise", "")).strip().splitlines()
@@ -323,10 +299,8 @@ def line(state, c, secs, notes=()):
     for n in notes:
         print(f"  {n}")
 
-
 def tail(out):
     return [f"| {x}" for x in out.rstrip().splitlines()[-TAIL:]]
-
 
 def summary(states, ungated=()):
     counts = {}
@@ -340,14 +314,11 @@ def summary(states, ungated=()):
     print(f"{len(states) + len(ungated)} checks: {parts} -> exit {code}{aside}")
     return code
 
-
 def full_tier(c):
     return c.spec.get("tier", "quick") == "full"
 
-
 def gating(c, state):
     return state == "failing" or (state != "draft" and not full_tier(c))
-
 
 def select(checks, ids, tier):
     if ids:
@@ -356,7 +327,6 @@ def select(checks, ids, tier):
         unknown = [i for i in ids if not any(i in names(c) for c in checks)]
         return chosen, unknown
     return [c for c in checks if c.error or tier == "full" or c.spec.get("tier", "quick") == tier], []
-
 
 def cmd_status(root, checks, ids):
     chosen, unknown = select(checks, ids, "full")
@@ -371,7 +341,6 @@ def cmd_status(root, checks, ids):
         print(f"unknown {i}")
         states.append("unknown")
     return summary(states, ungated)
-
 
 def cmd_run(root, checks, ids, tier):
     chosen, unknown = select(checks, ids, tier)
@@ -401,10 +370,8 @@ def cmd_run(root, checks, ids, tier):
         states.append("unknown")
     return summary(states, ungated)
 
-
 def normalize(out):
     return [x.rstrip() for x in out.splitlines() if x.strip() and not any(r.search(x) for r in NOISE)]
-
 
 def cmd_admit(root, checks, ident):
     found = [c for c in checks if c.id == ident]
@@ -467,7 +434,6 @@ def cmd_admit(root, checks, ident):
     print(f"admitted {c.id}: {runs} runs, identical output, {worst}s at worst; recorded in {where}")
     return 0
 
-
 def cmd_sync(root, checks, ids):
     if not ids:
         print("sync names the checks it brings in step: run.py sync <id>…")
@@ -491,7 +457,6 @@ def cmd_sync(root, checks, ids):
         print(f"synced {c.id}: {len(files)} covered files recorded in {where}")
     return code
 
-
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
@@ -511,7 +476,6 @@ def main():
     if a.command == "admit":
         return cmd_admit(root, checks, a.id)
     return cmd_run(root, checks, a.ids, a.command)
-
 
 if __name__ == "__main__":
     sys.exit(main())

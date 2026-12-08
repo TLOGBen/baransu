@@ -80,8 +80,6 @@ export function startDeliveryUpdateCheck({
     child.on('close', (code) => {
       clearTimeout(timer);
       if (overflow) return resolve(unavailable('invalid-result'));
-      // A synchronous renderer can delay both this callback and the parent's
-      // timer. A complete child result wins even if the timer fired meanwhile.
       if (code === 0 && output.endsWith('\n')) {
         try { return resolve(normalize(JSON.parse(output))); }
         catch { return resolve(unavailable('invalid-result')); }

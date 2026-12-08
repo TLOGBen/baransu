@@ -1,26 +1,4 @@
 #!/usr/bin/env python3
-"""Verify axonometric plans against the geometry they declare.
-
-The plate and every box (wall, furniture, building, tree) declare their model
-box (``data-rect``, ``data-z``, ``data-h`` or ``data-t``). This checker
-reprojects each one with iso(x, y, z) = [x - y, (x + y) / 2 - z], using the
-projection in verify-exploded.py rather than the example builder, and fails on:
-
-- a silhouette vertex, corner arc, or arc flag off the projection of its box;
-- a box outside the plate, or two box footprints that overlap;
-- paint order: a box drawn after one that sits in front of it on screen;
-- a box that floats above or sinks into the plate;
-- a tag that is not centred on the plan point it declares, a tag whose
-  point is not inside the room or on the roof it names, two tags that
-  overlap, a tag longer than two words, a room or building with no tag or
-  with two;
-- more than one focal room or building, an SVG transform, or a style
-  attribute anywhere in the figure.
-
-    python3 scripts/verify-axonometric-plan.py --all
-    python3 scripts/verify-axonometric-plan.py assets/diagram/example-axonometric-plan.html
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -29,16 +7,15 @@ import math
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSETS = ROOT / "assets/diagram"
 TOL = 0.05
-TRUNK = 8  # a tree canopy stands this far above the plate on its trunk
+TRUNK = 8
 
 _spec = importlib.util.spec_from_file_location("verify_exploded", Path(__file__).with_name("verify-exploded.py"))
 vx = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = vx
 _spec.loader.exec_module(vx)
-
 
 def numbers(text, count, what, errors):
     vals = vx.NUMBER.findall(text or "")
@@ -46,7 +23,6 @@ def numbers(text, count, what, errors):
         errors.append(f"{what} must be {count} numbers; found {text!r}")
         return None
     return tuple(float(v) for v in vals)
-
 
 def check_silhouette(el, origin, rect, z0, z1, what, errors):
     sil = next((c for c in el.walk() if c.tag == "path" and c.attrs.get("data-role") == "silhouette"), None)
@@ -75,20 +51,16 @@ def check_silhouette(el, origin, rect, z0, z1, what, errors):
             errors.append(f"{what} corner arc flags are rotation {rotation:g}, large-arc {large:g}, sweep {sweep:g}; a projected corner is 0 0 1")
             return
 
-
 def behind(a, b):
     return a[2] <= b[0] + 1e-6 or a[3] <= b[1] + 1e-6
-
 
 def screen_box(origin, rect, z0, z1):
     poly = vx.silhouette_poly(origin, rect, z0, z1)
     xs, ys = [p[0] for p in poly], [p[1] for p in poly]
     return min(xs), min(ys), max(xs), max(ys)
 
-
 def overlaps(a, b):
     return a[0] < b[2] - TOL and b[0] < a[2] - TOL and a[1] < b[3] - TOL and b[1] < a[3] - TOL
-
 
 def verify_source(source: str, name: str) -> list[str]:
     errors: list[str] = []
@@ -132,7 +104,6 @@ def verify_source(source: str, name: str) -> list[str]:
                           name=el.attrs.get("data-name", ""), focal="data-focal" in el.attrs))
         check_silhouette(el, origin, rect, z, z + h, f"{name}: {label}", errors)
 
-    # Boxes stand on the plate top (a canopy on its trunk), inside the plate, and never share floor area.
     plate_top = 0 + pt
     for b in boxes:
         want_z = plate_top + (TRUNK if b["kind"] == "tree" else 0)
@@ -147,7 +118,6 @@ def verify_source(source: str, name: str) -> list[str]:
             if ar[0] < br[2] - TOL and br[0] < ar[2] - TOL and ar[1] < br[3] - TOL and br[1] < ar[3] - TOL:
                 errors.append(f"{name}: {a['label']} and {b['label']} overlap on the plate")
 
-    # Paint order: whatever is behind on screen is drawn first.
     for a in boxes:
         sa = screen_box(origin, a["rect"], a["z"], a["z"] + a["h"])
         for b in boxes:
@@ -158,7 +128,6 @@ def verify_source(source: str, name: str) -> list[str]:
                 if order[id(a["el"])] > order[id(b["el"])]:
                     errors.append(f"{name}: {a['label']} is behind {b['label']} but painted after it")
 
-    # Tags: centred on their point, one per named room or building, never overlapping.
     tags = []
     places: dict[str, list] = {}
     for el in fig.walk():
@@ -198,7 +167,6 @@ def verify_source(source: str, name: str) -> list[str]:
         if label not in named:
             errors.append(f"{name}: tag {label!r} names no room or building")
 
-    # Each tag stands on the thing it names: inside its room on the floor, or on its building's roof.
     targets = {}
     for el in fig.walk():
         if el.tag == "g" and "data-room" in el.attrs:
@@ -222,14 +190,12 @@ def verify_source(source: str, name: str) -> list[str]:
         errors.append(f"{name}: {len(focal)} focal elements; the accent goes on one room or building")
     return errors
 
-
 def verify(path: Path) -> list[str]:
     try:
         display = path.resolve().relative_to(ROOT).as_posix()
     except ValueError:
         display = str(path)
     return verify_source(path.read_text(encoding="utf-8"), display)
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify axonometric plan geometry.")
@@ -249,7 +215,6 @@ def main() -> int:
         return 1
     print(f"OK axonometric plan: {len(files)} file(s) match their declared geometry")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

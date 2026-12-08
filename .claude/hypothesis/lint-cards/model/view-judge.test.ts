@@ -1,9 +1,3 @@
-// The judge of rules E1–E7 (lint-cards README, confirmed 2026-11-04, W1–W3 count as breaks): every timing's
-// result is one card the person can see. It runs the real mod in the test kit; each test is one situation, and a
-// failing test is a broken rule (its name says which). model/check.py runs it and compares with the expected list.
-//
-// Observable state only: what the mod keeps ($.state baransu/lint: cards, band), what a surface draws (ui.mount of
-// ToolUse / AbovePrompt), and the system rows it writes. No rule code is shared with the mod.
 import { expect, test } from 'claude-code/testing'
 import { mountLint } from './fixtures/layout'
 
@@ -16,7 +10,6 @@ const FILES: Record<string, string> = {
   [`${ROOT}/.claude/lint/checks/correction-to-lint.toml`]: `severity = "warn"\nbuiltin = "correction-to-lint"\nmessage = "never twice"\n`,
 }
 let STATE: any
-// A hook below the plugins that refuses the next message (it never enters), as another plugin may.
 let DROP = false
 
 type Kit = { notices: string[] }
@@ -29,7 +22,6 @@ function kit(on: any, $: any, surfaces: string[], grep?: (argv: string[]) => str
     if (hit !== undefined) return { value: { exitCode: 0, stdout: hit, stderr: '' } }
     return { value: { exitCode: e.argv[0] === 'git' && e.argv[1] === 'grep' ? 1 : 0, stdout: e.argv.join(' ') === 'git rev-parse --show-toplevel' ? ROOT + '\n' : '', stderr: '' } }
   })
-  // What the engine draws beneath the plugins, for a hook that hands a row on.
   on('ui.render', ($$: any, e: any) => h($$.ui.resolve(e).Text, null, 'engine row') as any)
   on('session.surfaces', () => ({ value: surfaces }))
   on('classic.Stop', () => ({}))
@@ -61,8 +53,6 @@ async function rowHasCard($: any, id: string): Promise<boolean> {
   await ui.unmount()
   return has
 }
-
-// ---------------------------------------------------------------- E1: every timing makes a card
 
 test('E1 stop held → a card', async ($, on) => {
   kit(on, $, ['desktop'])
@@ -96,8 +86,6 @@ test('E1 /lint typed by the person → a card, nothing found', async ($, on) => 
   expect(`${STATE?.band?.length}|${STATE?.band?.[0]?.kind}`).toBe('1|scan')
 })
 
-// ---------------------------------------------------------------- E2 / E3: cards under Agent and Skill calls
-
 test('E2 a background subagent that ends after its Agent call returned: its card shows on that row', async ($, on) => {
   kit(on, $, ['desktop'])
   on('agent.spawn', () => ({ model: 'm', agentId: 'a1' }))
@@ -110,7 +98,6 @@ test('E2 a background subagent that ends after its Agent call returned: its card
 
 test('E3 two Skill calls at once: each skill card hangs under its own call', async ($, on) => {
   kit(on, $, ['desktop'])
-  // Both calls start before either skill loads (parallel tool calls in one response).
   let release!: () => void
   const both = new Promise<void>(r => (release = r))
   let started = 0
@@ -128,8 +115,6 @@ test('E3 two Skill calls at once: each skill card hangs under its own call', asy
   ])
   expect(`${STATE.cards['tu-1']?.kind}|${STATE.cards['tu-2']?.kind}`).toBe('scan|record')
 })
-
-// ---------------------------------------------------------------- E4 / E5 / E6: the band
 
 test('E4 (W1) five cards kept in the band: all five are drawn', async ($, on) => {
   kit(on, $, ['desktop'])
@@ -152,7 +137,6 @@ test('E5 the next message the person sends clears the band; a message not typed 
   expect(`${kept}|${STATE.band.length}`).toBe('1|0')
 })
 
-// From the second derivation (2026-11-04): two paths the judge above did not cover.
 test('E4 a message that never enters (a hook below drops it) leaves the band as it was', async ($, on) => {
   kit(on, $, ['desktop'])
   await stopHeld($)
@@ -178,8 +162,6 @@ test('E6 a skill loaded through a Skill call is under the call and not in the ba
   expect(`${Boolean(STATE.cards['tu-s'])}|${(STATE.band ?? []).length}`).toBe('true|0')
 })
 
-// ---------------------------------------------------------------- E7: where the band cannot be seen
-
 test('E7 no surface draws the band: the card is written as a row', async ($, on) => {
   const k = kit(on, $, [])
   await stopHeld($)
@@ -197,8 +179,6 @@ test('E7 (W3) a terminal and a phone: the phone sees the card too', async ($, on
   await stopHeld($)
   expect(k.notices.some(n => n.includes('還不能結束'))).toBe(true)
 })
-
-// ---------------------------------------------------------------- the answer to a 重新 with no next call
 
 test('E1 a checked answer with no later call in its turn is seen before the person sends the next message', async ($, on) => {
   FILES[`${ROOT}/.claude/lint/checks/user-language.toml`] = `severity = "retry"\nbuiltin = "user-language"\nmessage = "x"\n`
@@ -222,7 +202,6 @@ test('E1 a checked answer with no later call in its turn is seen before the pers
   await step(2)
   await row('我改用中文重講：測試只允許一個替身，其他回答要併進同一個替身裡。')
   await ($ as any).turn.complete({ turnId: 't1', answer: '', durationMs: 1, isAborted: false, reason: 'answer' })
-  // The answer was checked; no call follows in this turn. Is its card anywhere the person can see now?
   const seen = Boolean(STATE.answerCard === undefined && (STATE.band ?? []).some((c: any) => c.meta.includes('回應後')))
     || Object.keys(STATE.cards).some(id => id.endsWith('#answer'))
   expect(seen).toBe(true)

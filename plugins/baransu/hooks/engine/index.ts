@@ -1,5 +1,3 @@
-// The engine's public surface. Adapters and util import from here only; nothing in engine/ imports outward, except types from the plugin's own contract (types/index.d.ts), erased at run time.
-
 export { createEngine } from './engine'
 export { readCheck } from './check'
 export { resolveSets } from './sets'

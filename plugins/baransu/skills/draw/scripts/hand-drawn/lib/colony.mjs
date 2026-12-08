@@ -1,10 +1,5 @@
-// colony.mjs — an ant colony in cross-section, and what a leafcutter carries into it.
-// Everything draws at the current transform (place with at()). All in the textured-editorial style:
-// base → texture → edge on every surface (references/detail.md).
 import { clamp, lerp, rad, rng, hash, ellipse, stroke, fill, line, poly, smooth, hatch, at, pathOf, INK, createCanvas, grainCanvas } from "./core.mjs";
 
-// ---------------------------------------------------------------- leaves
-// a broad leaf lying flat, seen from the side-above: serrated edge, midrib, side veins, hatch
 export function leaf(ctx, len = 600, { color = "#6DB352", cut = null } = {}) {
   const P = []; for (let i = 0; i <= 80; i++) { const u = i / 80, a = u * Math.PI * 2, x = Math.cos(a) * len / 2, w = Math.sin(a) * len * .2 * (1 - .25 * Math.cos(a));
     const serr = (i % 4 < 2 ? 1 : .94); P.push([x, w * serr]); }
@@ -17,7 +12,6 @@ export function leaf(ctx, len = 600, { color = "#6DB352", cut = null } = {}) {
   if (cut) { ctx.beginPath(); ctx.arc(cut[0], cut[1], cut[2], 0, Math.PI * 2); stroke(ctx, 3); }
   ctx.restore();
 }
-// the half-moon piece a leafcutter carries; `bite` 0..1 nibbles its straight edge
 export function leafPiece(ctx, r = 70) {
   const P = []; for (let i = 0; i <= 30; i++) { const a = Math.PI + i / 30 * Math.PI; P.push([Math.cos(a) * r, Math.sin(a) * r * .9]); }
   for (let i = 0; i <= 10; i++) P.push([r - i * r * .2, (i % 2 ? 6 : 0)]);
@@ -27,9 +21,7 @@ export function leafPiece(ctx, r = 70) {
   poly(ctx, P); stroke(ctx, 2.8);
 }
 
-// ---------------------------------------------------------------- brood
 export function egg(ctx, s = 1) { ctx.save(); ctx.scale(s, s); ellipse(ctx, 0, 0, 9, 13); const g = ctx.createRadialGradient(-3, -5, 1, 0, 0, 14); g.addColorStop(0, "#FFFFFF"); g.addColorStop(1, "#E6E0D0"); fill(ctx, g); stroke(ctx, 1.8); ellipse(ctx, -3, -5, 2.4, 3.4); fill(ctx, "#fff"); ctx.restore(); }
-// a C-shaped grub; wiggle 0..1 animates it
 export function larva(ctx, s = 1, wiggle = 0) {
   ctx.save(); ctx.scale(s, s); const P = [], Q = []; for (let i = 0; i <= 12; i++) { const a = Math.PI * (.2 + i / 12 * 1.4) + wiggle * .15 * Math.sin(i), r = 22 + wiggle * 2; P.push([Math.cos(a) * r, Math.sin(a) * r]); Q.push([Math.cos(a) * (r - 13 + i * .4), Math.sin(a) * (r - 13 + i * .4)]); }
   const S = [...P, ...Q.reverse()]; poly(ctx, S); const g = ctx.createLinearGradient(-20, -20, 20, 20); g.addColorStop(0, "#FFFDF6"); g.addColorStop(1, "#E3DAC4"); fill(ctx, g);
@@ -40,7 +32,6 @@ export function cocoon(ctx, s = 1) { ctx.save(); ctx.scale(s, s); ellipse(ctx, 0
   for (let i = -2; i <= 2; i++) line(ctx, [[-12, i * 9], [12, i * 9 + 3]], 1, "rgba(110,80,40,.5)"); ellipse(ctx, 0, 0, 14, 26); stroke(ctx, 2); ellipse(ctx, -5, -10, 3, 7); fill(ctx, "rgba(255,255,255,.6)"); ctx.restore(); }
 export function seedGrain(ctx, s = 1, r = 0) { at(ctx, 0, 0, s, r, () => { ellipse(ctx, 0, 0, 16, 9); fill(ctx, "#C9A45E"); line(ctx, [[-10, -2], [8, -4]], 1.6, "rgba(255,255,255,.6)"); ellipse(ctx, 0, 0, 16, 9); stroke(ctx, 1.8); }); }
 
-// ---------------------------------------------------------------- fungus garden: a spongy white mass that grows
 export function fungus(ctx, w, h, grow = 1, seed = 4) {
   const r = rng(seed), n = Math.round(46 * clamp(grow)); ctx.save();
   for (let i = 0; i < n; i++) { const x = (r() - .5) * w, y = -Math.abs(r()) * h * Math.sqrt(1 - Math.pow(2 * x / w, 2)), rr = 16 + r() * 22;
@@ -49,7 +40,6 @@ export function fungus(ctx, w, h, grow = 1, seed = 4) {
   ctx.restore();
 }
 
-// ---------------------------------------------------------------- roots hanging from the surface
 export function roots(ctx, x, y, len, seed = 1, w = 7) {
   const r = rng(seed); const branch = (x0, y0, L, a, ww, d) => { if (d > 3 || L < 30) return; const pts = [[x0, y0]]; let px = x0, py = y0, ang = a;
     for (let i = 0; i < 8; i++) { ang += (r() - .5) * .35; px += Math.cos(ang) * L / 8; py += Math.sin(ang) * L / 8; pts.push([px, py]); }
@@ -59,12 +49,8 @@ export function roots(ctx, x, y, len, seed = 1, w = 7) {
   branch(x, y, len, Math.PI / 2, w, 0);
 }
 
-// ---------------------------------------------------------------- the nest: chambers and tunnels baked into a soil canvas
-// spec: { W, H, ground, chambers: [{ id, x, y, rx, ry }], tunnels: [[[x,y],...], ...], seed }
-// returns { canvas, paths } — paths are pathOf() samplers for walking ants along each tunnel
 export function nestCanvas(spec) {
   const { W, H, ground, chambers, tunnels, seed = 7 } = spec, c = createCanvas(W, H), x = c.getContext("2d"), r = rng(seed);
-  // soil: base gradient deeper = darker, grain, hatch, strata, pebbles, specks
   const g = x.createLinearGradient(0, ground, 0, H); g.addColorStop(0, "#7A5234"); g.addColorStop(1, "#3E2616"); x.fillStyle = g; x.fillRect(0, ground, W, H - ground);
   x.globalCompositeOperation = "multiply"; x.globalAlpha = .5; x.fillStyle = x.createPattern(grainCanvas(256, 80, 13), "repeat"); x.fillRect(0, ground, W, H - ground); x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
   hatch(x, () => { x.beginPath(); x.rect(0, ground, W, H - ground); }, rad(-30), 8, "#2A180C", 1, .25, [0, ground, W, H]);
@@ -72,16 +58,14 @@ export function nestCanvas(spec) {
   for (let i = 0; i < W * (H - ground) / 9000; i++) { const px = r() * W, py = ground + 30 + r() * (H - ground - 30), s = r();
     if (s > .92) { ellipse(x, px, py, 14 + r() * 20, 10 + r() * 12, r() * 3); fill(x, s > .97 ? "#8C7E70" : "#A08262"); stroke(x, 2, "#2A180C"); }
     else { x.fillStyle = s > .6 ? "rgba(230,200,160,.45)" : "rgba(30,15,8,.5)"; x.beginPath(); x.arc(px, py, 1 + s * 2.5, 0, 7); x.fill(); } }
-  // tunnels first (so chambers sit on top), then chambers: warm lit interiors with a darker rim and a floor
   const T = tunnels.map((p) => pathOf(p));
   for (const t of T) { const pts = t.points; smooth(x, pts, false); stroke(x, 58, "#2A180C"); smooth(x, pts, false); stroke(x, 50, "#B98C62"); smooth(x, pts, false); stroke(x, 26, "rgba(236,200,150,.35)"); }
   for (const ch of chambers) { const { x: cx, y: cy, rx, ry } = ch;
     ellipse(x, cx, cy, rx + 6, ry + 6); fill(x, "#2A180C");
     ellipse(x, cx, cy, rx, ry); const cg = x.createRadialGradient(cx, cy - ry * .3, rx * .1, cx, cy, rx * 1.05); cg.addColorStop(0, "#F0CC98"); cg.addColorStop(.7, "#C9976A"); cg.addColorStop(1, "#8E6342"); fill(x, cg);
     hatch(x, () => ellipse(x, cx, cy, rx, ry), rad(20), 7, "#8E6342", 1, .3, [cx - rx, cy - ry, cx + rx, cy + ry]);
-    x.save(); ellipse(x, cx, cy, rx, ry); x.clip(); x.fillStyle = "rgba(120,80,45,.55)"; x.fillRect(cx - rx, cy + ry * .55, rx * 2, ry); x.restore();   // floor
+    x.save(); ellipse(x, cx, cy, rx, ry); x.clip(); x.fillStyle = "rgba(120,80,45,.55)"; x.fillRect(cx - rx, cy + ry * .55, rx * 2, ry); x.restore();
     ellipse(x, cx, cy, rx, ry); stroke(x, 3.4); }
-  // the surface line
   x.fillStyle = "#6E4A2C"; x.fillRect(0, ground - 2, W, 8); line(x, [[0, ground], [W, ground]], 3.4);
   return { canvas: c, paths: T };
 }

@@ -24,7 +24,6 @@ function measureNativePreviews() {
   });
 }
 
-/** Actual CSS/CTM geometry of the current native previews, including live resize. */
 export async function inspectNativePreviewLayout(browser) {return evaluate(browser,expression(measureNativePreviews));}
 
 async function measurePublicHtml(nativeClipping=true) {
@@ -34,9 +33,6 @@ async function measurePublicHtml(nativeClipping=true) {
   const identity=e=>({stableComponent:domPath(e),text:(e.textContent||'').trim().slice(0,160),label:e.getAttribute('aria-label')||e.getAttribute('title')||'',href:e.getAttribute('href')||null});
   const ancestors=e=>{const result=[];for(let p=e.parentElement;p;p=p.parentElement)result.push(p);return result;};
   const regions=Array.from(document.querySelectorAll('body *')).filter(visible);
-  // Chrome computes the actual containing-block/clip chain. Expanding only the
-  // observer root exposes off-viewport boxes while retaining every local clip,
-  // including SVG, nested scrollers, transforms and out-of-flow descendants.
   const extent=Math.ceil(regions.reduce((maximum,e)=>{const r=e.getBoundingClientRect();return Math.max(maximum,Math.abs(r.left),Math.abs(r.right),Math.abs(r.top),Math.abs(r.bottom));},Math.max(innerWidth,innerHeight,document.documentElement.scrollWidth,document.documentElement.scrollHeight)))+1;
   const intersections=nativeClipping?await new Promise((resolve,reject)=>{
     if(!regions.length){resolve(new Map());return;}
@@ -68,7 +64,6 @@ async function keyboardTraversal(browser, controlCount) {
   const session=await browser.sessionPromise;
   await evaluate(browser,"(function(){document.activeElement.blur();window.scrollTo(0,0);})()");
   const reached=new Set();
-  // Radio groups intentionally expose one tab stop; Arrow keys reach siblings.
   const record=async()=>{const state=await evaluate(browser,"({key:document.activeElement?.dataset.qaKey,radio:document.activeElement?.type==='radio',name:document.activeElement?.name})");if(state?.key!==undefined)reached.add(state.key);return state;};
   const arrowGroups=new Set();
   for(let i=0;i<controlCount+3;i++) {
@@ -106,8 +101,6 @@ export async function inspectPublicHtml(browser,{artifactPath,width=1440,height=
     const loaded=browser.cdp.waitFor('Page.loadEventFired',session);loaded.catch(()=>{});
     const navigation=await browser.cdp.send('Page.navigate',{url:url.href},session);if(navigation.errorText)throw new Error(navigation.errorText);await loaded;
     if(themeControl==='system'&&!javascript)await evaluate(browser,"(function(){try{localStorage.clear();sessionStorage.clear();return true;}catch{return false;}})()");
-    // Inspector evaluation works with page JavaScript disabled; it does not run
-    // or repair the artifact's reader. Font readiness is separate from reader JS.
     const fontStart=Date.now();let fontStatus;
     do {fontStatus=await evaluate(browser,"(function(){void document.body.offsetHeight;return document.fonts.status;})()");if(fontStatus==='loaded')break;await new Promise(resolve=>setTimeout(resolve,50));}while(Date.now()-fontStart<5000);
     const fontReadiness={status:fontStatus,waitMs:Date.now()-fontStart};

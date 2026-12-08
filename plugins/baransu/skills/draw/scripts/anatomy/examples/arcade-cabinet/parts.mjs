@@ -1,4 +1,3 @@
-
 export function makeParts(k, G, P, D) {
   const V = G.viewOf(P);
   const at = (p) => k.iso(p, P);

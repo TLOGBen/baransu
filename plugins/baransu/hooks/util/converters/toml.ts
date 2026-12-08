@@ -1,10 +1,3 @@
-// The TOML subset check files and collections are written in:
-//   key = "s" | 's' | ["a", 'b']      # comments
-//   [check.<id>]  [check.<id>.options]  — tables, nested by their dotted header
-//   [[extends]]                          — an array of tables, in written order
-// Anything outside it that could be quietly misread — an inline table, a dotted key, a table or key written
-// twice — is an error naming its line, never a guess.
-
 import type { RawCheck, RawTable, RuleConverter } from '../../engine'
 
 export const toml: RuleConverter = {
@@ -73,7 +66,6 @@ function parseToml(src: string): RawTable {
     i += m![0].length
     return m![0]
   }
-  /** The table a dotted header names, created on the way; `[[x]]` appends a new table to the list x. */
   const open = (path: string[], array: boolean, at: number): Mutable => {
     let t = root
     for (let k = 0; k < path.length; k++) {

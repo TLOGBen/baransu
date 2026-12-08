@@ -1,13 +1,4 @@
 <!doctype html>
-<!--
-  seek-template.html — a film as a pure function of time.
-  Every frame is window.seek(t). No CSS transitions, no timers, no state carried
-  between frames, no Math.random. Open in a browser to preview (it loops);
-  render with  node render.mjs full --html <slug>.film.html  (uses window.seek + timeline()).
-  One timeline, three formats: open with ?f=9:16 | 1:1 | 16:9 (render.mjs --format / --all
-  passes it). Scenes draw against L (the layout for the current format), never fixed pixels.
-  Mechanics example only: take window.seek(t), window.timeline(), FORMATS and L from it; design the shots, look and composition from the references and the brief, never from this scene. Open it at the step that needs it, once the look is decided; look up the step's topics first with scripts/lookup.py.
--->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -27,30 +18,26 @@
 <script>
 const { spring, track, swapAlpha, loopT, rng, clamp, lerp, beatGrid, cursor, words, swapBlur, countUp, wipe } = Motion;
 const FORMATS = { '9:16': [1080, 1920], '1:1': [1440, 1440], '16:9': [1920, 1080] };
-const F = new URLSearchParams(location.search).get('f') || '9:16';   // [EDIT] default format
+const F = new URLSearchParams(location.search).get('f') || '9:16';
 const [W, H] = FORMATS[F] || FORMATS['9:16'];
-const DUR = 8;                                              // [EDIT] seconds
-const GRID = beatGrid(120);                                 // [EDIT] measured bpm from beats.json
+const DUR = 8;
+const GRID = beatGrid(120);
 const stage = document.getElementById('stage'); stage.width = W; stage.height = H;
 const g = stage.getContext('2d');
 const FONT = '"Noto Sans TC", "PingFang TC", sans-serif';
 const INK = '#F0EEE6', PAPER = '#141413', ACCENT = '#2B45F0';
 
-// [EDIT] The layout: every position and size a scene needs, derived from W×H once.
-// Reflow per format here (type smaller on 16:9, the card narrower on 9:16); never crop.
 const L = {
   cx: W / 2, cy: H / 2,
-  // safe area: what the platform's own UI covers (9:16 caption + action bar); nothing the viewer must read goes there
   safe: F === '9:16' ? { top: 220, bottom: 340, left: 60, right: 120 } : { top: H * 0.05, bottom: H * 0.05, left: W * 0.05, right: W * 0.05 },
-  show: { secondary: F !== '9:16' },                       // vertical = fewer simultaneous elements, not smaller ones
-  title: Math.round(Math.min(W, H) * 0.17),               // hook type ≥ 1/3 of the short side across two lines
-  card: { w: Math.min(W * 0.76, 860), h: Math.min(H * 0.28, 520) },   // inside L.safe on every format
+  show: { secondary: F !== '9:16' },
+  title: Math.round(Math.min(W, H) * 0.17),
+  card: { w: Math.min(W * 0.76, 860), h: Math.min(H * 0.28, 520) },
   button: { w: 420, h: 112 },
 };
 
-// [EDIT] One object per shot. Each draw(t) gets local time; everything derives from t.
 const SCENES = [
-  { from: 0, to: 3, draw(t) {                               // hook: ≤ 5 words, one spring per word
+  { from: 0, to: 3, draw(t) {
       const ws = words(t, 'MOTION IS A PROGRAM', 0.1, 0.07, 'heavy');
       g.fillStyle = INK; g.font = `900 ${L.title}px ${FONT}`; g.textAlign = 'center';
       const lines = [ws.slice(0, 2), ws.slice(2)];
@@ -67,10 +54,10 @@ const SCENES = [
       const s = spring(t - 0.5, 220, 22);
       g.fillStyle = ACCENT; g.fillRect(L.cx - 320 * s, L.cy + L.title * 0.9, 640 * s, 18);
   }},
-  { from: 3, to: 6, draw(t) {                               // the UI assembles itself, then a cursor really clicks
+  { from: 3, to: 6, draw(t) {
       const r = rng(11);
       const cw = L.card.w, ch = L.card.h, cx = L.cx - cw / 2, cy = L.cy - ch / 2;
-      const parts = [                                       // each part on its own spring, staggered
+      const parts = [
         { x: cx, y: cy, w: cw, h: ch, c: INK, r: 28 },
         { x: cx + 48, y: cy + 56, w: cw * 0.55, h: 28, c: PAPER, r: 6 },
         ...(L.show.secondary ? [{ x: cx + 48, y: cy + 108, w: cw * 0.35, h: 20, c: '#9A9890', r: 5 }] : []),
@@ -82,21 +69,21 @@ const SCENES = [
         g.roundRect(p.x + p.w / 2 - (p.w / 2) * s, p.y + p.h / 2 - (p.h / 2) * s, p.w * s, p.h * s, p.r * s); g.fill();
       });
       const btn = parts[parts.length - 1], bx = btn.x + btn.w / 2, by = btn.y + btn.h / 2;
-      const click = 1.6;                                    // on a beat: GRID.at(n) if the film has a track
+      const click = 1.6;
       const pressed = spring(t - click, 320, 30) - spring(t - click - 0.14, 320, 30);
       const a = swapAlpha(t, 0.4, 9); if (a > 0) {
         const bl = swapBlur(t, click, 9, 4);
-        g.save(); g.globalAlpha = a; if (bl > 0.05) g.filter = `blur(${bl.toFixed(1)}px)`;   // filter only while blurring: blur(0) is a different raster path
+        g.save(); g.globalAlpha = a; if (bl > 0.05) g.filter = `blur(${bl.toFixed(1)}px)`;
         g.fillStyle = INK; g.font = `700 40px ${FONT}`; g.textAlign = 'center'; g.fillText(t > click + 0.07 ? '已送出 ✓' : '送出', bx, by + 14); g.restore();
       }
-      const n = countUp(t, 0, 3393, click + 0.2);           // one number that proves it works
+      const n = countUp(t, 0, 3393, click + 0.2);
       if (t > click + 0.2) { g.fillStyle = PAPER; g.font = `900 ${Math.round(L.title * 0.5)}px ${FONT}`; g.textAlign = 'right'; g.fillText(Math.round(n).toLocaleString(), cx + cw - 48, cy + 64 + L.title * 0.42); }
       const c = cursor(t, [[0, L.cx + cw * 0.45, L.cy + ch * 0.6], [0.9, bx + 30, by + 22]], [click]);
       g.save(); g.translate(c.x, c.y); g.scale(c.scale * (1 - 0.06 * pressed), c.scale * (1 - 0.06 * pressed));
       g.fillStyle = INK; g.strokeStyle = PAPER; g.lineWidth = 3; g.beginPath();
       g.moveTo(0, 0); g.lineTo(0, 34); g.lineTo(9, 26); g.lineTo(15, 40); g.lineTo(21, 37); g.lineTo(15, 24); g.lineTo(26, 23); g.closePath(); g.fill(); g.stroke(); g.restore();
   }},
-  { from: 6, to: 8, draw(t) {                               // one shape, several targets: track() sums springs
+  { from: 6, to: 8, draw(t) {
       const w = track(t, [[0, 120], [0.5, 640], [1.3, 320]], 170, 24);
       const h = track(t, [[0, 120], [0.5, 120], [1.3, 320]], 170, 24);
       g.fillStyle = INK; g.beginPath(); g.roundRect(L.cx - w / 2, L.cy - h / 2, w, h, Math.min(60, h / 2)); g.fill();
@@ -104,7 +91,6 @@ const SCENES = [
       if (a > 0) { g.globalAlpha = a; g.fillStyle = PAPER; g.font = `700 54px ${FONT}`; g.textAlign = 'center'; g.fillText('Get started →', L.cx, L.cy + 18); g.globalAlpha = 1; }
   }},
 ];
-// [EDIT] Seams: a wipe carries the eye from the hook into the UI; the other seams cut on the downbeat.
 const SEAMS = [{ at: 3, dur: 0.3, dir: 'right' }];
 
 function drawScene(t) { for (const s of SCENES) if (t >= s.from && t < s.to) s.draw(t - s.from); }
@@ -113,18 +99,16 @@ function draw(t) {
   g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
   const seam = SEAMS.find((s) => t >= s.at - s.dur && t < s.at);
   if (!seam) return drawScene(t);
-  drawScene(seam.at - 0.001);                               // outgoing underneath
+  drawScene(seam.at - 0.001);
   const r = wipe(t, seam.at - seam.dur, seam.dur, W, H, seam.dir);
   g.save(); g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip();
-  g.fillStyle = PAPER; g.fillRect(0, 0, W, H); drawScene(seam.at); g.restore();   // incoming inside the clip
+  g.fillStyle = PAPER; g.fillRect(0, 0, W, H); drawScene(seam.at); g.restore();
 }
-// The render contract: seek(t) paints frame t; timeline() tells the renderer how long and where the sounds go.
 window.seek = (t) => { draw(t); return true; };
 window.timeline = () => ({
   duration: DUR, format: F, width: W, height: H,
   cues: [{ t: 0.1, type: 'whoosh' }, { t: 2.7, type: 'whoosh' }, { t: 3.0, type: 'impact' }, ...Array.from({ length: 4 }, (_, i) => ({ t: 3.05 + i * 0.08, type: 'tick' })), { t: 4.6, type: 'click' }, { t: 4.8, type: 'success' }, { t: 6.5, type: 'pop' }, { t: 7.3, type: 'click' }],
 });
-// Live preview in a normal browser; off under the headless renderer.
 if (!navigator.webdriver && !window.__RENDER__) {
   document.body.classList.add('preview');
   document.documentElement.style.setProperty('--fit', String(Math.min(innerWidth / W, innerHeight / H) * 0.96));

@@ -52,8 +52,6 @@ export function resolveLegend(config, catalog, presentKinds) {
   });
 }
 
-// Labels render slightly larger than the layout font size; measure the
-// rendered size so a long label cannot run into the next entry.
 function renderedLegendFontSize(fontSize) {
   return fontSize < 8 ? fontSize + 0.5 : fontSize + 2;
 }
@@ -69,9 +67,6 @@ function measuredEntryWidth(entry, fontSize, swatchGap) {
   );
 }
 
-// One pure footprint calculation owns both auto-viewBox sizing and final SVG
-// placement. Callers must not maintain a second approximation of legend width
-// or row count; that would make generated geometry disagree with validation.
 export function legendFootprint(entries, {
   width,
   fontSize = DEFAULT_FONT_SIZE,
@@ -198,9 +193,6 @@ export function measureLegend(entries, {
   };
 }
 
-// `labelClass`/`labelWeight` let a renderer state that its legend labels are
-// the same ink and weight as the value they describe; both default to the
-// shared presentation, so callers that pass nothing keep their exact bytes.
 export function renderLegend({ entries, layout, renderSwatch, locale, labelClass = 't-muted', labelWeight = 500 }) {
   if (!entries.length) return '';
   const measured = measureLegend(entries, layout);

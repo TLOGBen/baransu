@@ -163,10 +163,6 @@ function usesIndependentLaneMeasurement(workflow) {
     && !hasAbsoluteWorkflowPins(workflow);
 }
 
-// A readable-v2 node without an authored width grows to fit its label, up to
-// 200px; longer labels still fail the label check. A sublabel or tag that
-// would not fit even at 6px also grows the node to fit it at its preferred 8px
-// or 7px. Keyed by the node object so the authored document is never rewritten.
 const automaticNodeWidths = new WeakMap();
 function automaticNodeWidth(node) {
   const labelWidth = Math.max(92, Math.ceil((textUnits(node.label) * 6.8 - 6) / 4) * 4);
@@ -267,8 +263,6 @@ function createReadableLayout(workflow, layoutFeedback = {}) {
       if (!verticalIntervalsOverlap(leftNode, rightNode, 8)) continue;
       const fromNode = leftNode.col < rightNode.col ? leftNode : rightNode;
       const toNode = fromNode === leftNode ? rightNode : leftNode;
-      // Unpinned drafts reserve a route corridor; absolute assertions keep
-      // their existing rank plan, including migration planning projections.
       constraints.push({
         from: fromNode.col,
         to: toNode.col,
@@ -855,8 +849,6 @@ function semanticContractDiagnostics(workflow) {
   return diagnostics;
 }
 
-// Legend footprint and canvas width: one phase of the workflow compile, lifted
-// out of compileWorkflowInternal so the caller reads as a sequence of steps.
 function resolveWorkflowLegendFootprint(workflow, layout) {
   const LEGEND_CATALOG = [
     'frontend',
@@ -904,11 +896,7 @@ function resolveWorkflowLegendFootprint(workflow, layout) {
   };
 }
 
-// Lane geometry: the canvas height, the lane lookups and the small position
-// helpers every later phase reads. Lifted out of compileWorkflowInternal so the
-// body reads as phases instead of one script.
 function createWorkflowLaneGeometry(workflow, layout, legendExtraHeight, minimumCanvasWidth) {
-  // Content is 680px wide (laneX + laneW); auto height fits the lanes plus legend.
   const autoHeight = layout.laneY
     + (layout.laneHeights?.reduce((total, height) => total + height, 0)
       ?? (workflow.lanes?.length || 1) * layout.laneH)
@@ -917,7 +905,6 @@ function createWorkflowLaneGeometry(workflow, layout, legendExtraHeight, minimum
     + legendExtraHeight;
   const initialViewBox = workflow.meta?.viewBox || [minimumCanvasWidth, autoHeight];
   
-
   const laneIndex = new Map(asArray(workflow.lanes).map((lane, index) => [lane.id, index]));
   const laneLabels = new Map(asArray(workflow.lanes).map((lane) => [lane.id, lane.label]));
 
@@ -979,8 +966,6 @@ function createWorkflowLaneGeometry(workflow, layout, legendExtraHeight, minimum
   };
 }
 
-// Node measurement: the measured node map and the text-fit sizes every later
-// phase reads. Kept together so the compiler body reads as phases.
 function measureWorkflowNodes(workflow, layout, laneGeometry) {
   const { laneHeight, laneGroupHeaderH, laneGroupFooterH, laneTop } = laneGeometry;
   function measureNode(node) {
@@ -1003,7 +988,6 @@ function measureWorkflowNodes(workflow, layout, laneGeometry) {
     };
   }
 
-  // Font sizes for this renderer's node text; the fitting geometry is shared.
   const nodeTextFit = {
     labelPreferred: 11,
     labelMinimum: 9,
@@ -1040,8 +1024,6 @@ function workflowNodeTextProblems(node, nodeTextFit) {
   return problems;
 }
 
-// Step indexes: where each edge and node sits on the main path. Lifted out so
-// the compiler body keeps only the phases that read them.
 function createWorkflowStepIndexes(workflow) {
   const mainPathSteps = new Map(asArray(workflow.mainPath).map((id, index) => [id, index]));
   const edgeSteps = new Map(asArray(workflow.edges).map((edge, index) => {
@@ -1058,9 +1040,6 @@ function createWorkflowStepIndexes(workflow) {
   return { mainPathSteps, edgeSteps, nodeStep };
 }
 
-// Legacy capacity repair: the v1 column-capacity gate and the three fix
-// verifiers it uses. They share the measured nodes, the layout and the fix
-// acceptor, so they are built together and the body only calls the gate.
 function createLegacyCapacityRepair({
   workflow,
   nodes,
@@ -1232,9 +1211,6 @@ function createLegacyCapacityRepair({
   return { enforceLegacyColumnCapacity };
 }
 
-// Automatic side selection: which sides an automatic one-bend route leaves and
-// enters. Uses the shared side cache and the readable candidate set, so both are
-// passed in rather than captured.
 function createAutomaticSideSelection({
   workflow,
   readableSideCache,
@@ -1483,8 +1459,6 @@ function workflowLegendRects() {
 
 const { measureNode, nodeTextFit, nodes } = measureWorkflowNodes(workflow, layout, laneGeometry);
 
-// Obstacles of the routing search are queried through a uniform grid instead of
-// scanned: a candidate can only fail an obstacle its own box can reach.
 const OBSTACLE_CELL = 160;
 
 const obstacleGrid = createSpatialGrid(OBSTACLE_CELL);
@@ -1495,8 +1469,6 @@ for (const node of nodes.values()) {
 }
 let rightmostRoutedEdge = Number.NEGATIVE_INFINITY;
 
-// Routed endpoints per node, so the port search reads only the routes that touch
-// the node instead of walking every routed path.
 const nodeRoutes = new Map();
 
 function workflowCompositionFrames() {
@@ -1577,14 +1549,10 @@ function workflowSceneLabelObstacles() {
 const { mainPathSteps, edgeSteps, nodeStep } = createWorkflowStepIndexes(workflow);
 const edgeIndexByEdge = new Map(asArray(workflow.edges).map((edge, index) => [edge, index]));
 
-  // Several rejected routes can propose the same document edit. Reuse its
-  // full verification within this compilation, with a bounded local cache.
   const fixResults = new Map();
   function acceptsFix(mutator) {
     if (!discoverFixes) return false;
     const candidate = cloneWorkflow(workflow);
-    // Migration projections carry geometry provenance outside their JSON.
-    // Keep that metadata without making ordinary authored pins sticky.
     for (const symbol of Object.getOwnPropertySymbols(workflow)) {
       candidate[symbol] = workflow[symbol];
     }
@@ -1610,10 +1578,6 @@ const edgeIndexByEdge = new Map(asArray(workflow.edges).map((edge, index) => [ed
     }
   }
 
-  // repointReferences verifies repointing every reference together; suggestions
-  // must list that same complete edit set so applying them verbatim is what was
-  // verified. Indexes follow the emitter conventions: edges use the
-  // sourceIndexes space, mainPath the canonical workflow's.
   function unknownIdReferenceFixes(unknownId, nodeId) {
     const fixes = [];
     asArray(qualityResolvedWorkflow.edges).forEach((entry, index) => {
@@ -1947,8 +1911,6 @@ function throwReadableLabelRoutePinConflict(hit, routePoints = null) {
   if (!labelPinned && !routePinned) return false;
   const alternatives = verifiedLabelRoutePinAlternatives(labelEdge, routeEdge);
   const labelNudges = labelPinned && discoverFixes ? verifiedLabelAtAlternatives(labelEdge) : [];
-  // A passing replacement proves the label pin is causal even if its removal
-  // recreates the collision under the ordinary automatic reservation policy.
   const conflictingRefs = labelNudges.length
     && !alternatives.conflictingRefs.some(({ edge, field }) => edge === labelEdge && field === 'labelAt')
     ? [{ edge: labelEdge, edgeIndex: workflow.edges.indexOf(labelEdge), field: 'labelAt' }, ...alternatives.conflictingRefs]
@@ -2335,15 +2297,10 @@ function routeContainsChannelPin(points, field, value) {
 
 function clearStraightAutomaticPlan(edge) {
   if (!independentAutomaticRoute(edge) || edge.from === edge.to) return null;
-  // A return must not reserve the shared facing corridor before its main
-  // relationship. It can still use a clear straight route in ordinary routing.
   if (edge.role !== 'main' && workflow.edges.some(other => (
     other.role === 'main' && other.from === edge.to && other.to === edge.from
     && !pathCache.has(other)
   ))) return null;
-  // Relative label pins are not absolute, but they still participate in
-  // placed-label conflict evidence. Reserving a straight path for them first
-  // can change which edge owns the corridor and scramble supportedFixes.
   if (edge.labelDx !== undefined || edge.labelDy !== undefined || edge.labelSegment !== undefined) {
     return null;
   }
@@ -2353,10 +2310,6 @@ function clearStraightAutomaticPlan(edge) {
   const end = anchor(to, defaultToSide(from, to));
   const aligned = Math.abs(start[0] - end[0]) < 0.0001 || Math.abs(start[1] - end[1]) < 0.0001;
   if (!aligned || !routeClearsUnrelatedNodes(edge, [start, end])) return null;
-  // Facing centres are only a cheap filter. Port selection, labels and route
-  // costs can still select a bent route; reserving that route first would let
-  // a long branch displace a shorter one. Preview the ordinary planner and
-  // reserve only its selected straight route, without registering obstacles.
   const hadSides = readableSideCache.has(edge);
   const previousSides = readableSideCache.get(edge);
   try {
@@ -2365,8 +2318,6 @@ function clearStraightAutomaticPlan(edge) {
     ));
     return plan.points.length === 2 ? plan : null;
   } catch (error) {
-    // A preview does not own layout feedback or failure diagnostics. Let the
-    // ordinary routing order establish them with its complete preceding scene.
     if (error instanceof WorkflowLayoutFeedback || Array.isArray(error?.archifyDiagnostics)) return null;
     throw error;
   } finally {
@@ -2377,8 +2328,6 @@ function clearStraightAutomaticPlan(edge) {
 
 function validateReadablePinnedGeometry() {
   if (workflow.schema_version !== 2) return;
-  // Reserve absolute geometry at contested nodes before automatic routing,
-  // independently of IDs. Unrelated routes retain their diagnostic ordering.
   for (const edge of workflow.edges) {
     if (!hasAbsoluteRoutePins(edge) || !nodes.has(edge.from) || !nodes.has(edge.to)) continue;
     if (!workflow.edges.some(other => !hasAbsoluteRoutePins(other)
@@ -2386,13 +2335,6 @@ function validateReadablePinnedGeometry() {
     validateReadableRouteControls(edge);
     pathFor(edge);
   }
-  // Reserve clear straight automatic routes before ID-ordered bending edges so
-  // a later edge cannot steal a corridor that already has one good straight path.
-  // Fix probes use the same reservation policy as public compilation. A
-  // verified labelAt replacement retains causal label-pin evidence even when
-  // deleting that pin lets automatic routing recreate its collision.
-  // Skip when any edge carries a relative/absolute label pin: straight-first
-  // would reorder corridors and scramble placed-label conflict evidence.
   const hasLabelPins = workflow.edges.some((edge) => (
     edge.labelAt !== undefined
     || edge.labelDx !== undefined
@@ -2408,10 +2350,7 @@ function validateReadablePinnedGeometry() {
       pathFor(edge, plan);
     }
   }
-  // Routing order feedback: an automatic edge that an earlier automatic edge
-  // forced into a shared corridor or crossing is planned first on a retry.
   for (const index of asArray(layoutFeedback.routeFirst)) {
-    // Diagnostics name source indexes; the canonical edge order differs.
     const edge = workflow.edges.find((candidate) => sourceIndexes.edges.get(candidate) === index);
     if (!edge || !nodes.has(edge.from) || !nodes.has(edge.to) || !independentAutomaticRoute(edge)) continue;
     pathFor(edge);
@@ -2691,7 +2630,6 @@ function validateReadablePinnedGeometry() {
 }
 
 function validateWorkflow() {
-  // Report edges by their authored index; the canonical order is internal.
   const authoredEdges = asArray(qualityResolvedWorkflow.edges);
   const problems = [];
   if (workflow.schema_version !== 1 && workflow.schema_version !== 2) {
@@ -3015,7 +2953,6 @@ function validateWorkflow() {
     if (legendY() + 18 > viewBox[1]) {
       problems.push(`Legend exceeds viewBox height ${viewBox[1]} — set meta.viewBox[1] to at least ${legendY() + 18}.`);
     }
-    // v1 only; see collectLabelCanvasOverflow in shared/geometry.mjs.
     problems.push(...cleanLabelCanvasContainmentProblems({
       labels: labelRects,
       viewBox,
@@ -3207,9 +3144,6 @@ function validateReadableInputsBeforeRouting() {
     }
     byLane.set(node.lane, [...(byLane.get(node.lane) || []), node]);
   }
-  // Every overlapping pair is reported at once. Failing on the first pair
-  // made an author who stacked two groups of nodes fix one, rerun, and only
-  // then learn about the other; the draft already contained both.
   const overlaps = [];
   for (const [lane, laneNodes] of byLane) {
     for (let left = 0; left < laneNodes.length; left += 1) {
@@ -3449,8 +3383,6 @@ function routeLabelClearsNodes(edge, points) {
   const [lx, ly] = workflowEdgeLabelPoint(edge, points);
   const width = workflowLabelWidth(edge.label);
   const rect = { x: lx - width / 2, y: ly - 10, width, height: 14 };
-  // The comparison shrinks the rect by two pixels, so only nodes inside the
-  // shrunk box can fail it.
   const queryBox = {
     minX: rect.x + 2, minY: rect.y + 2,
     maxX: rect.x + rect.width - 2, maxY: rect.y + rect.height - 2,
@@ -3483,8 +3415,6 @@ function labelRouteClearanceDeficit(edge, points, threshold = 8) {
     minX: candidateExtent.minX - threshold, minY: candidateExtent.minY - threshold,
     maxX: candidateExtent.maxX + threshold, maxY: candidateExtent.maxY + threshold,
   };
-  // Accumulate in the order the routes were registered, which is the order the
-  // previous full scan used, so the floating-point sum is identical.
   const items = obstacleGrid.query(queryBox)
     .filter((item) => item.kind === 'route' || item.kind === 'label')
     .sort((left, right) => left.sequence - right.sequence || (left.kind === right.kind ? 0 : left.kind === 'route' ? -1 : 1));
@@ -3558,14 +3488,12 @@ function routeClearsPlacedLabels(edge, points, evidence = null) {
     queryBox.maxY = Math.max(queryBox.maxY, candidateLabel.y + candidateLabel.height + 4);
   }
   for (const item of obstacleGrid.query(queryBox)) {
-    // A label may sit far from the route it annotates, so both boxes are queried.
     if (item.kind === 'label') {
       if (candidateLabel && rectsOverlap(candidateLabel, item.rect, -2)) {
         if (evidence) Object.assign(evidence, placedLabelConflictEvidence(edge, candidateLabel, item, 'label-label'));
         return false;
       }
       const rect = item.rect;
-      // Either axis further than the minimum clearance means no segment can reach it.
       if (Math.max(rect.x - candidateExtent.maxX, candidateExtent.minX - (rect.x + rect.width)) >= 4
         || Math.max(rect.y - candidateExtent.maxY, candidateExtent.minY - (rect.y + rect.height)) >= 4) continue;
       for (let index = 0; index < points.length - 1; index += 1) {
@@ -3611,7 +3539,6 @@ function routeClearsLegend(edge, points) {
   return true;
 }
 
-// Scene label obstacles are a pure function of the document and the layout.
 let cachedSceneLabelObstacles = null;
 function sceneLabelObstacles() {
   if (!cachedSceneLabelObstacles) {
@@ -3624,7 +3551,6 @@ function sceneLabelObstacles() {
 }
 
 function routeClearsSceneLabelObstacles(edge, points) {
-  // Asking for the cached list also publishes it to the grid.
   sceneLabelObstacles();
   const label = candidateLabelRect(edge, points);
   const extent = routeBounds(points);
@@ -3649,8 +3575,6 @@ function routeClearsSceneLabelObstacles(edge, points) {
   return true;
 }
 
-// Composition frames are pure as well; only a frame that reaches the candidate
-// can share a border line with it.
 let cachedCompositionFrames = null;
 function compositionFrames() {
   if (!cachedCompositionFrames) cachedCompositionFrames = workflowCompositionFrames();
@@ -3682,9 +3606,6 @@ function routeFitsCanvasOrigin(edge, points) {
   return routeExtentCoordinates(edge, points).every(([x, y]) => x >= 0 && y >= 0);
 }
 
-// One ordered contract for acceptance and the first rejection. Cheap and
-// selective checks run before expensive clearance work. Direct calls need no
-// dispatch table, callbacks or context objects, and never collect evidence.
 function readableCandidateRejection(edge, points, from, to, fromSide, toSide) {
   if (points.length < 2) return 'route endpoints';
   if (!orthogonalRoute(points)) return 'orthogonal non-zero segments';
@@ -3705,14 +3626,10 @@ function readableCandidateIsFeasible(edge, points, from, to, fromSide, toSide) {
   return readableCandidateRejection(edge, points, from, to, fromSide, toSide) === null;
 }
 
-// Inspect only a rejected preset. Keep successful routing and automatic
-// candidate enumeration on the short-circuit feasibility path above.
 function readablePresetRejection(edge, points, from, to, fromSide, toSide) {
   const invariant = readableCandidateRejection(edge, points, from, to, fromSide, toSide)
     ?? (!routeMatchesPresetFamily(edge.route, points, from, to) ? 'route preset compatibility' : undefined);
   if (invariant === 'edge-label node clearance') {
-    // A label move cannot repair a preset whose stroke also crosses a node.
-    // Keep the fast feasibility order, but report the obstructed route first.
     const collision = firstRouteNodeCollision(edge, points);
     if (collision) return { invariant: 'node clearance', ...collision };
   }
@@ -3829,9 +3746,6 @@ function routeInteractionMetrics(edge, points) {
   return { properCrossingCount, unrelatedBendContactCount, sharedCorridorPx, oppositeParallelDeficit };
 }
 
-// Prefer a clear existing track for long, close counterflow. This is only a
-// candidate preference: same-direction trunks and short endpoint runs stay
-// under the existing route contracts, and authored geometry is never edited.
 function longCounterflowDeficit(points, otherPoints) {
   const left = normalizeRoutePoints(points);
   const right = normalizeRoutePoints(otherPoints);
@@ -3864,8 +3778,6 @@ function automaticForwardReversePx(edge, points) {
   ), 0);
 }
 
-// Reserve only a measured, feasible horizontal arrival, not a future whole
-// route. This preference applies to automatic same-column upward rails only.
 const laterArrivalCache = new Map();
 function laterArrivalBlockCount(edge, points) {
   if (!independentAutomaticRoute(edge)
@@ -3882,8 +3794,6 @@ function laterArrivalBlockCount(edge, points) {
       return source && target && target.col === from.col && source.col !== target.col
         && target.cy > to.cy && target.cy < from.cy;
     });
-    // Skip crowded scenes entirely: no order-dependent first-eight choice,
-    // and at most eight prospective feasibility probes for this rail/scene.
     for (const incoming of eligible.length <= 8 ? eligible : []) {
       const source = nodes.get(incoming.from), target = nodes.get(incoming.to);
       const fromSide = source.cx < target.cx ? 'right' : 'left';
@@ -3953,8 +3863,6 @@ function readableCandidateCost(
     labelRouteClearanceDeficit: labelRouteClearanceDeficit(edge, points),
     oppositeParallelDeficit: interaction.oppositeParallelDeficit,
     interiorPreferred28Deficit,
-    // Keep bend count first for ordinary routes; avoid a many-fold outer trip
-    // solely to save a corner when the endpoints share a column.
     excessiveVerticalTravelPx: independentAutomaticRoute(edge) && from.col === to.col && from.cy !== to.cy
       ? Math.max(0, routeLength - 2 * Math.abs(to.cy - from.cy)) : 0,
     bendCount: Math.max(0, points.length - 2),
@@ -4010,15 +3918,12 @@ function readableAutomaticCandidateSet(
     { family: 'outside-right', via: corridorViaX(start, end, fromSide, toSide, outsideRight) },
     { family: 'top-corridor', via: corridorViaY(start, end, fromSide, toSide, topY) },
     { family: 'bottom-corridor', via: corridorViaY(start, end, fromSide, toSide, bottomY) },
-    // Offset tracks let several routes through one gap run side by side.
     ...[-12, 12, -24, 24].flatMap((offset) => [
       { family: 'lane-gap-corridor', via: corridorViaY(start, end, fromSide, toSide, laneGapY + offset) },
       { family: 'column-gap-corridor', via: corridorViaX(start, end, fromSide, toSide, midX + offset) },
     ]),
   ].map((candidate) => ({
     ...candidate,
-    // Failed-route diagnostics also inspect rejected candidates. Keep their
-    // complete geometry before filtering for feasible routes.
     points: joinRoutePoints(start, candidate.via, end),
   }));
   const candidates = rawCandidates.map((candidate, ordinal) => ({
@@ -4057,7 +3962,6 @@ function readableAutomaticVia(edge, from, to, start, end, fromSide, toSide) {
     const labelRect = candidateLabelRect(edge, currentPoints);
     let outsideRightMinX = outsideRight;
     if (labelRect) {
-      // Only obstacles whose box can reach the label rect can push the corridor.
       const labelQuery = {
         minX: labelRect.x - 4, minY: labelRect.y - 4,
         maxX: labelRect.x + labelRect.width + 4, maxY: labelRect.y + labelRect.height + 4,
@@ -4380,14 +4284,9 @@ function workflowEdgeLabelPoint(edge, points) {
   if (!edge.labelAt && !Number.isInteger(edge.labelSegment)
     && edge.labelDx === undefined && edge.labelDy === undefined
     && points.length === 2 && points[0][0] === points[1][0]) {
-    // Center implicit v2 vertical labels in the corridor. Authored offsets
-    // retain their existing source-relative anchor, including explicit zero.
     const x = points[0][0];
     let labelSide = 0;
     if (layoutFeedback.fanInLabelClearance && !preservesWorkflowAbsoluteGeometry(workflow)) {
-      // On a failed-route retry, leave the shared arrival side open. The
-      // label stays beside its own straight edge, with an 8px mask gap;
-      // normal node, route, label and frame checks still decide feasibility.
       const incoming = workflow.edges.filter(other => other !== edge && other.to === edge.to)
         .map(other => nodes.get(other.from)?.cx)
         .filter(value => Number.isFinite(value) && Math.abs(value - x) > 4);
@@ -4417,11 +4316,6 @@ function workflowEdgeLabelPoint(edge, points) {
     if (points[labelSegment][0] === points[labelSegment + 1][0]) point[1] += 10;
     return point;
   };
-  // The longest horizontal run is the preferred home, but a run shorter than
-  // its label pushes the label onto a node, and the planner then detours the
-  // whole edge to manufacture a longer run. When the preferred run is that
-  // short, use the next run that keeps the label clear of every node and
-  // inside one lane, off the lane dividers, before giving up on it.
   const width = workflowLabelWidth(edge.label);
   const clearOfNodes = ([lx, ly]) => {
     const rect = { x: lx - width / 2, y: ly - 10, width, height: 14 };
@@ -4538,9 +4432,6 @@ function automaticEndpointRepairs(edge, selected, from, to, naturalFromSide, nat
     const axis = side === 'left' || side === 'right' ? 1 : 0;
     const minimum = (axis ? node.y : node.x) + 16;
     const maximum = (axis ? node.y + node.height : node.x + node.width) - 16;
-    // Keep the side, its perpendicular stub, and the existing corner gutter.
-    // Small slides can separate source strokes or a source from an arrow even
-    // when the normal 12px port-spread step cannot fit on a 52px node side.
     const offsets = [-8, 8, -10, 10];
     if (narrowSlots) {
       const ownFootprint = (first ? 0.5 : 3.5) * strokeWidth(edge);
@@ -4594,9 +4485,6 @@ function automaticEndpointRepairs(edge, selected, from, to, naturalFromSide, nat
   return repairs;
 }
 
-// The fixed center/offset tracks can miss the open space beside a column.
-// Only expand a severe vertical detour: try at most 24 nearby node-side tracks,
-// preserving the existing feasibility, port and interaction checks.
 function readableInternalDetourPlans(edge, selected, from, to, naturalFromSide, naturalToSide) {
   if (!independentAutomaticRoute(edge) || from.col !== to.col) return [];
   const length = selected.points.slice(1).reduce((sum, point, index) => sum
@@ -4628,9 +4516,6 @@ function readableInternalDetourPlans(edge, selected, from, to, naturalFromSide, 
   return plans;
 }
 
-// Fixed offset tracks can miss a free corridor around several occupied rows.
-// Search only after the cheaper automatic plans still collide; pins retain
-// their existing paths. Four side pairs and explicit grid budgets bound work.
 function readableFreeSpacePlans(edge, selected, from, to, naturalFromSide, naturalToSide) {
   if (!independentAutomaticRoute(edge) || from.lane === to.lane
     || ['labelDx', 'labelDy', 'labelSegment', 'bias'].some(field => edge[field] !== undefined)
@@ -4673,8 +4558,6 @@ function readableFreeSpacePlans(edge, selected, from, to, naturalFromSide, natur
       start, end, points: selected.points, obstacles, fromSide, toSide,
       clearance: 0, endpointStubPx: 16, bendPenaltyPx: 24,
       maximumObstacleCount: 200, maximumGridNodes: 25600,
-      // Keep nearby coordinate candidates: coalescing can erase a whole gap.
-      // Workflow's feasibility check still rejects short or reversing segments.
       minimumSegmentPx: 0,
       accept(points) {
         if (!readableCandidateIsFeasible(edge, points, from, to, fromSide, toSide)) return false;
@@ -4707,9 +4590,6 @@ function readableAutomaticRoute(edge, from, to, primarySides, primaryPorts) {
   const plans = [];
   const feedback = [];
   let firstFailure = null;
-  // Spreading ports for provisional sides can offset an otherwise clear
-  // facing pair. Keep the aligned route in the same feasibility/cost contest.
-  // Error and return roles do not imply a detour when that corridor is clear.
   const alignedStart = automaticPortCandidates(edge, from, naturalFromSide, anchor(from, naturalFromSide), to)[0];
   const alignedEnd = automaticPortCandidates(edge, to, naturalToSide, anchor(to, naturalToSide), from)[0];
   const alignedPoints = [alignedStart, alignedEnd];
@@ -4828,9 +4708,6 @@ function readableAutomaticRoute(edge, from, to, primarySides, primaryPorts) {
 
   plans.sort((left, right) => compareCost(left.cost, right.cost));
   if (plans.length) {
-    // Before paying for a long outside detour, try the existing bounded port
-    // slides on up to four otherwise viable plans with a false bend junction.
-    // Pins never enter this repair; every slide keeps route and label checks.
     const touchingPlans = plans.filter(plan => plan.cost.unrelatedBendContactCount
       && !plan.cost.properCrossingCount).slice(0, 4);
     for (const plan of touchingPlans) {
@@ -4846,9 +4723,6 @@ function readableAutomaticRoute(edge, from, to, primarySides, primaryPorts) {
         && String(other.points[0]) === String(plan.points[0])
         && String(other.points.at(-1)) === String(plan.points.at(-1))
       )) === index).slice(0, 8) : [];
-    // A crowded fan-out can exhaust the fixed corridor coordinates even with
-    // distinct ports. Repair only interior segments of this automatic route;
-    // One pass over at most eight seeds and four offsets bounds the search.
     for (const selected of repairSeeds) {
       if (selected.cost.sharedCorridorPx === 0) continue;
       const alternatives = [];
@@ -4869,9 +4743,6 @@ function readableAutomaticRoute(edge, from, to, primarySides, primaryPorts) {
     }
     plans.push(...endpointRepairs);
     plans.sort((a, b) => compareCost(a.cost, b.cost));
-    // A corner repair can expose a usable port slot that the original route
-    // could not reach. Try at most four measured gaps per endpoint, retaining
-    // stroke/arrow footprints and every route/label feasibility check.
     if (plans[0].cost.sharedCorridorPx > 0) {
       plans.push(...automaticEndpointRepairs(edge, plans[0], from, to, naturalFromSide, naturalToSide, true));
       plans.sort((a, b) => compareCost(a.cost, b.cost));
@@ -5025,16 +4896,10 @@ function readableControlledRoute(edge, from, to) {
   candidates.sort((left, right) => compareCost(left.cost, right.cost));
   if (candidates.length) return candidates[0];
 
-  // Absolute geometry is authoritative even when it is invalid. Preserve the
-  // best endpoint-side inference so validation can diagnose the authored
-  // segment or preset that actually failed instead of silently falling back to
-  // default sides and changing the route's meaning.
   if (hasAbsoluteRoutePins) {
     return diagnosticCandidates[0] || materializedCandidates[0] || null;
   }
 
-  // Preset-only routes retain their dedicated typed conflict (and verified
-  // alternative search) when exhaustive side inference found no valid plan.
   const fallback = materializedCandidates[0];
   if (!fallback) return null;
   const fallbackVia = readablePresetVia(
@@ -5056,7 +4921,6 @@ function readableControlledRoute(edge, from, to) {
   };
 }
 
-// Registering a routed path also publishes it (and its label box) to the grid.
 let obstacleSequence = 0;
 function registerRouted(edge, routed) {
   pathCache.set(edge, routed);
@@ -5125,8 +4989,6 @@ function pathFor(edge, automaticPlan = null) {
   return registerRouted(edge, routed);
 }
 
-// The label rectangle follows from the routed path, which is fixed once it is
-// cached; keying on that object means a re-routed edge gets a fresh rectangle.
 const LABEL_RECT_CACHE = new WeakMap();
 
 function labelRectFor(edge, relationIndex) {
@@ -5326,8 +5188,6 @@ function renderPhase(phase) {
   const span = phaseSpan(phase);
   const accent = variantAccent(phase.variant);
   const [lineClass] = arrowClassMap[phase.variant || 'default'] || arrowClassMap.default;
-  // A hairline spans the phase's columns; only the label is masked, so the
-  // span itself stays visible.
   const labelW = Math.min(span.width - 12, workflowLabelWidth(phase.label) + 10);
   const x1 = span.x + 8;
   const x2 = span.x + span.width - 8;
@@ -5350,9 +5210,6 @@ function renderGroup(group, index) {
         <text x="${span.x + 10}" y="${labelY}" class="${textClass}" font-size="7" font-weight="600">${esc(group.label)}</text>`;
 }
 
-// Automatic showcase canvases stop sublabel shrinking at the desktop floor.
-// Standard and authored canvases retain the established text-fitting contract;
-// the preferred font remains the maximum supported by the fixed text rows.
 function readableSublabelMinimum() {
   const minimum = nodeTextFit.sublabelMinimum;
   if (workflow.schema_version !== 2 || resolvedQualityProfile !== 'showcase'
@@ -5428,8 +5285,6 @@ function renderNode(node) {
         </g>`;
 }
 
-// Rounded corners must leave every visible straight segment above the
-// artifact check's 8px floor, including short arrow attachment stubs.
 function roundedWorkflowPath(points) {
   let radius = 8;
   for (let index = 1; index < points.length; index += 1) {
@@ -5476,8 +5331,6 @@ function renderLegend() {
 }
 
 function renderSvg() {
-  // A renderer-sized canvas that would overflow the desktop page at full
-  // width reads at page width with vertical scroll, like a tall stack.
   const readerFit = workflow.schema_version === 2
     && !workflow.meta?.viewBox
     && ((hasVerticalStack(workflow) && asArray(layout.laneHeights).some((height) => height > 104))
@@ -5515,7 +5368,6 @@ ${workflow.edges.map(renderEdgeLabel).join('\n')}
 ${renderLegend()}
       </svg>`;
 }
-
 
 function hasCompleteMeasuredPlan() {
   if (nodes.size !== workflow.nodes.length || pathCache.size !== workflow.edges.length
@@ -5576,8 +5428,6 @@ function absoluteGeometrySizingDiagnostic() {
     const automaticWidth = automaticNodeWidth(authored);
     if (!node || !automaticWidth || automaticWidth <= node.width) return [];
     const problems = workflowNodeTextProblems(node, nodeTextFit);
-    // Report only intrinsic text failures that automatic sizing would resolve.
-    // Final-canvas readability still belongs to its later measured check.
     if (!problems.length || workflowNodeTextProblems({ ...node, width: automaticWidth }, nodeTextFit).length) return [];
     return [{
       node: node.id,
@@ -5611,7 +5461,6 @@ function absoluteGeometrySizingDiagnostic() {
     validateWorkflow();
     finalizeReadableViewBox();
     validateReadableNodeText();
-    // A rendering failure is not a measured validation rejection.
     measuredPlanReady = false;
     const svg = renderSvg();
     const receipt = measuredPlanReceipt(workflowDiagnostics, requiredViewBox);
@@ -5619,8 +5468,6 @@ function absoluteGeometrySizingDiagnostic() {
   } catch (error) {
     if (!Array.isArray(error?.archifyDiagnostics)) throw error;
     const diagnostics = error.archifyDiagnostics.map((diagnostic) => ({ ...diagnostic }));
-    // A route failure can hide the sizing side effect of a newly added pin.
-    // Supplement that failure without altering acceptance, geometry or fixes.
     const sizing = !measuredPlanReady && diagnostics.some(({ code }) => [
       'workflow/explicit-pin-conflict', 'workflow/route-preset-conflict', 'workflow/solver-budget-exhausted',
     ].includes(code)) ? absoluteGeometrySizingDiagnostic() : null;
@@ -5636,7 +5483,6 @@ function absoluteGeometrySizingDiagnostic() {
           };
         }
       } catch {
-        // Supplemental evidence must never replace the causal diagnostics.
       }
     }
     return failure;
@@ -5667,12 +5513,6 @@ function feedbackFailure(request) {
 const ROUTE_ORDER_CODES = new Set(['composition/ambiguous-corridor', 'composition/proper-crossing']);
 const MAX_ROUTE_ORDER_RETRIES = 3;
 
-// Automatic routes are planned in canonical order, each against those already
-// placed, so an earlier edge can take the only clear corridor of a later one
-// (a long cross-lane branch dropping between two same-lane neighbours). When
-// the readable result fails only because two automatic edges share a corridor
-// or cross, plan the later edge first and keep the retry only if it removes
-// errors; the document itself is never changed.
 function errorCount(result) {
   return result.ok ? 0 : result.diagnostics.filter((diagnostic) => diagnostic.severity !== 'warning').length;
 }
@@ -5685,7 +5525,6 @@ function routeOrderRetryIndex(result, layoutFeedback, workflow) {
     const indexes = [diagnostic.subject?.index, diagnostic.evidence?.otherRelationship?.index]
       .filter(Number.isInteger);
     if (indexes.length !== 2) continue;
-    // Diagnostic indexes identify the authored array, not routing priority.
     const later = indexes.sort((a, b) => compareWorkflowEdges(workflow.edges[a], workflow.edges[b])).at(-1);
     if (!tried.has(later)) return later;
   }
@@ -5732,9 +5571,6 @@ function compileWithRouteOrderFeedback(options) {
       if (error instanceof WorkflowLayoutFeedback) break;
       throw error;
     }
-    // Removing a crossing may expose several text-width errors on a wider
-    // canvas. Let the existing bounded sizing loop finish that automatic plan;
-    // counting errors alone would discard it before sizing could run.
     if (errorCount(current) < errorCount(best)
       || canRepairAutomaticSublabels(current, options)) best = current;
   }
@@ -5802,8 +5638,6 @@ function compileWithLayoutFeedback({ workflow, qualityProfile, sourceEvidence, d
 function compileWorkflowWithFeedback({ workflow, qualityProfile, sourceEvidence, discoverFixes = true } = {}) {
   const options = { workflow, qualityProfile, sourceEvidence, discoverFixes };
   let result = compileWithLayoutFeedback(options);
-  // Keep successful output and authored geometry exactly as before. Check the
-  // original migration policy before cloning, since its Symbol is not JSON.
   if (result.ok || workflow?.schema_version !== 2
     || (qualityProfile || workflow.meta?.quality_profile) !== 'showcase'
     || preservesWorkflowAbsoluteGeometry(workflow)) return result;
@@ -5811,11 +5645,6 @@ function compileWorkflowWithFeedback({ workflow, qualityProfile, sourceEvidence,
   let repairWorkflow;
   const widthOverrides = new Map();
   let minimumTick = 60;
-  // Each of the 6.1..8.0 minimum-font ticks can trigger at most one batch.
-  // Widths are fixed throughout a route/rank solver epoch; every new epoch
-  // starts with empty geometry feedback and measures its own final canvas.
-  // Only a complete measured receipt carries nodes; early diagnostic-only
-  // failures must never start sizing feedback.
   while (!result.ok && result.receipt?.contract === 'readable-v2'
     && Array.isArray(result.receipt.nodes)) {
     const errors = result.diagnostics.filter(({ severity }) => severity !== 'warning');
@@ -5859,8 +5688,6 @@ function addVerifiedCrossingRepair(result, options) {
   const groups = indexes.map(index => ['fromSide', 'toSide', 'route']
     .filter(field => workflow.edges[index][field] && workflow.edges[index][field] !== 'auto')
     .map(field => ({ index, field })));
-  // Try each complete set of optional side/preset constraints, then the pair.
-  // At most three full compiler probes; do not search every field combination.
   const seen = new Set();
   for (const removals of [...groups, groups.flat()]) {
     const key = JSON.stringify(removals);

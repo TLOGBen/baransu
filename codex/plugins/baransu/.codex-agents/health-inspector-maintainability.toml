@@ -1,7 +1,3 @@
-# Bundled Codex runtime definition generated from health-inspector-maintainability.md.
-# This file is package-local. The invoking skill passes its exact path
-# to a generic Codex subagent; plugins do not auto-register custom agents.
-
 name = "health-inspector-maintainability"
 description = "Judges whether a project has enough structure to stay maintainable under repeated AI coding sessions, reasoning only from health-collection script output. Dispatched by $baransu:health as an isolated inspector for deep audits."
 

@@ -1,7 +1,3 @@
-# Bundled Codex runtime definition generated from health-inspector-context.md.
-# This file is package-local. The invoking skill passes its exact path
-# to a generic Codex subagent; plugins do not auto-register custom agents.
-
 name = "health-inspector-context"
 description = "Inspects the context layer (AGENTS.md / rules / skills / MCP cost), skill security and provenance, and context effectiveness from collected health data. Dispatched by $baransu:health as an isolated inspector."
 

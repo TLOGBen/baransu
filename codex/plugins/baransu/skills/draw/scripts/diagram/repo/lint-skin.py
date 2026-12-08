@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Lint NEW and CHANGED diagram examples against the current visual skin.
-
-Pre-2.0 examples may legitimately fail because they were built against an older
-skin. Use ``--all --baseline`` to skip those documented legacy files.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -17,8 +11,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 STYLE_GUIDE = ROOT / "references/diagram/style-guide.md"
 ASSET_DIR = ROOT / "assets/diagram"
 BASELINE = ROOT / "scripts/lint-skin-baseline.txt"
@@ -83,14 +76,10 @@ ALLOWED_FONTS = {
 }
 CSS_FONT_KEYWORDS = {"inherit", "initial", "revert", "revert-layer", "unset"}
 
-
 def normalized_controller(body):
-    """Return a platform-stable representation of an inline controller."""
     return body.replace("\r\n", "\n").replace("\r", "\n").strip()
 
-
 def canonical_controller_digest():
-    """Hash the one reviewed controller shipped by the motion template."""
     source = MOTION_TEMPLATE.read_text(encoding="utf-8")
     blocks = list(SCRIPT_BLOCK_RE.finditer(source))
     if len(blocks) != 1:
@@ -98,9 +87,7 @@ def canonical_controller_digest():
     body = normalized_controller(blocks[0].group("body"))
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
-
 def google_fonts_families(url):
-    """Return exact families from an approved Google Fonts css2 stylesheet."""
     try:
         parsed = urlparse(url)
         port = parsed.port
@@ -122,9 +109,7 @@ def google_fonts_families(url):
             families.add(family.casefold())
     return families
 
-
 class ResourceParser(HTMLParser):
-    """Collect remote resource dependencies without executing the document."""
 
     RESOURCE_ATTRS = {
         "base": ("href",),
@@ -190,9 +175,7 @@ class ResourceParser(HTMLParser):
                 else:
                     self.remote.append((line, tag, attr, candidate))
 
-
 def style_guide_families():
-    """Read only the Family cells in the style guide's Typography table."""
     markdown = STYLE_GUIDE.read_text(encoding="utf-8")
     match = re.search(
         r"^## Typography\s*$.*?^\| Role \| Family \|.*?\n(?P<rows>.*?)(?=^### |^## |\Z)",
@@ -214,7 +197,6 @@ def style_guide_families():
                 families.add(family.casefold())
     return families
 
-
 @dataclass
 class SvgTextElement:
     tag: str
@@ -222,7 +204,6 @@ class SvgTextElement:
     line: int
     offset: int
     text: list[str] = field(default_factory=list)
-
 
 @dataclass
 class SvgElement:
@@ -236,14 +217,7 @@ class SvgElement:
     titles: list[SvgTextElement] = field(default_factory=list)
     descriptions: list[SvgTextElement] = field(default_factory=list)
 
-
 class AccessibleSvgParser(HTMLParser):
-    """Collect accessible-name data without rendering or executing HTML.
-
-    Trust boundary: input files are untrusted source text. ``HTMLParser`` only
-    tokenizes that text; this linter never evaluates scripts, fetches URLs, or
-    opens referenced resources.
-    """
 
     def __init__(self, text):
         super().__init__(convert_charrefs=True)
@@ -330,7 +304,6 @@ class AccessibleSvgParser(HTMLParser):
         for element in self.open_text:
             element.text.append(data)
 
-
 def lint_accessible_svgs(text, expected_slug, allow_template_placeholders=False):
     parser = AccessibleSvgParser(text)
     parser.feed(text)
@@ -361,7 +334,7 @@ def lint_accessible_svgs(text, expected_slug, allow_template_placeholders=False)
         if (svg.attrs.get("role") or "").casefold() != "img":
             add(svg.line, svg.offset, 'diagram <svg> must carry role="img"')
 
-        viewbox = svg.attrs.get("viewbox")  # HTMLParser lowercases all attribute names
+        viewbox = svg.attrs.get("viewbox")
         if not viewbox:
             add(svg.line, svg.offset, "diagram <svg> must have a viewBox attribute")
         else:
@@ -487,16 +460,13 @@ def lint_accessible_svgs(text, expected_slug, allow_template_placeholders=False)
 
     return findings
 
-
 def normalize_hex(value):
     value = value.lower()
     if len(value) == 4:
         return "#" + "".join(character * 2 for character in value[1:])
     return value
 
-
 def table_hexes(markdown, heading):
-    """Return hex colors from the first Markdown table after *heading*."""
     start = markdown.find(heading)
     if start < 0:
         raise ValueError(f"missing {heading!r} in {STYLE_GUIDE}")
@@ -510,7 +480,6 @@ def table_hexes(markdown, heading):
         elif table_started:
             break
     return colors
-
 
 def allowed_colors():
     markdown = STYLE_GUIDE.read_text(encoding="utf-8")
@@ -528,10 +497,8 @@ def allowed_colors():
             )
     return colors, rgb_triplets
 
-
 def line_number(text, offset):
     return text.count("\n", 0, offset) + 1
-
 
 def display_path(path):
     try:
@@ -539,10 +506,8 @@ def display_path(path):
     except ValueError:
         return str(path)
 
-
 def diagram_slug(path):
     return path.stem.removeprefix("example-")
-
 
 def named_families(value, allowed_fonts):
     families = []
@@ -554,7 +519,6 @@ def named_families(value, allowed_fonts):
         if lowered not in allowed_fonts:
             families.append(family)
     return families
-
 
 def lint_text(
     text, colors, rgb_triplets, expected_slug, allow_template_placeholders=False
@@ -696,7 +660,6 @@ def lint_text(
     findings.sort(key=lambda finding: (finding[0], finding[1], finding[2]))
     return findings
 
-
 def load_baseline():
     if not BASELINE.exists():
         return set()
@@ -705,7 +668,6 @@ def load_baseline():
         for line in BASELINE.read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     }
-
 
 def parse_args():
     parser = argparse.ArgumentParser(
@@ -729,7 +691,6 @@ def parse_args():
     if args.all == bool(args.files):
         parser.error("provide either file arguments or --all")
     return args
-
 
 def main():
     args = parse_args()
@@ -784,7 +745,6 @@ def main():
         f"{total_findings} finding(s)."
     )
     return 1 if total_findings else 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

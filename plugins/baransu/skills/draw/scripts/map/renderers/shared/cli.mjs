@@ -24,11 +24,6 @@ import { prepareDiagramBrandMarks } from './brand-marks.mjs';
 const outputPathGuards = new Map();
 let renderCandidateSequence = 0;
 
-// meta.locale is renderer-owned Viewer UI, not authored content. Each message
-// resolves as: valid meta.translations value → bundled catalog enrolled in
-// locales/manifest.json → English (see i18n.mjs). Every fallback is disclosed
-// by human renderers on stderr. Diagnostic JSON mode records warnings without
-// mixing text into failure receipts; validate/deliver disclose them publicly.
 function applyLocaleTranslations(diagramType, diagram) {
   const locale = diagram.meta?.locale;
   if (!locale) return;
@@ -41,12 +36,7 @@ function applyLocaleTranslations(diagramType, diagram) {
   }
 }
 
-// Common CLI head: node render-<type>.mjs [input.json] [output.html]
-// Keep this synchronous because callers also use it to establish the guarded
-// output path before testing a last-moment filesystem alias change.
 export function loadDiagram({ rendererDir, diagramType, defaultExample, argv = process.argv }) {
-  // Compilers also import this module for SVG helpers. Only CLI execution
-  // should install a process-level handler, before reading or validating input.
   installRendererDiagnosticBoundary();
   const skillRoot = path.resolve(rendererDir, '../..');
   const inputPath = path.resolve(argv[2] || path.join(skillRoot, 'examples', defaultExample));
@@ -101,9 +91,6 @@ export function loadDiagram({ rendererDir, diagramType, defaultExample, argv = p
   return { diagram, template, outPath, sourceEvidence };
 }
 
-// Brand URL capture is the only asynchronous authoring step. Typed renderers
-// opt into it through this wrapper without changing loadDiagram's long-lived
-// synchronous safety contract.
 export async function loadDiagramWithBrandMarks(options) {
   const loaded = loadDiagram(options);
   await prepareDiagramBrandMarks(options.diagramType, loaded.diagram);
@@ -183,9 +170,6 @@ function stageRenderedHtml(outputPath, html, mode) {
       try {
         metadata = fs.fstatSync(descriptor, { bigint: true });
       } catch (error) {
-        // A transient first inspection failure must not strand the exclusive
-        // candidate. A successful retry binds cleanup to the still-open file;
-        // if both inspections fail, preserving the unknown entry is safer.
         try {
           const retry = fs.fstatSync(descriptor, { bigint: true });
           if (retry.isFile() && retry.ino !== 0n) {
@@ -199,9 +183,6 @@ function stageRenderedHtml(outputPath, html, mode) {
       }
       identity = { device: metadata.dev, inode: metadata.ino };
       fs.writeFileSync(descriptor, html);
-      // Creation modes are filtered through the process umask. An atomic
-      // replacement must retain the exact permissions of an existing target,
-      // while a brand-new target should keep normal umask behavior.
       if (mode !== null) fs.fchmodSync(descriptor, mode);
       fs.closeSync(descriptor);
       descriptor = undefined;
@@ -229,7 +210,6 @@ function stageRenderedHtml(outputPath, html, mode) {
   throw error;
 }
 
-// Common CLI tail: fill the template and write the standalone HTML file.
 export function writeDiagram({ outPath, template, diagramType, meta, svg, cards, sourceEvidence = null }) {
   if (!START_TYPES.has(diagramType)) throw new Error(`writeDiagram: unknown diagram type ${JSON.stringify(diagramType)}`);
   const outputGuard = outputPathGuards.get(outPath);
@@ -257,9 +237,6 @@ export function writeDiagram({ outPath, template, diagramType, meta, svg, cards,
       outputCapture.mode,
     ));
 
-    // The renderer may spend substantial time building HTML after loadDiagram
-    // establishes the guard. Re-run it after staging so a last-moment alias
-    // cannot redirect the commit onto an input file.
     if (outputGuard) resolveOutputPath(outputGuard);
     const candidateCapture = captureRegularFileBinding(candidatePath, {
       subject: 'candidate',
@@ -324,10 +301,6 @@ const RELATIONSHIP_COLLECTIONS = {
   class: 'relationships',
 };
 
-// Relationship IDs are optional for backwards compatibility, but once an
-// author supplies one it becomes the durable identity used by viewer links.
-// Keep uniqueness enforcement in the shared zero-install path so every typed
-// renderer fails the same way even when development dependencies are absent.
 export function validateRelationshipIds(diagramType, diagram) {
   const collection = RELATIONSHIP_COLLECTIONS[diagramType];
   const relationships = collection && Array.isArray(diagram[collection]) ? diagram[collection] : [];
@@ -350,15 +323,11 @@ export function validateRelationshipIds(diagramType, diagram) {
   }
 }
 
-// Share relationship-ID semantic checks between the loader
-// and workflow compiler without performing filesystem operations (see #429).
 export function validateCrossCollectionContracts(diagramType, diagram) {
   validateRelationshipIds(diagramType, diagram);
 }
 
-// Accessible name for the generated diagram SVG.
 export function svgRootAttrs(meta, explicitQualityProfile) {
-  // Motion is a Viewer capability for every diagram; Live/Still controls playback.
   const animation = ' data-animation="trace"';
   const preset = ` data-preset="${esc(meta.visual_preset || 'classic')}"`;
   const engineeringProfile = meta.engineering_profile
@@ -370,25 +339,16 @@ export function svgRootAttrs(meta, explicitQualityProfile) {
   return `role="img" lang="${esc(resolveLocale(meta.locale))}" aria-labelledby="archify-diagram-title archify-diagram-description"${animation}${preset}${engineeringProfile} data-quality-profile="${esc(qualityProfile)}"${advisory}`;
 }
 
-// Keep the accessible name inside the SVG so it survives standalone SVG
-// export and embedding. The fixed IDs are deterministic because an Archify
-// artifact intentionally contains one primary diagram SVG.
 export function svgAccessibleText(meta, kind) {
   const description = meta.subtitle || translateMessage(meta.locale, `diagram.description.${kind}`);
   return `        <title id="archify-diagram-title">${esc(meta.title)}</title>\n        <desc id="archify-diagram-description">${esc(description)}</desc>`;
 }
 
 export function animateAttr(meta, kind, step) {
-  // Ambient trace must finish inside the fixed six-second WebM capture. The
-  // cap affects visual delay only; authored order and semantic identity stay
-  // untouched in the JSON, DOM, and relationship contracts.
   const safeStep = Number.isFinite(step) && step >= 0 ? Math.min(12, Math.floor(step)) : 0;
   return ` data-animate="${kind}" style="--step:${safeStep}"`;
 }
 
-// Stable semantic hooks for the standalone HTML explorer. IDs already pass
-// the schema's conservative identifier pattern; escape again at the markup
-// boundary so these helpers remain safe if that contract expands later.
 export function focusNodeAttrs(id, label, metadata = {}, locale) {
   const optional = [
     ['data-node-kind', metadata.kind],
@@ -411,8 +371,6 @@ export function focusNodeAttrs(id, label, metadata = {}, locale) {
   return `id="node-${esc(id)}" data-node-id="${esc(id)}" data-node-label="${esc(label)}" tabindex="0" role="button" aria-label="${esc(aria)}" aria-pressed="false"${optional}`;
 }
 
-// Native SVG titles preserve a compact details-on-demand fallback when the
-// canonical SVG is embedded inline outside the full Archify viewer.
 export function focusNodeTitle(label, metadata = {}) {
   const parts = [label, metadata.sublabel, metadata.context, metadata.tag, metadata.brand]
     .filter((value) => value !== undefined && value !== null && String(value).trim() !== '');

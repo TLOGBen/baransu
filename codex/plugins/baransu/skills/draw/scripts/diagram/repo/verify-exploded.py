@@ -1,25 +1,4 @@
 #!/usr/bin/env python3
-"""Verify exploded axonometric diagrams against the geometry they declare.
-
-Each part carries its model box (``data-rect``, ``data-z``, ``data-t``,
-``data-level``) and the figure carries its drawing origin and gap. This
-checker reprojects every part with iso(x, y, z) = [x - y, (x + y) / 2 - z]
-and fails when the drawing and the declaration disagree:
-
-- a silhouette vertex or corner arc off the projection of its declared box;
-- a level that does not share one z, a bottom level off z = 0, unequal gaps,
-  or a gap under max(0.5 x top-face height, 3 x thickest non-container part);
-- a leader that is not horizontal, does not start at its part's right
-  extreme, or crosses another part; labels outside one column, closer than
-  36px, or longer than two words;
-- more than one focal part, a trace line that is not vertical and dashed, an
-  SVG or CSS transform anywhere in the figure, a part with two labels, or an
-  animated part whose lift is not its exploded z minus its closed z.
-
-    python3 scripts/verify-exploded.py --all
-    python3 scripts/verify-exploded.py assets/diagram/example-exploded.html
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -29,18 +8,15 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSETS = ROOT / "assets/diagram"
 TOL = 0.05
 LABEL_PITCH = 36
 NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
-# Scan declaration boundaries before decoding escapes: escaped punctuation,
-# strings, comments and nested custom-property blocks do not delimit CSS.
 CSS_ESCAPE_RE = re.compile(r"\\(?:[0-9a-fA-F]{1,6}(?:\r\n|[ \t\r\n\f])?|[^\r\n\f])")
 STYLE_TRANSFORM_RE = re.compile(
     r"(?:-(?:webkit|moz|ms|o)-)?transform|translate|rotate|scale", re.IGNORECASE
 )
-
 
 def decode_css_escape(match: re.Match) -> str:
     token = match.group()[1:]
@@ -48,7 +24,6 @@ def decode_css_escape(match: re.Match) -> str:
         return token
     value = int(token.strip(), 16)
     return chr(value) if 0 < value <= 0x10ffff and not 0xd800 <= value <= 0xdfff else "\ufffd"
-
 
 def style_declares_transform(style: str) -> bool:
     nesting = []
@@ -73,7 +48,7 @@ def style_declares_transform(style: str) -> bool:
         if char in "\"'":
             quote = char
             if not in_value:
-                property_text.append(char)  # A string cannot be a property name.
+                property_text.append(char)
             index += 1
             while index < len(style):
                 if style[index] == "\\":
@@ -102,7 +77,6 @@ def style_declares_transform(style: str) -> bool:
         index += 1
     return False
 
-
 class Element:
     def __init__(self, tag, attrs, parent):
         self.tag, self.attrs, self.parent = tag, attrs, parent
@@ -120,13 +94,11 @@ class Element:
             yield child
             yield from child.walk()
 
-
 def first_attributes(attrs):
     result = {}
     for name, value in attrs:
         result.setdefault(name, value if value is not None else "")
     return result
-
 
 class Tree(HTMLParser):
     VOID = {"path", "line", "circle", "rect", "polygon", "ellipse", "meta", "link", "br", "img", "input", "stop"}
@@ -154,9 +126,6 @@ class Tree(HTMLParser):
             self.cur = node.parent
 
     def handle_data(self, data):
-        # A label's visible name includes inline tspan descendants, in source
-        # order, as well as text before and after them. <title> and <desc> are
-        # never drawn, so their text stays out of the label.
         self.cur.text += data
         if self.cur.tag in ("title", "desc"):
             return
@@ -166,14 +135,9 @@ class Tree(HTMLParser):
             if ancestor.tag == "text":
                 ancestor.text += data
 
-
-# ---------------------------------------------------------------- projection (independent of the builder)
-
-
 def corners(r):
     x0, y0, x1, y1, rad = r
     return [(x1 - rad, y1 - rad), (x0 + rad, y1 - rad), (x0 + rad, y0 + rad), (x1 - rad, y0 + rad)]
-
 
 def outline_point(origin, r, theta, z, k=None):
     k = int(math.floor(theta / 90)) % 4 if k is None else k
@@ -182,9 +146,7 @@ def outline_point(origin, r, theta, z, k=None):
     x, y = cx + r[4] * math.cos(t), cy + r[4] * math.sin(t)
     return (origin[0] + x - y, origin[1] + (x + y) / 2 - z)
 
-
 def walk_points(origin, r, a, b, z):
-    """Endpoints of each edge and quarter arc between outline angles a and b."""
     pts, arcs = [], []
     rising = b > a
     th = a
@@ -200,7 +162,6 @@ def walk_points(origin, r, a, b, z):
             arcs.append(False)
     return pts, arcs
 
-
 def expected_silhouette(origin, r, z0, z1):
     pts = [outline_point(origin, r, 135, z1)]
     arcs = [False]
@@ -214,15 +175,12 @@ def expected_silhouette(origin, r, z0, z1):
     arcs += a
     return pts, arcs
 
-
 def silhouette_poly(origin, r, z0, z1, n=24):
     poly = [outline_point(origin, r, 135 + 180 * i / n, z1) for i in range(n + 1)]
     poly += [outline_point(origin, r, -45 + 180 * i / n, z0) for i in range(n + 1)]
     return poly
 
-
 def parse_path(d):
-    """Return (endpoints, is_arc, arcs as (rx, ry, rotation, large-arc, sweep)) for an absolute M/L/A/Z path."""
     token_re = re.compile(r"[MLAZ]|[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?")
     tokens = []
     end = 0
@@ -260,7 +218,6 @@ def parse_path(d):
             raise ValueError(f"unsupported path token {cmd!r}")
     return pts, arcs, radii
 
-
 def crosses(y, xa, xb, poly):
     xs = []
     for i in range(len(poly)):
@@ -270,17 +227,12 @@ def crosses(y, xa, xb, poly):
     xs.sort()
     return any(xs[i] < xb and xs[i + 1] > xa for i in range(0, len(xs) - 1, 2))
 
-
 def num(value, what, errors):
     try:
         return float(value)
     except (TypeError, ValueError):
         errors.append(f"{what} is not a number: {value!r}")
         return None
-
-
-# ---------------------------------------------------------------- checks
-
 
 def verify_source(source: str, name: str) -> list[str]:
     errors: list[str] = []
@@ -320,7 +272,6 @@ def verify_source(source: str, name: str) -> list[str]:
         errors.append(f"{name}: an exploded view needs at least two parts; found {len(parts)}")
         return errors
 
-    # 1. Every silhouette is the projection of its declared box.
     for p in parts:
         sil = next((c for c in p["el"].walk() if c.tag == "path" and c.attrs.get("data-role") == "silhouette"), None)
         if sil is None:
@@ -344,14 +295,10 @@ def verify_source(source: str, name: str) -> list[str]:
             if abs(rx - r * math.sqrt(2)) > TOL or abs(ry - r / math.sqrt(2)) > TOL:
                 errors.append(f"{name}: part {p['key']!r} corner arc {rx:g}x{ry:g} is not the 2:1 ellipse of radius {r:g} ({r * math.sqrt(2):.2f}x{r / math.sqrt(2):.2f})")
                 break
-            # Both silhouette walks run clockwise on screen through quarter corners, so every
-            # arc is unrotated, short, and sweeps positive. A flipped flag bends the corner
-            # inward while its endpoints and radii still match.
             if rotation != 0 or large != 0 or sweep != 1:
                 errors.append(f"{name}: part {p['key']!r} corner arc flags are rotation {rotation:g}, large-arc {large:g}, sweep {sweep:g}; a projected corner is 0 0 1")
                 break
 
-    # 2. Levels, equal gaps, the gap floor, and the bottom staying put.
     levels: dict[int, list[dict]] = {}
     for p in parts:
         levels.setdefault(p["level"], []).append(p)
@@ -375,7 +322,6 @@ def verify_source(source: str, name: str) -> list[str]:
     if gap + TOL < floor:
         errors.append(f"{name}: gap {gap:g} is under max(0.5 x top-face height, 3 x thickness) = {floor:g}")
 
-    # 3. Labels: exactly one per part, one column, horizontal leaders from each part's right extreme.
     labels = {}
     part_names = {p["name"] for p in parts}
     for el in fig.walk():
@@ -423,12 +369,10 @@ def verify_source(source: str, name: str) -> list[str]:
         if yb - ya < LABEL_PITCH - TOL:
             errors.append(f"{name}: labels {na!r} and {nb!r} are {yb - ya:.1f}px apart; the minimum is {LABEL_PITCH}")
 
-    # 4. One focal part at most.
     focal = [p["key"] for p in parts if p["focal"]]
     if len(focal) > 1:
         errors.append(f"{name}: {len(focal)} focal parts {focal}; the accent goes on one")
 
-    # 5. Trace lines run straight up and are dashed.
     for el in fig.walk():
         if el.tag == "line" and el.attrs.get("data-role") == "trace":
             if abs(float(el.attrs.get("x1", "nan")) - float(el.attrs.get("x2", "nan"))) > TOL:
@@ -436,7 +380,6 @@ def verify_source(source: str, name: str) -> list[str]:
             if not el.attrs.get("stroke-dasharray"):
                 errors.append(f"{name}: trace line must be dashed")
 
-    # 6. Geometry comes from coordinates alone: no SVG or CSS transform in the figure.
     for el in [fig, *fig.walk()]:
         if "transform" in el.attrs:
             errors.append(f"{name}: <{el.tag}> carries transform={el.attrs['transform']!r}; position comes from projected coordinates")
@@ -444,7 +387,6 @@ def verify_source(source: str, name: str) -> list[str]:
         if style_declares_transform(style):
             errors.append(f"{name}: <{el.tag}> carries style={style!r}; a CSS transform moves projected geometry")
 
-    # 7. Animated parts lift by exactly their explode distance.
     for p in parts:
         style = p["el"].attrs.get("style", "")
         if "data-motion-item" in p["el"].attrs:
@@ -462,14 +404,12 @@ def verify_source(source: str, name: str) -> list[str]:
             errors.append(f"{name}: static part {p['key']!r} carries a style attribute; position comes from geometry")
     return errors
 
-
 def verify(path: Path) -> list[str]:
     try:
         display = path.resolve().relative_to(ROOT).as_posix()
     except ValueError:
         display = str(path)
     return verify_source(path.read_text(encoding="utf-8"), display)
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify exploded axonometric geometry.")
@@ -489,7 +429,6 @@ def main() -> int:
         return 1
     print(f"OK exploded axonometric: {len(files)} file(s) match their declared geometry")
     return 0
-
 
 if __name__ == "__main__":
     for _stream in (sys.stdout, sys.stderr):

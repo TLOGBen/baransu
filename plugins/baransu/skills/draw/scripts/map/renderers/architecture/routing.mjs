@@ -1,7 +1,3 @@
-// Internal architecture router shared by rendering and geometry inspection.
-// Create a new router when measured boxes or connections change: port spreading
-// is computed once and route results are cached for this scene.
-
 import {
   segmentIntersectsRect,
   anchor,
@@ -23,55 +19,6 @@ import {
 } from '../shared/geometry.mjs';
 import { shortestOrthogonalGridRoute } from '../shared/route-quality.mjs';
 
-/**
- * Router bound to one set of measured component boxes.
- *
- * @param {Map<string, {x,y,width,height,cx,cy}>} components measured boxes by id
- * @param {Array<object>} connections the connection list to spread ports across
- * @param {object} [options]
- * @param {Array<{x,y,width,height,radius?}>} [options.frames] structural frames
- *   (boundaries) whose borders an automatic route may cross but never follow
- * @param {number} [options.interiorSegmentPx] showcase floor for interior segments
- * @param {number} [options.microSegmentPx] floor for any segment
- * @param {(conn: object, points: number[][], context: {routes: number[][][], labels: object[]}) => object|null} [options.labelRectFor]
- *   default label rect of a routed relationship given the routes and label
- *   rects resolved so far; later automatic routes keep clear of it so a dense
- *   fan-out does not leave the label nowhere to go
- * @param {(conn: object, endpoint: 'source'|'target') => string|undefined} [options.sideFor]
- *   endpoint side of a relationship whose author did not pin one, for a type
- *   that reads its layout on a different axis than architecture's row fan-out;
- *   an endpoint this hook leaves undefined keeps the shared inference
- * @param {number} [options.maxPortSpacing] widest spacing the automatic port
- *   spread may use on a shared side; a type whose endpoint glyphs are taller
- *   than the default raises this so two symbols never draw over each other
- * @param {(context: {conn: object, from: object, to: object, start: number[], end: number[], fromSide: string, toSide: string}) => number[][][]} [options.preferredCandidates]
- *   candidate families tried before the shared ones, so a type-owned corridor
- *   (a bundled trunk, a dedicated lane) wins over the generic midpoint
- * @param {boolean} [options.crossingFreeGridFirst = false] before the obstacle
- *   grid search that may cross earlier routes, try one that treats every
- *   unrelated resolved route as a wall. A type whose showcase gate rejects any
- *   proper crossing (erd) opts in so a later relationship takes a clear detour
- *   instead of the shorter crossing the gate would refuse.
- * @param {number} [options.componentGapPx = 0] when positive, the obstacle
- *   grid first keeps a route this far from every component it merely passes
- *   (its own endpoints stay at the 2-unit clearance) and falls back to the
- *   tight search only when no spaced route is accepted, so a detour does not
- *   run along a neighbouring box edge 3 units away from its border.
- * @param {number} [options.minimumTerminalSegmentPx = 0] shortest first and
- *   last segment any automatic route may have, applied even with
- *   compositionFloors off: a type that rounds its corners when drawing needs
- *   the end segment to outlast the corner radius plus the micro-segment floor.
- * @param {boolean} [options.compositionFloors = true] hold every automatic
- *   route to the rhythm floors the showcase gate enforces, so the planner never
- *   accepts a route the gate will reject. A type that draws a route differently
- *   from its logical points (the erd renderer removes the bundled trunk stretch
- *   from each branch and draws the bus as one path) turns this off: the floors
- *   describe a route drawn exactly as planned, and that type answers for the
- *   drawn result at its own gate instead.
- * @param {number} [options.readabilityBottomMargin = 0] extra vertical room for
- *   the bounded readability sweep on an intrinsic-height canvas. Width and
- *   authored geometry stay fixed; fixed canvases leave this at zero.
- */
 export function createRouter(components, connections = [], {
   frames = [],
   interiorSegmentPx = 16,
@@ -90,7 +37,6 @@ export function createRouter(components, connections = [], {
 } = {}) {
   const frameBorders = frames.flatMap((frame) => frameBorderSegments(frame));
   const LABEL_CLEARANCE = 4;
-  // Labels of already-routed relationships, reserved while planning the rest.
   let reservedLabels = [];
   let honourReservedLabels = true;
   let allowGridSearch = true;
@@ -108,8 +54,6 @@ export function createRouter(components, connections = [], {
     return true;
   }
 
-  // The grid search adds its own 2px component clearance; pre-expand so a
-  // reserved label keeps the same 4px clearance the placement pass demands.
   function reservedLabelObstacles(gridClearance) {
     if (!honourReservedLabels) return [];
     const grow = LABEL_CLEARANCE - gridClearance;
@@ -121,9 +65,6 @@ export function createRouter(components, connections = [], {
     }));
   }
 
-  // Automatic routes are held to the same composition floors the showcase
-  // gate enforces afterwards. Accepting a route here that the gate rejects
-  // only hands the author a hand-routing repair the planner could have made.
   function routeMeetsCompositionFloors(points) {
     if (minimumTerminalSegmentPx > 0 && points.length > 2) {
       const span = (a, b) => Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
@@ -160,11 +101,7 @@ export function createRouter(components, connections = [], {
     gridAttempts: [],
   };
 
-  // ---- Connection routing ------------------------------------------------------
   const gridComponentGaps = componentGapPx > 0 ? [componentGapPx, 0] : [0];
-  // The spaced search is a readability preference, so its route must also be
-  // clean as drawn: full rhythm floors (even for a type that turns them off)
-  // and terminal segments long enough for a rounded corner and an end marker.
   function spacedRouteIsClean(points, gap) {
     if (gap === 0) return true;
     const terminal = (a, b) => Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
@@ -285,8 +222,6 @@ export function createRouter(components, connections = [], {
   }
 
   function routeOverlapsResolved(conn, points, resolvedRoutes) {
-    // A common destination does not make two independently labelled routes a
-    // bus. Keep their corridors distinct too; explicit routes bypass planning.
     for (const entry of resolvedRoutes) {
       if (relationshipsShareEndpoint(conn, entry.conn)
           && (!distinctAutomaticPorts || hasAuthoredRouteGeometry(entry.conn) || entry.conn.labelAt || conn.labelAt)) continue;
@@ -332,9 +267,6 @@ export function createRouter(components, connections = [], {
     const verticalSides = new Set(['top', 'bottom']);
     const horizontalSides = new Set(['left', 'right']);
 
-    // Port spreading can leave parallel-side anchors only a few pixels apart.
-    // Route through a bounded outside channel so we keep both endpoint normals
-    // without introducing a tiny, noisy connector between the two stubs.
     if (verticalSides.has(fromSide) && verticalSides.has(toSide)
         && Math.abs(start[0] - end[0]) < minimumBridge) {
       for (const channelX of [
@@ -385,8 +317,6 @@ export function createRouter(components, connections = [], {
     });
   }
 
-  // A reciprocal pair is repaired jointly after planning, so crossings that
-  // involve it are not final yet; keep the established first choice there.
   const reciprocal = (conn) => connections.some((other) => other.from === conn.to && other.to === conn.from);
   function siblingCrossings(conn, points, resolvedRoutes) {
     if (reciprocal(conn)) return 0;
@@ -408,11 +338,6 @@ export function createRouter(components, connections = [], {
       }
       case 'auto':
       default: {
-        // A caller may own the corridor for relationships that would otherwise
-        // share one channel. Preferred candidates are tried before the shared
-        // families, so a declared trunk or lane wins over the generic midpoint;
-        // a candidate that violates the endpoint contract or an obstacle is
-        // skipped and the historical order below still applies.
         if (preferredCandidates) {
           for (const candidate of preferredCandidates({ conn, from, to, start, end, fromSide, toSide }) || []) {
             const points = [start, ...candidate, end];
@@ -424,7 +349,6 @@ export function createRouter(components, connections = [], {
           }
         }
 
-        // Direct line unless the anchors are clearly orthogonal-friendly.
         const deltaX = Math.abs(start[0] - end[0]);
         const deltaY = Math.abs(start[1] - end[1]);
         if (deltaX < 4 || deltaY < 4) {
@@ -446,10 +370,6 @@ export function createRouter(components, connections = [], {
         });
         if (rhythmBridge) return rhythmBridge.slice(1, -1);
 
-        // Automatic port spreading can leave otherwise aligned endpoints only a
-        // few pixels apart. A midpoint route would split that tiny difference
-        // into two unreadable endpoint stubs, so take a bounded outside channel
-        // when both anchors sit on parallel component sides.
         const minimumStub = 8;
         const fromVerticalSide = start[1] === from.y || start[1] === from.y + from.height;
         const toVerticalSide = end[1] === to.y || end[1] === to.y + to.height;
@@ -522,9 +442,6 @@ export function createRouter(components, connections = [], {
           firstFeasible ||= candidate;
         }
         if (firstFeasible) return firstFeasible;
-        // Siblings fanning out from one side all want the same midpoint
-        // channel. Step outward through the corridor to a free parallel
-        // channel before searching.
         if (distinctAutomaticPorts) {
           const channels = (from, to, mid) => {
             const [low, high] = [Math.min(from, to) + 24, Math.max(from, to) - 24];
@@ -549,26 +466,12 @@ export function createRouter(components, connections = [], {
           }
         }
 
-        // Two-bend doglegs are deliberately cheap, but a real architecture can
-        // place adjacent components on both of those corridors. Search a
-        // bounded obstacle grid before falling back to a route that the Clean
-        // Flow gate already knows violates the inferred endpoint directions.
-        // This keeps ordinary multi-bend avoidance renderer-owned instead of
-        // forcing the author to hand-place via points.
-        // Alternative endpoint pairs are cheap probes, not another grid-search
-        // budget. A legal short bridge often beats the first grid detour.
         if (!allowGridSearch) return sideSafe[0] || sideAware[0] || horizontalFirst;
         if (planningMetrics.gridSearchCount >= planningMetrics.maximumGridSearchCount) {
           planningMetrics.gridBudgetExhaustedCount += 1;
           planningMetrics.conflictFallbackCount += 1;
           return sideSafe[0] || sideAware[0] || horizontalFirst;
         }
-        // First-draft architecture graphs are not always planar at their
-        // authored node positions. The renderer gives automatic crossings a
-        // visible halo, so the grid owns opaque-node avoidance and rejects
-        // ambiguous shared corridors without forcing the model to hand-route
-        // a sprawling perimeter detour. Cheap candidates above still prefer a
-        // genuinely crossing-free path whenever one is available.
         if (crossingFreeGridFirst) {
           const unrelatedSegments = unrelatedResolvedRoutes(conn, resolvedRoutes)
             .flatMap((entry) => entry.points.slice(1).map((end, index) => ({ start: entry.points[index], end })));
@@ -676,19 +579,12 @@ export function createRouter(components, connections = [], {
           }
         }
 
-        // Both bounded doglegs are blocked. Keep the best endpoint-safe route
-        // when one exists so the universal Clean Flow gate reports the actual
-        // obstacle; otherwise preserve the historical deterministic fallback
-        // and let the endpoint-direction gate explain the side mismatch.
         planningMetrics.conflictFallbackCount += 1;
         return sideSafe[0] || sideAware[0] || horizontalFirst;
       }
     }
   }
 
-  // A node's neighbours laid out as one row below (or above) it read as a
-  // fan-out: reach them all through the same vertical side. Center-based
-  // inference alone sends the outer ones sideways around their siblings.
   const neighbourRects = new Map();
   for (const conn of connections) {
     const from = components.get(conn.from);
@@ -707,9 +603,6 @@ export function createRouter(components, connections = [], {
       const rowSibling = (neighbourRects.get(node.id) || []).some((sibling) => sibling !== other
         && Math.abs(sibling.cy - other.cy) < 1
         && defaultFromSide(node, sibling) === (below ? 'bottom' : 'top'));
-      // Only when a node of that row blocks a sideways route to one of the
-      // neighbours on this side; otherwise side exits stay clear and keep the
-      // vertical side free. Decide per side so a row never mixes both styles.
       const blocked = (target) => {
         const [gapStart, gapEnd] = target.cx < node.cx
           ? [target.x + target.width, node.x] : [node.x + node.width, target.x];
@@ -737,16 +630,12 @@ export function createRouter(components, connections = [], {
     const fanOut = rowFanOutSides(components.get(conn.from), components.get(conn.to));
     return endpoint === 'source' ? fanOut?.fromSide : fanOut?.toSide;
   }
-  // A caller may own the endpoint side of a relationship; whatever it leaves
-  // unresolved keeps architecture's row fan-out inference.
   function inferredSide(conn, endpoint) {
     return sideFor?.(conn, endpoint) || fanOutSide(conn, endpoint);
   }
   const automaticPorts = automaticPortSpread(connections, components, {
     sideFor: inferredSide,
     ...(maxPortSpacing === null ? {} : { maxSpacing: maxPortSpacing }),
-    // Preserve the established initial placement for ordinary markers; only
-    // widen groups whose arrowheads cannot fit the legacy 14px slots.
     ...(distinctAutomaticPorts ? { spacingFor: (left, right) =>
       markerSpacing(left, right) > 14 ? portSpacing(left, right) : 14 } : {}),
   });
@@ -773,10 +662,6 @@ export function createRouter(components, connections = [], {
     return selectedSides.get(conn) || inferredConnectionSides(conn);
   }
 
-  // The same side inference without the planning pass. A caller that must group
-  // relationships before any route exists (the erd renderer assigns a shared
-  // trunk per fan-in) reads its sides here: connectionSides() plans routes, and
-  // planning asks the grouping what the trunks are.
   function inferredSides(conn) {
     return inferredConnectionSides(conn);
   }
@@ -801,9 +686,6 @@ export function createRouter(components, connections = [], {
       .some((field) => conn?.[field] !== undefined);
   }
 
-  // A route can change sides after the initial port spread. Reserve slots on
-  // the final side as well: falling back to its midpoint can put an arrow
-  // between two existing slots, or directly on another incoming arrow.
   function automaticEndpoint(conn, endpoint, rect, side, inferredSide) {
     const initial = side === inferredSide ? automaticPorts.get(conn)?.[endpoint] : null;
     const preferred = initial || anchor(rect, side);
@@ -821,9 +703,6 @@ export function createRouter(components, connections = [], {
       occupied.push({ value: point[axis], spacing: portSpacing(conn, other) });
     }
     if (!occupied.length) return { point: preferred, spread: Boolean(initial) };
-    // On an alternate side, equally close slots should approach the other
-    // node rather than pass its neighbours just because a coordinate is lower.
-    // Keep the established spread order on the inferred side unchanged.
     const counterpart = components.get(endpoint === 'from' ? conn.to : conn.from);
     const toward = side === inferredSide ? preferred[axis] : (axis === 1 ? counterpart.cy : counterpart.cx);
     const candidates = [preferred[axis], ...occupied.flatMap(({ value, spacing }) => [value - spacing, value + spacing])]
@@ -873,11 +752,6 @@ export function createRouter(components, connections = [], {
       ...routeVia(conn, from, to, start, end, fromSide, toSide, resolvedRoutes),
       end,
     ];
-    // Explicit waypoints are author-owned geometry. Keep even a collinear
-    // waypoint: it can intentionally split a route at a semantic touch point,
-    // and preserving it is part of the backwards-compatible authoring contract.
-    // Automatic routes remain normalized so the renderer does not emit noisy
-    // duplicate turns or zero-length segments.
     const points = hasAuthoredRouteGeometry(conn)
       ? authoredPoints
       : normalizeRoutePoints(authoredPoints);
@@ -951,8 +825,6 @@ export function createRouter(components, connections = [], {
     const points = routed.points;
     const length = points.slice(1).reduce((total, point, index) => total
       + Math.abs(point[0] - points[index][0]) + Math.abs(point[1] - points[index][1]), 0);
-    // A crossover is a reading cost even with a halo. Keep it finite: avoiding
-    // one crossing must not justify an arbitrarily long perimeter excursion.
     return length + Math.max(0, points.length - 2) * 48 + crossingCount(conn, points, resolvedRoutes) * 160;
   }
 
@@ -983,10 +855,6 @@ export function createRouter(components, connections = [], {
     const routeLength = ({ routed }) => routed.points.slice(1)
       .reduce((total, point, index) => total + Math.abs(point[0] - routed.points[index][0]) + Math.abs(point[1] - routed.points[index][1]), 0);
 
-    // Reserved labels are a preference, not an obstacle. A route that has no
-    // corridor around them, or that would have to detour far around them,
-    // takes the plain route instead and the label placement pass moves the
-    // label; only a modest extra length is worth keeping a label in place.
     honourReservedLabels = true;
     let chosen = clearRoute();
     if (reservedLabels.length) {
@@ -1036,10 +904,6 @@ export function createRouter(components, connections = [], {
       });
       if (rect) reservedLabels.push({ conn, rect });
     }
-    // Improve against the complete set of routes, not only earlier edges.
-    // A greedy side change during the initial pass can steal a later edge's
-    // corridor. This bounded sweep only changes one route at a time, keeping
-    // every other route and label as an obstacle/reference.
     if (preferReadableRoutes) {
       const scenePoints = resolvedRoutes.flatMap((entry) => entry.points);
       for (const rect of [...components.values(), ...frames, ...reservedLabels.map((entry) => entry.rect)]) {
@@ -1086,9 +950,6 @@ export function createRouter(components, connections = [], {
           !segmentIntersectsRect({ start: entry.points[index], end }, rect, LABEL_CLEARANCE)));
       };
       function improveReciprocalPairs() {
-        // A one-route sweep cannot repair reciprocal facing edges whose initial
-        // spread groups differ. Try both direct lanes together after final side
-        // geometry is known, leaving every other route and authored port in place.
         const paired = new Set();
         for (const first of resolvedRoutes) {
           const conn = first.conn;
@@ -1190,9 +1051,6 @@ export function createRouter(components, connections = [], {
           }
         }
       }
-      // A type-owned corridor (an erd bundled trunk or dedicated lane) is the
-      // route its renderer draws around; the generic sweep must not trade it
-      // for a shorter lane and leave the bus without its branch.
       const followsPreferredCorridor = (entry) => {
         if (!preferredCandidates) return false;
         const sides = selectedSides.get(entry.conn);
@@ -1210,9 +1068,6 @@ export function createRouter(components, connections = [], {
       };
       const typeOwned = new Set(resolvedRoutes.filter(followsPreferredCorridor).map((entry) => entry.conn));
       function relocatedLabelsFor(conn, routed, others) {
-        // A provisional label may occupy an otherwise clear corridor. Move at
-        // most one automatic label, on its existing route, and accept the pair
-        // only when both labels fit without borrowing other labels' space.
         const displaced = reservedLabels.filter((label) => label.conn !== conn && routed.points.slice(1).some((end, index) =>
           segmentIntersectsRect({ start: routed.points[index], end }, label.rect, LABEL_CLEARANCE)));
         if (displaced.length !== 1) return null;
@@ -1237,9 +1092,6 @@ export function createRouter(components, connections = [], {
           const { conn } = entry;
           if (jointlyImproved.has(conn) || typeOwned.has(conn) || hasAuthoredRouteGeometry(conn) || hasAuthoredLabelPlacement(conn)) continue;
           const others = resolvedRoutes.filter((other) => other !== entry);
-          // Preserve uncomplicated routes and their established inferred sides.
-          // Spend the comparison budget where the complete scene has a reading
-          // cost: a crossover, more than two bends, or no room for its label.
           const crossingsBefore = crossingCount(conn, entry.points, others);
           const currentLabel = labelRectFor?.(conn, entry.points, {
             routes: others.map(other => other.points),
@@ -1261,8 +1113,6 @@ export function createRouter(components, connections = [], {
                 routes: [...others.map((other) => other.points), routed.points],
                 labels: reservedLabels.filter((label) => label.conn !== conn).map((label) => label.rect),
               });
-              // Include the reserved label in this pass's bounds. In
-              // particular, a shorter route must not widen and shrink the graph.
               if (labelRectFor && !labelClears(rect, conn, others, reservedLabels.filter(label => label.conn !== conn))) continue;
               if (onlyCrossings && (!endpointSlotsClear([{ conn, points: routed.points }], others,
                 candidate => candidate === conn ? sides : selectedSides.get(candidate))
@@ -1283,10 +1133,6 @@ export function createRouter(components, connections = [], {
       try {
         improveReciprocalPairs();
         improveComplexRoutes();
-        // A bent route between nodes that overlap across the gap separating
-        // them can run straight through facing sides inside that overlap.
-        // Authored sides must already face; every other route, slot and label
-        // stays fixed, and the straight lane must pass the same checks.
         for (const entry of resolvedRoutes) {
           const { conn } = entry;
           if (entry.points.length < 4 || jointlyImproved.has(conn) || typeOwned.has(conn)
@@ -1335,9 +1181,6 @@ export function createRouter(components, connections = [], {
             break;
           }
         }
-        // Finish the established route/straightening plan first. Moving a
-        // label earlier could prevent a later edge from taking its straight
-        // corridor, even though the local candidate was cheaper.
         for (const entry of resolvedRoutes) {
           const { conn } = entry;
           if (jointlyImproved.has(conn) || typeOwned.has(conn) || hasAuthoredRouteGeometry(conn) || hasAuthoredLabelPlacement(conn)) continue;
@@ -1346,9 +1189,6 @@ export function createRouter(components, connections = [], {
           let best = null;
           let bestCost = readabilityCost(conn, entry, others);
           if (labelRectFor && reservedLabels.some((label) => label.conn !== conn)) {
-            // One additional side sweep, with no grid search or cascading
-            // relayout. Temporary reservations can be ignored only after a
-            // replacement placement is verified against the complete scene.
             for (const sides of candidateSidePairs(conn)) {
               const geometry = connectionGeometry(conn, sides);
               let routed;
@@ -1378,11 +1218,6 @@ export function createRouter(components, connections = [], {
           reservedLabels = best.labels;
           planningMetrics.labelRelocationImprovedCount += 1;
         }
-        // A side's midpoint may be blocked even when a corner port has a
-        // clear one-bend route. Probe bent automatic routes, keeping
-        // all other paths/labels fixed and the existing corner inset intact.
-        // Eight perpendicular side pairs, at most three slots per endpoint:
-        // 72 cheap candidates per route, without another grid search.
         for (const entry of resolvedRoutes) {
           const { conn } = entry;
           if (entry.points.length < 4 || jointlyImproved.has(conn) || typeOwned.has(conn)
@@ -1436,9 +1271,6 @@ export function createRouter(components, connections = [], {
           reservedLabels = [...labels, ...(best.rect ? [{ conn, rect: best.rect }] : [])];
           planningMetrics.readabilityImprovedCount += 1;
         }
-        // Complete the original bounded plan first. Only a remaining crossing
-        // can justify using an extra lower corridor; an already clear scene
-        // must not grow merely because its labels could move into that space.
         if (readabilityBottomMargin > 0) {
           bounds.bottom += readabilityBottomMargin;
           improveComplexRoutes(true);

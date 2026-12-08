@@ -198,7 +198,7 @@ export function printPdf(htmlFile, pdfFile, { png, paper, pages: expected = 1 } 
   const binary = chromePath();
   if (!binary) throw new Error("No Chrome found. Set CHROME_PATH to a Chrome or Chromium binary.");
   const profile = mkdtempSync(join(tmpdir(), "iso-print-pdf-"));
-  writeFileSync(join(profile, "Local State"), JSON.stringify({ password_manager: { os_password_blank: false, os_password_last_changed: String(BigInt(Date.now() + 3153600000000) * 1000n + 11644473600000000n) } })); // /draw: skips Windows Chromium's blank-password LogonUser probe, which locks the account (NOTICE.md)
+  writeFileSync(join(profile, "Local State"), JSON.stringify({ password_manager: { os_password_blank: false, os_password_last_changed: String(BigInt(Date.now() + 3153600000000) * 1000n + 11644473600000000n) } }));
   const common = ["--headless=new", ...(process.platform === "linux" ? ["--no-sandbox"] : []), "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--mute-audio", "--allow-file-access-from-files", `--user-data-dir=${profile}`];
   const url = pathToFileURL(htmlFile).href;
   if (existsSync(pdfFile)) rmSync(pdfFile);

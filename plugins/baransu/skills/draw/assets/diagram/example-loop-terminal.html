@@ -214,7 +214,6 @@
           <rect width="1040" height="680" fill="#141414" />
           <rect width="1040" height="680" fill="url(#dots)" opacity="0.7" />
 
-          <!-- Solid clockwise ring: six arcs on the same r=240 station circle. -->
           <path
             class="ring"
             d="M600 113.726 A240 240 0 0 1 704.969 187.073"
@@ -246,7 +245,6 @@
             marker-end="url(#arrow)"
           />
 
-          <!-- Dashed write-backs: station inner edge to 6px before the hub stroke. -->
           <path class="spoke" d="M520 132 V280" marker-end="url(#arrow-soft)" />
           <path
             class="spoke"
@@ -270,13 +268,11 @@
             marker-end="url(#arrow-soft)"
           />
 
-          <!-- Curated spoke labels sit beside the line with an 8px visible gap. -->
           <rect x="530" y="199" width="52" height="17" rx="4" fill="#141414" />
           <text x="556" y="211.5" class="arrow-label">SIGNALS</text>
           <rect x="457" y="463" width="58" height="17" rx="4" fill="#141414" />
           <text x="486" y="475.5" class="arrow-label">OUTCOMES</text>
 
-          <!-- Stations -->
           <rect class="station" x="440" y="68" width="160" height="64" rx="6" />
           <text x="520" y="96.5" class="node-name">Capture</text>
           <text x="520" y="116.5" class="sublabel">signals in / intake</text>
@@ -336,7 +332,6 @@
           <text x="312" y="216.5" class="node-name">Learn</text>
           <text x="312" y="236.5" class="sublabel">playbook updated</text>
 
-          <!-- The one shared-state hub. -->
           <rect class="hub" x="420" y="288" width="200" height="104" rx="8" />
           <text x="520" y="337.5" class="hub-name">Shared memory</text>
           <text x="520" y="360.5" class="hub-sub">one record, every loop</text>

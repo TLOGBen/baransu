@@ -9,32 +9,21 @@ const ITEM = /^\s*pub(?:\([\w:]+\))?\s+(?:async\s+|unsafe\s+|const\s+)*(?:fn|str
 export const rust: Language = {
   id: 'rust',
   exts: ['rs'],
-  // use crate::a::b; · use super::x; · mod x; · pub fn|struct|enum|trait N
   lines: String.raw`^\s*(pub(\([\w:]+\))?\s+)?(use\s+[\w:{}, *]+|mod\s+\w+\s*;|fn\s+\w|struct\s+\w|enum\s+\w|trait\s+\w)`,
-  /** A `use … {` with no matching `}` on the line continues until `;` (rustfmt splits long brace lists). */
   continues(line: string): string | null {
     if (!new RegExp(String.raw`^\s*` + VIS + String.raw`use\b`).test(line)) return null
     const open = (line.match(/\{/g) ?? []).length
     const close = (line.match(/\}/g) ?? []).length
     return open > close && !line.includes(';') ? ';' : null
   },
-  /** `mod x;` → import of child module x; `use crate::a::{b, c}` → crate::a::b, crate::a::c, also
-   *  when joined from several lines and with nested braces (`{b::{c, d}, e}`); `pub fn|struct|…` → export. */
   read(_path: string, line: string): readonly SourceFact[] {
     const m = MOD.exec(line)
     if (m) return [{ kind: 'import', spec: `mod:${m[1]}` }]
     const u = USE.exec(line)
-    // `x as y` is dropped before whitespace goes, so `b as c` cannot run together into one name.
     if (u) return expandUse(u[1].replace(/\s+as\s+\w+/g, '').replace(/\s+/g, '')).map(spec => ({ kind: 'import' as const, spec }))
     const i = ITEM.exec(line)
     return i ? [{ kind: 'export', name: i[1] }] : []
   },
-  /**
-   * Module path → file: the crate root is the nearest folder holding lib.rs or main.rs above `from`;
-   * crate::a::b tries a/b.rs, a/b/mod.rs, then a.rs (b an item, not a module); self:: and super:: from `from`'s
-   * own module; `mod x;` → x.rs or x/mod.rs beside `from` (beside its folder for a non-mod.rs file:
-   * foo.rs → foo/x.rs). External crates (`use serde::…`) → []. Workspace crates by name → [] (design: traps).
-   */
   resolve(spec: string, from: string, tree: TreeView): readonly string[] {
     const file = (base: string) => [`${base}.rs`, `${base}/mod.rs`].find(t => tree.files.has(t))
     if (spec.startsWith('mod:')) {
@@ -64,14 +53,12 @@ export const rust: Language = {
       base = dir
       rest = parts.slice(k).filter(s => s && s !== '*' && s !== 'self')
     } else return []
-    // The longest prefix of the path that is a module file: crate::a::b::Item → a/b.rs.
     for (let k = rest.length; k >= 1; k--) {
       const hit = file(join(base, rest.slice(0, k).join('/')))
       if (hit) return [hit]
     }
     return []
   },
-  /** `mod <stem>;` or a `use` path whose last module segment is the file's module name. */
   importerPattern(path: string): string | null {
     const stem = stemOf(path)
     if (stem === 'lib' || stem === 'main') return null
@@ -84,13 +71,11 @@ export const rust: Language = {
 
 const join = (a: string, b: string) => (a ? `${a}/${b}` : b)
 
-/** The folder a file's child modules live in: its own folder for mod.rs / lib.rs / main.rs, else <dir>/<stem>. */
 function moduleDir(from: string): string {
   const stem = stemOf(from)
   return stem === 'mod' || stem === 'lib' || stem === 'main' ? dirOf(from) : join(dirOf(from), stem)
 }
 
-/** The nearest folder above `from` holding lib.rs or main.rs. */
 function crateRoot(from: string, tree: TreeView): string | undefined {
   let dir = dirOf(from)
   for (;;) {
@@ -100,7 +85,6 @@ function crateRoot(from: string, tree: TreeView): string | undefined {
   }
 }
 
-/** `a::{b, c::{d, e}}` → a::b, a::c::d, a::c::e. Whitespace and `as` renames already removed. */
 export function expandUse(t: string): string[] {
   const open = t.indexOf('{')
   if (open < 0) return [t]

@@ -64,8 +64,6 @@ const layout = {
   defaultW: 120,
   defaultH: 60,
   margin: 40,
-  // Boundary padding — the 30/50 rule that was a hand-arithmetic footgun
-  // (CHANGELOG v2.2.1): 30px on top/left/right, plus 20px extra at the bottom.
   boundaryPad: 30,
   boundaryExtraBottom: 20,
   boundaryLabelBaseline: 18,
@@ -88,7 +86,6 @@ const LEGEND_CATALOG = [
   'external',
 ].map((kind) => ({ kind, label: i18nText(arch.meta.locale, `legend.architecture.${kind}`) }));
 
-// ---- Measure components from free coordinates --------------------------------
 function measureComponent(c) {
   const [x, y] = resolveComponentPos(c, grid);
   const [w, h] = Array.isArray(c.size) ? c.size : [layout.defaultW, layout.defaultH];
@@ -106,7 +103,6 @@ for (const [index, c] of asArray(arch.components).entries()) {
   if (!componentSteps.has(c.id)) componentSteps.set(c.id, index);
 }
 
-// ---- Boundaries computed from the `wraps` id list ---------------------------
 function boundaryRect(boundary) {
   const members = asArray(boundary.wraps).map((id) => components.get(id)).filter(Boolean);
   if (!members.length) return null;
@@ -124,7 +120,6 @@ function boundaryRect(boundary) {
   const topPad = Math.max(
     pad,
     layout.boundaryLabelBaseline + layout.boundaryLabelClearance,
-    // Routes must avoid the title rail that the final frame will contain.
     enforcesBoundaryTitleComposition
       ? layout.boundaryLabelMaskHeight + layout.boundaryLabelClearance + layout.boundaryLabelFrameInset
       : 0,
@@ -157,9 +152,6 @@ const architectureLegendEntries = resolveLegend(
   new Set([...components.values()].map((component) => component.type)),
 );
 
-// One source for connection label geometry: the rect the containment rule
-// measures is the rect the SVG mask draws, the auto canvas covers, the legend
-// avoids, and the layout report publishes.
 const resolvedLabelPoints = new Map();
 function connectionLabelBox(conn) {
   if (!conn.label) return null;
@@ -259,9 +251,6 @@ function horizontalOverlap(left, right) {
   return left.x < right.x + right.width && left.x + left.width > right.x;
 }
 
-// A route through a title disappears under its mask and reads as struck-through
-// text. Keep the left rail position when it is clear; otherwise slide the title
-// along its rail to the nearest clear position inside the frame.
 let titleRouteSegments = null;
 function slideTitleOffRoutes(boundary, title, placedTitles) {
   if (!enforcesBoundaryTitleComposition) return;
@@ -331,9 +320,6 @@ function layoutBoundaryTitles(rawBoundaries, minimumFontSize) {
   return rawBoundaries.map((_boundary, index) => {
     const { boundary, title } = measured.get(index);
     const bottom = boundary.y + boundary.height;
-    // Profile-less schema-v1 inputs keep their legacy boundary geometry. A
-    // quality profile opts into the stricter title-composition contract and
-    // may expand the frame to contain an adapted title rail.
     const y = enforcesBoundaryTitleComposition
       ? Math.min(boundary.y, title.y - layout.boundaryLabelFrameInset)
       : boundary.y;
@@ -346,20 +332,10 @@ function layoutBoundaryTitles(rawBoundaries, minimumFontSize) {
   });
 }
 
-// ---- Routing state ----------------------------------------------------------
-// Initialized before the boundary-title work below: connection label rects are
-// part of the derived canvas, so the title convergence must measure the same
-// width the diagram actually renders into (a title sized for a narrower canvas
-// would fall below the desktop-readability floor once labels grow it). Routing
-// reads components, connections and the member-derived boundary frames (so an
-// automatic route never borrows a frame border as its corridor), never the
-// title-expanded frames or the viewBox.
 const rawBoundaries = asArray(arch.boundaries).map(boundaryRect).filter(Boolean);
 const routerOptions = {
   distinctAutomaticPorts: true,
   preferReadableRoutes: true,
-  // A single outward stub below the scene can remove a crossing without
-  // widening the canvas or shrinking its text. Fixed canvases keep their bounds.
   readabilityBottomMargin: arch.meta?.viewBox ? 0 : 24,
   frames: rawBoundaries.map((boundary) => ({
     ...boundary,
@@ -380,11 +356,7 @@ function hasAutomaticRouteGeometry(connection) {
     && connection?.channelX === undefined
     && connection?.channelY === undefined;
 }
-// The auto canvas has to cover these rects; an authored viewBox is never
-// resized to fit them — there the containment rule reports the clipping.
 let connectionLabels = connectionLabelRects();
-// Unlabelled outer corridors are geometry too. Fitting only nodes and labels
-// can clip a valid explicit via route while every browser overflow check passes.
 const connectionGeometry = [
   ...connectionLabels,
   ...asArray(arch.connections)
@@ -444,16 +416,9 @@ function componentContext(component) {
   return scopes.length ? scopes.join(' › ') : i18nText(arch.meta.locale, 'node.context.architecture');
 }
 
-// ---- Auto viewBox: fit all geometry + the measured resolved legend ----------
-// Connection labels are diagram content, so an auto canvas that stopped at the
-// component/boundary bbox would clip them; the label rects join the fit here
-// and in the title convergence above, which sizes fonts for this same width.
 const viewBox = arch.meta?.viewBox || autoViewBoxFor(boundaries, connectionGeometry);
 const legendY = () => viewBox[1] - 16;
 
-// Fit titles and canvas from the original geometry first. Fallback labels must
-// fit inside that canvas, so moving a label cannot trigger title reflow or a
-// canvas/label feedback loop. Keep standard and every authored label control.
 if (arch.meta?.quality_profile === 'showcase') {
   connectionLabels = placeAutomaticLabels({
     keepFallbackNearRoute: true,
@@ -465,8 +430,6 @@ if (arch.meta?.quality_profile === 'showcase') {
     components: [...components.values()],
     titles: boundaries.map(boundary => boundary.title),
     viewBox,
-    // Leave the resolved legend band available; moving a label must not hide
-    // an otherwise visible legend. Existing labels keep their placement.
     placementBottom: architectureLegendEntries.length
       ? legendY() - 32 - legendFootprint(architectureLegendEntries, { width: viewBox[0] - layout.margin * 2 }).extraHeight
       : viewBox[1],
@@ -474,7 +437,6 @@ if (arch.meta?.quality_profile === 'showcase') {
   for (const rect of connectionLabels) resolvedLabelPoints.set(rect.relation, [rect.lx, rect.ly]);
 }
 
-// ---- Validation: mechanical correctness, never layout taste -----------------
 function componentDiagnosticBox(component) {
   return {
     ...componentBox(component),
@@ -536,10 +498,6 @@ function validateArchitecture() {
       const widerThanCanvas = overflow.left > 0 && overflow.right > 0;
       const tallerThanCanvas = overflow.top > 0 && overflow.bottom > 0;
       const supportedFixes = [];
-      // Move by exactly the overflow: it lands the edge flush (x + (-x) is exact
-      // in IEEE 754), while a rounded-up move pushes the opposite edge past a
-      // tight canvas and a rounded-down one leaves the overflow in place. When
-      // the component is larger than the canvas, the move must shrink it too.
       if (overflow.left > 0) {
         const shrink = Math.max(0, c.width - viewBox[0]);
         supportedFixes.push(shrink > 0
@@ -581,8 +539,6 @@ function validateArchitecture() {
     }
     const brandRailProblem = brandTopRailProblem(c, c.width, 8, 'Component');
     if (brandRailProblem) problems.push(brandRailProblem);
-    // sublabel and tag render as single unwrapped <text> elements; shrink-to-fit
-    // handles the ordinary case, this rejects what it cannot rescue.
     const availableTextW = availableNodeTextWidth(c.width);
     for (const [field, value, minimum] of [
       ['Sublabel', c.sublabel, componentTextFit.sublabelMinimum],
@@ -607,7 +563,6 @@ function validateArchitecture() {
     }
   }
 
-  // Component overlap — the highest-traffic hand-placement failure mode.
   const list = [...components.values()];
   for (let i = 0; i < list.length; i += 1) {
     for (let j = i + 1; j < list.length; j += 1) {
@@ -629,7 +584,6 @@ function validateArchitecture() {
     }
   }
 
-  // Boundaries: every wrapped id must exist; the computed box must stay in view.
   for (const boundary of asArray(arch.boundaries)) {
     for (const id of asArray(boundary.wraps)) {
       if (!components.has(id)) problems.push(`Boundary "${boundary.label}" wraps unknown component "${id}".`);
@@ -672,11 +626,6 @@ function validateArchitecture() {
           `Boundary labels "${left.label}" and "${right.label}" overlap — shorten a label or increase boundary title space.`,
         );
       }
-      // Ordinary architecture boundaries are sets, not an implied ownership
-      // tree: orthogonal scopes such as runtime and compliance may share some
-      // components while each contains others. The opt-in deployment profile
-      // does promise hierarchical region/private-scope membership, so only it
-      // receives the stricter membership-to-frame containment contract.
       if (!requiresNestedBoundaryMembership) continue;
       const rightMembers = new Set(asArray(right.wraps));
       const shared = [...leftMembers].filter((id) => rightMembers.has(id));
@@ -759,13 +708,6 @@ function validateArchitecture() {
     }
   }
 
-  // A boundary frame is drawn as the padded box around its members, so a
-  // component that is not in `wraps` but sits wholly inside that box reads as
-  // a member. Report it instead of letting the picture claim false ownership.
-  // A box the frame border visibly cuts through does not claim membership,
-  // and earlier valid inputs depend on that, so only full enclosure fails.
-  // This new composition gate applies to showcase; standard keeps its existing
-  // acceptance contract while authors can opt into the stricter check.
   if (arch.meta?.quality_profile === 'showcase') {
     for (const b of boundaries) {
       const members = new Set(asArray(b.wraps));
@@ -840,8 +782,6 @@ function validateArchitecture() {
       const [start, end] = [routed.points[0], routed.points[routed.points.length - 1]];
       const distance = Math.hypot(end[0] - start[0], end[1] - start[1]);
       if (distance < 24 && conn.from === conn.to) {
-        // "Move the components apart" cannot be executed for a self-loop; the
-        // ports sit on one component and the sides decide how far apart.
         const message = `Self-loop "${conn.id || conn.label || conn.from}" on component "${conn.from}" has its two ports only ${Math.round(distance)}px apart (minimum 24px) — remove fromSide/toSide so the renderer can choose the loop's sides, or set fromSide and toSide to different sides.`;
         diagnostics.push({
           code: 'layout/self-loop-ports', severity: 'error', message,
@@ -882,9 +822,6 @@ function validateArchitecture() {
     diagramType: 'architecture',
     relationCollection: 'connections',
     profile: arch.meta?.quality_profile,
-    // Automatic architecture routes render with an opaque crossover halo.
-    // That makes a proper X visually unambiguous while explicit authored
-    // crossings remain a blocking composition error.
     crossingResolved: (left, right) => (
       hasAutomaticRouteGeometry(left) && hasAutomaticRouteGeometry(right)
     ),
@@ -951,7 +888,6 @@ function validateArchitecture() {
     relationCollection: 'connections',
     profile: arch.meta?.quality_profile,
   }));
-  // Connection labels must not land on top of components.
   const labelRects = connectionLabels;
   for (const rect of labelRects) {
     const blockedComponents = [...components.values()].filter(c => rectsOverlap(rect, c, -2));
@@ -993,9 +929,6 @@ function validateArchitecture() {
     relationCollection: 'connections',
     profile: arch.meta?.quality_profile,
   }));
-  // See collectLabelCanvasOverflow in shared/geometry.mjs. An auto canvas now
-  // covers these rects, so this reports authored viewBoxes and the origin side,
-  // which growth cannot reach.
   problems.push(...cleanLabelCanvasContainmentProblems({
     labels: labelRects,
     viewBox,
@@ -1039,7 +972,6 @@ function buildLayoutReport() {
   };
 }
 
-// ---- Rendering ---------------------------------------------------------------
 function renderBoundaryFrame(b, index) {
   const cls = b.kind === 'security-group' ? 'c-security-group' : 'c-region';
   const rx = b.kind === 'security-group' ? 8 : 12;
@@ -1066,8 +998,6 @@ function renderConnectionPath(conn, index) {
     ? ` data-composition-crossover="halo"${conn.labelAt ? '' : ' data-composition-independent="true"'}` : '';
   const edge = `        <path ${focusEdgeAttrs(conn.from, conn.to, conn.label, index, conn.id)} data-composition-points="${routePointsValue(routed.points)}"${crossover}${authoredStraightRouteAttrs(conn, routed.points)} d="${routed.d}" class="${cls}"${animateAttr(arch.meta, 'edge', index)} stroke-width="${strokeWidth}" marker-end="url(#${marker})"/>`;
   if (!automaticRoute) return edge;
-  // The wrapper is presentation-only: viewer state remains on the one semantic
-  // edge, while CSS can keep its preceding mask underlay at the same opacity.
   return `        <g data-graph-role="automatic-crossover" style="--step:${index}">\n${underlay}${edge.replace(/^        /, '          ')}\n        </g>`;
 }
 
@@ -1134,17 +1064,9 @@ function renderLegend() {
 }
 
 function renderSvg() {
-  // An automatic architecture canvas is compiler-measured geometry. Let the
-  // Reader spend the real desktop height budget on it, including when an
-  // outer route makes the canvas taller than the ordinary wide-diagram
-  // threshold. Authored viewBoxes keep their geometry and existing Reader width policy;
-  // their declared height may use readable document scrolling without reflow.
   const readerFit = arch.meta?.viewBox
     ? ' data-diagram-type="architecture" data-reader-fit="authored-height"'
     : ' data-reader-fit="intrinsic-height"';
-  // A complete repository architecture is allowed to use normal page scroll;
-  // keep its common-desktop text at a comfortable reading size instead of
-  // shrinking a semantically rich graph to the universal emergency floor.
   const readerMinimumText = arch.meta?.viewBox ? '' : ' data-reader-min-text="7.5"';
   const readerPrimaryText = arch.meta?.viewBox ? '' : ' data-reader-primary-text="14"';
   return `      <svg viewBox="0 0 ${viewBox[0]} ${viewBox[1]}" ${svgRootAttrs(arch.meta)} ${NODE_CARD_ATTR}${readerFit}${readerMinimumText}${readerPrimaryText}>
@@ -1179,8 +1101,6 @@ if (layoutJsonMode) {
   try {
     validateArchitecture();
   } catch (error) {
-    // A rejected layout is still useful repair evidence. Input/implementation
-    // failures must retain their existing failure boundary, not partial geometry.
     if (!error.archifyDiagnostics?.length) throw error;
     console.log(JSON.stringify({
       ...buildLayoutReport(),

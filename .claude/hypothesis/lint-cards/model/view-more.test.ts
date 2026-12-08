@@ -1,5 +1,3 @@
-// review F1 and F2 (2026-11-04): a card names how many findings it left out and shows a tool's last lines; the
-// agents of one Workflow call each keep their own card under it.
 import { expect, test } from 'claude-code/testing'
 import { mountLint } from './fixtures/layout'
 

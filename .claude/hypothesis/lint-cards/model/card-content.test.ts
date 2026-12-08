@@ -1,14 +1,9 @@
-// The judge of rules E8–E11 and reading R1 (lint-cards README, confirmed 2026-11-04): every card says only what
-// is true at that moment, once. It sweeps every timing × level, the act sent once and — for an act that can be
-// held once — sent again in a later response, on the real mod in the test kit. It reads only what the mod keeps
-// ($.state baransu/lint: cards, band) and what the model is handed; no rule code is shared with the mod.
 import { expect, test } from 'claude-code/testing'
 import { mountLint } from './fixtures/layout'
 
 const ROOT = 'C:/repo'
 const FILES: Record<string, string> = {}
 const CHECK = `${ROOT}/.claude/lint/checks/under-test.toml`
-// The preset's own words for the delete preview (sets/baransu/runtime.toml).
 const PREVIEW_MSG = '先看上面列出會動到的東西；確定沒錯，再下一次同樣的指令'
 let STATE: any
 
@@ -17,14 +12,12 @@ type Sit = { timing: string; act: Act; level: string }
 type Seen = { held: boolean; cards: any[]; told: string }
 type Run = { first: Seen; second?: Seen }
 
-// Levels each timing takes (format.md 時機); 'none' is a check that finds nothing.
 const PRE = ['error', 'check', 'retry', 'warn', 'info', 'none']
 const POST = ['error', 'retry', 'warn', 'info', 'none']
 const TELL = ['warn', 'info', 'none']
 const SITUATIONS: Sit[] = [
   ...PRE.map(level => ({ timing: 'pre:edit', act: 'edit' as Act, level })),
   ...PRE.map(level => ({ timing: 'pre:bash', act: 'bash' as Act, level })),
-  // A delete always has paths to list: no 'none' for the preview.
   ...PRE.filter(l => l !== 'none').map(level => ({ timing: 'pre:bash', act: 'delete' as Act, level })),
   ...PRE.map(level => ({ timing: 'pre:commit', act: 'commit' as Act, level })),
   ...PRE.map(level => ({ timing: 'pre:push', act: 'push' as Act, level })),
@@ -46,7 +39,6 @@ function checkText(s: Sit): string {
   if (s.act === 'delete') return `severity = "${s.level === 'none' ? 'warn' : s.level}"\nbuiltin = "destructive-preview"\nmessage = "${PREVIEW_MSG}"\n`
   const on = `on = ["${s.timing}"]\n`
   const sev = `severity = "${s.level === 'none' ? 'warn' : s.level}"\n`
-  // Text the act carries: ZZZ. A check that finds nothing looks for what is never there.
   const pat = s.level === 'none' ? 'QQ_NEVER_QQ' : 'ZZZ'
   const scope = s.act === 'file' ? 'file = ["*.md"]\n' : ''
   return `${on}${sev}${scope}forbid = '${pat}'\nmessage = "MSG ${s.timing} ${s.level}"\n`
@@ -102,7 +94,6 @@ async function say($: any, text: string) {
 
 const band = () => [...(STATE?.band ?? [])]
 let N = 0
-/** One occurrence of the act: was it held, which cards it left (under its call, or new in the band), what the model got. */
 async function once($: any, s: Sit, second: boolean): Promise<Seen> {
   const before = band().length
   const id = `tu-${++N}`
@@ -135,8 +126,6 @@ async function once($: any, s: Sit, second: boolean): Promise<Seen> {
   } else if (s.act === 'file') {
     await $.classic.FileChanged({ file_path: `${ROOT}/notes.md`, event: 'change' })
   } else if (s.act === 'retry') {
-    // The 重新 is set up by another call, whose own card is not this act's.
-    // Its answer is the first row with words in a later response; its card is drawn on the next call's row.
     await $.tool.call({ tool: 'Bash', tool_use_id: `${id}-setup`, command: 'npm install -g x' })
     const setup = band().length
     await say($, '')
@@ -146,7 +135,6 @@ async function once($: any, s: Sit, second: boolean): Promise<Seen> {
     const mine = Object.entries(STATE?.cards ?? {}).filter(([k]) => k === `${id}#answer`).map(([, c]) => c)
     return { held: false, cards: [...mine, ...band().slice(Math.max(before, setup))], told: r.told }
   }
-  // Under its call: the call's own card, and any card hung on it (a subagent's, `<id>#…`).
   const own = Object.entries(STATE?.cards ?? {}).filter(([k]) => k === id || k.startsWith(`${id}#`)).map(([, c]) => c)
   return { held: r.held, cards: [...own, ...band().slice(before)], told: r.told }
 }
@@ -159,8 +147,6 @@ async function run($: any, s: Sit): Promise<Run> {
   await say($, '')
   return { first, second: await once($, s, true) }
 }
-
-// ---------------------------------------------------------------- the rules, read off what was drawn
 
 const text = (c: any) => [c.title, c.meta, ...(c.lines ?? []).map((l: any) => l.text), c.footer].filter(Boolean).join('\n')
 const ids = (c: any) => new Set<string>((c.lines ?? []).map((l: any) => l.id).filter(Boolean))
@@ -178,10 +164,8 @@ function judge(s: Sit, r: Run): string[] {
   }
   look(r.first, 'first')
   if (r.second) look(r.second, 'second')
-  // E1 (confirmed): before a skill and at /lint there is always a card, found or not.
   if (s.level === 'none' && s.act !== 'manual' && s.act !== 'skill' && r.first.cards.length) bad.push(`E10: no finding, yet a card 「${text(r.first.cards[0]).split('\n')[0]}」`)
   if (r.second) {
-    // What the held card showed: its findings' ids and lines, and the paths of its delete preview.
     const heldIds = new Set(r.first.cards.flatMap(c => [...ids(c)]))
     const heldLines = new Set(r.first.cards.flatMap(c => (c.lines ?? []).map((l: any) => l.text)))
     const heldPaths = r.first.cards.flatMap(c => (c.paths ?? []).map((p: any) => String(p.path).replace(/\/$/, '')))

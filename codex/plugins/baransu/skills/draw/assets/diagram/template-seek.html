@@ -27,12 +27,6 @@
     svg { width: 100%; min-width: 960px; display: block; }
     @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
 
-    /* ── Seek overlay ──────────────────────────────────────────────────────
-       The semantic diagram above is complete without any of this. The overlay
-       is decorative only: it never hides, moves, or re-labels a semantic
-       element. It appears only once the script has initialised (.seek-ready),
-       so a no-JS reader, print, reduced motion, and the static export all see
-       the plain diagram. */
     [data-seek-decorative] { display: none; }
     .seek-ready [data-seek-decorative] { display: initial; }
     [data-seek-controls] { display: none; align-items: center; gap: 12px; margin-top: 12px; font-family: var(--font-mono); font-size: 12px; color: var(--color-muted); }
@@ -64,26 +58,20 @@
 
         <rect width="100%" height="100%" fill="#f5f5f5"/>
 
-        <!-- Arrows first (orthogonal only), then nodes. All geometry on the 4px grid. -->
-        <!-- Client → Gateway -->
         <line x1="208" y1="200" x2="300" y2="200" stroke="#2e5aa8" stroke-width="1" marker-end="url(#arrow-link)"/>
         <rect x="224" y="186" width="60" height="12" fill="#f5f5f5"/>
         <text x="254" y="195" font-family="Geist Mono" font-size="8" letter-spacing="0.06em" fill="#4f5d75" text-anchor="middle">HTTPS</text>
-        <!-- Gateway → Orders (focal path) -->
         <line x1="468" y1="200" x2="560" y2="200" stroke="#bf4520" stroke-width="1.2" marker-end="url(#arrow-accent)"/>
         <rect x="484" y="186" width="60" height="12" fill="#f5f5f5"/>
         <text x="514" y="195" font-family="Geist Mono" font-size="8" letter-spacing="0.06em" fill="#4f5d75" text-anchor="middle">GRPC</text>
-        <!-- Orders → Postgres: elbow r=8 down from the orders box -->
         <path d="M 644 248 L 644 320 Q 644 328 652 328 L 700 328" fill="none" stroke="#4f5d75" stroke-width="1" marker-end="url(#arrow)"/>
         <rect x="652" y="300" width="36" height="12" fill="#f5f5f5"/>
         <text x="670" y="309" font-family="Geist Mono" font-size="8" letter-spacing="0.06em" fill="#4f5d75" text-anchor="middle">SQL</text>
-        <!-- Return path: dashed, below the request path, own attach points -->
         <line x1="560" y1="224" x2="468" y2="224" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
         <line x1="300" y1="224" x2="208" y2="224" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
         <rect x="224" y="230" width="68" height="12" fill="#f5f5f5"/>
         <text x="258" y="239" font-family="Geist Mono" font-size="8" letter-spacing="0.06em" fill="#4f5d75" text-anchor="middle">200 OK</text>
 
-        <!-- Nodes -->
         <g id="n-client">
           <rect x="40" y="176" width="168" height="56" rx="6" fill="#f5f5f5"/>
           <rect x="40" y="176" width="168" height="56" rx="6" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
@@ -109,17 +97,12 @@
           <text x="784" y="340" font-family="Geist Mono" font-size="9" fill="#4f5d75" text-anchor="middle">orders · idempotency keys</text>
         </g>
 
-        <!-- Legend strip (bottom 60px) -->
         <line x1="40" y1="540" x2="920" y2="540" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
         <text x="40" y="566" font-family="Geist Mono" font-size="8" letter-spacing="0.18em" fill="#5a6580">LEGEND</text>
         <line x1="120" y1="562" x2="150" y2="562" stroke="#bf4520" stroke-width="1.2"/><text x="158" y="566" font-family="Geist Mono" font-size="8" fill="#4f5d75">FOCAL PATH</text>
         <line x1="260" y1="562" x2="290" y2="562" stroke="#2e5aa8" stroke-width="1"/><text x="298" y="566" font-family="Geist Mono" font-size="8" fill="#4f5d75">EXTERNAL CALL</text>
         <line x1="420" y1="562" x2="450" y2="562" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4"/><text x="458" y="566" font-family="Geist Mono" font-size="8" fill="#4f5d75">RESPONSE</text>
 
-        <!-- ── Seek overlay: decorative only, hidden until the script initialises ──
-             Guide paths retrace the semantic connectors so the token follows them
-             exactly; highlights sit on node bounds. Nothing here carries meaning
-             the static diagram lacks. -->
         <g data-seek-decorative aria-hidden="true" focusable="false">
           <path data-seek-guide="req" d="M 208 200 L 560 200 L 644 200 L 644 320 Q 644 328 652 328 L 700 328" fill="none" stroke="none"/>
           <path data-seek-guide="res" d="M 700 328 L 652 328 Q 644 328 644 320 L 644 224 L 208 224" fill="none" stroke="none"/>
@@ -140,17 +123,13 @@
     </div>
   </div>
 
-  <!-- ── Seek overlay script. Pure functions of time; no state between frames.
-       render.mjs can drive this page through window.seek(t) to export a video,
-       and scripts/diagram/seek_split.py strips this block to produce the static
-       twin that self_check.py gates. -->
   <script data-seek-overlay>
   (() => {
     const root = document.querySelector('[data-seek-root]');
     const svg = root.querySelector('svg');
-    const DUR = 6;                                                        // [EDIT] seconds
+    const DUR = 6;
     const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-    function spring(t, k = 170, d = 26) {                                 // closed-form damped spring 0 → 1
+    function spring(t, k = 170, d = 26) {
       if (t <= 0) return 0; const w0 = Math.sqrt(k), z = d / (2 * w0);
       if (z < 1) { const wd = w0 * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w0 * t) * (Math.cos(wd * t) + (z * w0 / wd) * Math.sin(wd * t)); }
       return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
@@ -158,7 +137,6 @@
     const guide = (n) => svg.querySelector(`[data-seek-guide="${n}"]`);
     const hl = (id) => svg.querySelector(`[data-seek-hl="${id}"]`);
     const token = svg.querySelector('[data-seek-token]'), clock = svg.querySelector('[data-seek-clock]');
-    // [EDIT] the timeline: which guide the token rides, and which node lights up, as windows on t.
     const LEGS = [{ path: 'req', from: 0.2, to: 2.6 }, { path: 'res', from: 3.2, to: 5.4 }];
     const LIGHTS = [['n-client', 0.0, 0.6], ['n-gateway', 0.9, 1.5], ['n-orders', 1.7, 2.3], ['n-db', 2.6, 3.4], ['n-orders', 3.9, 4.4], ['n-gateway', 4.6, 5.0], ['n-client', 5.3, 6.0]];
     function seek(t) {
@@ -168,7 +146,7 @@
         if (t < leg.from || t > leg.to) continue;
         const p = guide(leg.path), L = p.getTotalLength();
         const x = clamp((t - leg.from) / (leg.to - leg.from));
-        const u = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;   // ease in/out: a token travels, it does not spring
+        const u = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
         const pt = p.getPointAtLength(u * L);
         token.setAttribute('cx', pt.x); token.setAttribute('cy', pt.y); token.setAttribute('opacity', '1'); placed = true;
       }
@@ -178,12 +156,11 @@
       clock.textContent = 't = ' + t.toFixed(2) + ' s';
       return true;
     }
-    window.seek = seek;                                                   // render.mjs entry point
+    window.seek = seek;
     window.timeline = () => ({ duration: DUR, cues: LIGHTS.map(([, a]) => ({ t: a, type: 'tick' })) });
-    // Controls (scoped to this root); absent under reduced motion and in print via CSS.
     const ctrl = root.querySelector('[data-seek-controls]'), btn = ctrl.querySelector('button'), range = ctrl.querySelector('input'), out = ctrl.querySelector('output');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let t = 0, playing = false, prev = performance.now();                 // never autoplays: the reader presses play or scrubs
+    let t = 0, playing = false, prev = performance.now();
     const paint = () => { seek(t); range.value = t; out.textContent = 't = ' + t.toFixed(2) + ' s'; btn.textContent = playing ? '❚❚' : '▶'; btn.setAttribute('aria-label', playing ? 'Pause' : 'Play'); };
     btn.addEventListener('click', () => { playing = !playing; paint(); });
     range.addEventListener('input', () => { playing = false; t = Number(range.value); paint(); });

@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-
 import fs from 'node:fs';
 import { isExplainerHtml, checkExplainerHtml } from '../explainer/check.mjs';
 import { analyzeSvgPath } from '../renderers/shared/svg-path-analysis.mjs';
@@ -81,7 +80,6 @@ let composition = {
 };
 
 const NON_FINITE_TOKEN = /\b(?:NaN|undefined|Infinity)\b/;
-// Consume comments/CDATA as whole tokens, including any tag-like prose.
 const SVG_TAG_TOKEN = /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<(\/?)([A-Za-z][\w:-]*)(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>/g;
 const AUTOMATIC_CROSSOVER_UNDERLAY_TAG = /<path\b[^>]*\bdata-graph-role="automatic-crossover-underlay"[^>]*\/>/i;
 const HTML_VOID_ELEMENTS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
@@ -128,7 +126,6 @@ if (svgMatches.length === 1) {
   const beforeLegend = legendStart >= 0 ? svg.slice(0, legendStart) : svg;
   const desktopReadability = collectDesktopReadability(svgAttrs, beforeLegend, readerContract);
   const desktopReadabilityIssue = desktopReadability.issue;
-  // The browser gate measures this later; the geometry is already certain here.
   const viewportHeightIssue = predictedFixedWidthOverflow({
     viewBoxWidth: viewBoxSize(svgAttrs)[0],
     viewBoxHeight: viewBoxSize(svgAttrs)[1],
@@ -165,7 +162,6 @@ if (svgMatches.length === 1) {
     .map((arrow) => ({ relation: arrow, relationIndex: arrow.index, points: arrow.routePoints }));
   const nodeRects = svgAttrs.transform ? [] : collectUntransformedNodeRects(beforeLegend);
   const routeMetrics = subpathBudgetMetrics(routedRelationships);
-  // Architecture marks only one of its two Reader fits with its type.
   const crowdedSides = svgAttrs['data-diagram-type'] === 'architecture' || svgAttrs['data-reader-primary-text'] === '14'
     ? crowdedNodeSides(arrows, nodeRects) : [];
   const routeRhythmIssues = subpathRhythmIssues(routedRelationships);
@@ -198,9 +194,6 @@ if (svgMatches.length === 1) {
     routedRelations: arrows.map((arrow) => ({ relation: arrow, relationIndex: arrow.index, points: arrow.routePoints })),
     threshold: labelClearanceThreshold,
   });
-  // The renderers bound their own label rects, but `check` also re-measures an
-  // artifact it did not produce; see collectLabelCanvasOverflow in
-  // shared/geometry.mjs.
   const labelCanvasOverflow = collectLabelCanvasOverflow({
     labels: relationshipLabels,
     viewBox: viewBoxRect(svgAttrs),
@@ -211,7 +204,6 @@ if (svgMatches.length === 1) {
   const labelClearanceIsError = qualityProfile === 'showcase';
   const labelContainmentIsError = qualityProfile === 'showcase';
   const desktopReadabilityIsError = qualityProfile === 'showcase';
-  // Certain geometry, but new: surface it as evidence first (CONTRIBUTING.md#product-and-compatibility-contracts).
   const viewportHeightIsError = false;
   const compositionErrors = (qualityGatesEnforced ? containerBorderRuns.length : 0)
     + (crossingIsError ? relationshipCrossings.length : 0)
@@ -252,9 +244,6 @@ if (svgMatches.length === 1) {
       ...roundedRouteMetrics(routeMetrics),
     },
     suggestedLimits: { bendsPerRelationship: 2, stretch: 1.35, segmentPx: 16, microSegmentPx: 8 },
-    // Perceptual review needs the affected relationships, not just a total.
-    // These are review evidence, not new pass/fail thresholds: a short, clear
-    // crossover can be preferable to a long crossing-free detour.
     routeReview: {
       crossings: resolvedCrossovers.map((hit) => {
         const shared = [hit.left.from, hit.left.to].find((id) => id && (id === hit.right.from || id === hit.right.to));
@@ -448,7 +437,6 @@ const ok = checks.every((check) => check.ok) && composition.status !== 'fail';
 console.log(JSON.stringify({ ok, file: htmlPath, artifact, checks, composition,
   ...(pathDiagnostics.length ? { diagnostics: pathDiagnostics } : {}),
 }, null, 2));
-// Let pending stdout writes drain: large receipts are asynchronous when piped.
 process.exitCode = ok ? 0 : 1;
 
 function collectArrows(fragment, useActualPoints = false) {
@@ -495,7 +483,6 @@ function collectArrows(fragment, useActualPoints = false) {
     const borderSegments = line ? segments : parsed.subpaths.flatMap(part => part.straightSegments);
     let routeSubpaths = line ? continuousRoutePoints(segments)
       : parsed.subpaths.flatMap(part => continuousRoutePoints(part.straightSegments));
-    // Legacy single-path metadata remains supported. It cannot bridge actual moveto boundaries.
     if (!useActualPoints && (line || parsed.subpaths.length === 1)) {
       const authoredPoints = parseRoutePoints(attrs['data-composition-points']);
       if (authoredPoints) routeSubpaths = [authoredPoints];
@@ -504,17 +491,12 @@ function collectArrows(fragment, useActualPoints = false) {
       kind: name,
       index: index += 1,
       raw,
-      // Trust route intent only for a semantic edge with one visible direct
-      // segment. A stale marker on bent/curved geometry cannot waive the gate.
       authoredStraight: attrs['data-composition-route'] === 'straight'
         && Boolean(attrs['data-edge-from'] && attrs['data-edge-to'])
         && segments.length === 1 && borderSegments.length === 1
         && (name === 'line' || /^\s*M\s+[-+\d.eE]+\s+[-+\d.eE]+\s+L\s+[-+\d.eE]+\s+[-+\d.eE]+\s*$/.test(attrs.d || '')),
       crossoverHalo: verifiedCrossoverHalo,
       independentPorts: verifiedCrossoverHalo && attrs['data-composition-independent'] === 'true',
-      // Compatibility with first-round exports lacking a root layout contract.
-      // Readable-v2's root contract supersedes this narrower automatic-pair rule.
-      // This marker never certifies a crossover halo or waives a quality rule.
       automaticWorkflowRoute: attrs['data-composition-routing'] === 'workflow-v2-auto',
       junction: attrs['data-composition-junction'] || null,
       width: routeStrokeWidth,
@@ -540,14 +522,12 @@ function continuousRoutePoints(segments) {
   const parts = [];
   for (const { start, end } of segments) {
     const previous = parts.at(-1);
-    // 非共线 Q 不参与直线预算；其两端也不能被拼接成一条虚构直线。
     if (previous && previous.at(-1)[0] === start[0] && previous.at(-1)[1] === start[1]) {
       previous.push(end);
     } else {
       parts.push([start, end]);
     }
   }
-  // 保留没有直线的子路径位置，避免把前一片段误认作语义终点。
   return parts.length ? parts : [[]];
 }
 
@@ -575,8 +555,6 @@ function inspectedPath(attrs, offset, pathIndex, role) {
   return invalid;
 }
 
-// Keep relationship identity separate from its disconnected drawing pieces.
-// Normalizing each piece also makes evidence segment indices stable across consumers.
 function routeParts(entry) {
   const subpaths = entry.relation.routeSubpaths || [entry.points];
   let segmentOffset = 0;
@@ -598,7 +576,6 @@ function subpathBudgetMetrics(entries) {
     const parts = routeParts(entry);
     const metrics = routeBudgetMetrics({ routedRelations: parts });
     metrics.maxBends = parts.reduce((sum, part) => sum + Math.max(0, part.points.length - 2), 0);
-    // A relationship may exceed a budget in several pieces; count its identity once.
     metrics.routesOverSuggestedBends = Number(metrics.maxBends > 2);
     metrics.routesOverSuggestedStretch = Number(metrics.routesOverSuggestedStretch > 0);
     for (const [key, value] of Object.entries(metrics)) {
@@ -644,8 +621,6 @@ function subpathLabelClearance({ routedRelations, labels, threshold }) {
   if (routedRelations.every(entry => entry.relation.routeSubpaths.length <= 1)) {
     return collectLabelRouteClearance({ routedRelations, labels, threshold });
   }
-  // The shared helper deduplicates by relationship identity. Measure each piece
-  // independently, then preserve one nearest hit per label/relationship pair.
   const hits = [];
   const seen = new Set();
   for (const entry of routedRelations) {
@@ -737,8 +712,6 @@ function parseRoutePoints(value) {
 function collectRelationshipCrossings(arrows, includeSharedEndpoints = false) {
   const relationships = arrows.filter((arrow) => arrow.from && arrow.to && arrow.segments.length).map(arrow => ({
     ...arrow,
-    // Readable-v2 routePoints come from the visible path, never its metadata.
-    // A straight-through via is not a visual endpoint; preserve real bends.
     segments: includeSharedEndpoints ? arrow.routeSubpaths.flatMap(forwardCollinearAnalysisSegments) : arrow.segments,
   }));
   const crossings = [];
@@ -746,8 +719,6 @@ function collectRelationshipCrossings(arrows, includeSharedEndpoints = false) {
     const left = relationships[leftIndex];
     for (let rightIndex = leftIndex + 1; rightIndex < relationships.length; rightIndex += 1) {
       const right = relationships[rightIndex];
-      // A shared semantic endpoint does not make an interior X a junction
-      // when both paths opt into automatic workflow or independent-port checks.
       if ([left.from, left.to].some((id) => id === right.from || id === right.to)
           && !includeSharedEndpoints
           && !(left.independentPorts && right.independentPorts)
@@ -772,8 +743,6 @@ function relationshipName(arrow) {
     : `relationship "${arrow.from}" -> "${arrow.to}"`;
 }
 
-// Review evidence only. Mask rectangles are the visible node bounds emitted by
-// our renderers. Skip transformed ancestry rather than mixing coordinate spaces.
 function collectUntransformedNodeRects(fragment) {
   const groups = [];
   const nodes = new Map();
@@ -792,7 +761,6 @@ function collectUntransformedNodeRects(fragment) {
     const box = ['x', 'y', 'width', 'height'].map((key) => numberAttr(attrs, key));
     if (!box.every(Number.isFinite) || box[2] <= 0 || box[3] <= 0) continue;
     const id = owner['data-node-id'];
-    // Ambiguous ownership is not reliable evidence for moving a node.
     nodes.set(id, nodes.has(id) ? null : { id, label: owner['data-node-label'] || id, box });
   }
   return [...nodes.values()].filter(Boolean);
@@ -819,8 +787,6 @@ function directCorridorBlockers(relation, nodes) {
     && node.box[cross] < a[cross] && node.box[cross] + node.box[cross + 2] > a[cross]);
 }
 
-// Automatic ports need a 16px corner gutter and 14px between neighbours, so a
-// side facing more counterparts than that fits pushes routes onto other sides.
 function crowdedNodeSides(arrows, nodes) {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const demand = new Map();
@@ -899,8 +865,6 @@ function collectCompositionFrames(fragment) {
   return frames;
 }
 
-// Evidence for author review only. Automatic Architecture is identifiable by
-// its intrinsic Reader contract; authored canvases must retain their geometry.
 function collectArchitectureLeadingSpace({ svgAttrs, fragment, nodeRects, frames, arrows, labels }) {
   const evidence = { measured: false, reviewSuggested: false };
   if (svgAttrs['data-reader-fit'] !== 'intrinsic-height'
@@ -923,7 +887,6 @@ function collectArchitectureLeadingSpace({ svgAttrs, fragment, nodeRects, frames
     if (!Number.isFinite(top)) return evidence;
     occupied.push(top);
   }
-  // Boundary titles can protrude above their structural frame.
   for (const match of fragment.matchAll(/<g\b[^>]*\bdata-graph-role="structural-frame-label"[^>]*>[\s\S]*?<rect\b[^>]*\bdata-graph-role="structural-frame-label-mask"[^>]*>/gi)) {
     const rect = parseAttrs(match[0].match(/<rect\b[^>]*>/i)?.[0] || '');
     const y = numberAttr(rect, 'y');
@@ -952,16 +915,11 @@ function collectArchitectureLeadingSpace({ svgAttrs, fragment, nodeRects, frames
   };
 }
 
-// Advisory only: fixed columns are a compatibility contract. Measure semantic
-// content, including long labels/notes, rather than treating every wide canvas
-// as wasted space. Auto-sized segment frames do not add a participant column.
 function collectSequenceColumnSpace({ svgAttrs, fragment, nodeRects, arrows }) {
   const columnFit = svgAttrs['data-sequence-column-fit'];
   if (!['fixed', 'spread'].includes(columnFit)) return null;
   const evidence = { measured: false, reviewSuggested: false, columnFit };
   if (svgAttrs.transform) return evidence;
-  // Brand badges stay inside their participant box. Ignore only that subtree's
-  // transforms, including the preset path or nested fallback icon's scale.
   const brandGroups = [];
   for (const token of fragment.matchAll(SVG_TAG_TOKEN)) {
     if (!token[2]) continue;
@@ -988,7 +946,6 @@ function collectSequenceColumnSpace({ svgAttrs, fragment, nodeRects, arrows }) {
   for (const arrow of semanticArrows) {
     for (const points of arrow.routeSubpaths) for (const point of points) rightEdges.push(point[0]);
   }
-  // Label plates, activations and segment titles also reserve horizontal room.
   for (const match of fragment.matchAll(/<rect\b[^>]*>/gi)) {
     const attrs = parseAttrs(match[0]);
     if (!String(attrs.class || '').split(/\s+/).includes('c-mask')) continue;
@@ -996,8 +953,6 @@ function collectSequenceColumnSpace({ svgAttrs, fragment, nodeRects, arrows }) {
   }
   for (const match of fragment.matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/gi)) {
     const attrs = parseAttrs(match[1]);
-    // A wrapped note places each line in a <tspan> with its own x. Any other
-    // line offset is not measured here.
     const lines = /<tspan\b/i.test(match[2])
       ? [...match[2].matchAll(/<tspan\b([^>]*)>([\s\S]*?)<\/tspan>/gi)]
         .map((line) => ({ attrs: { ...attrs, ...parseAttrs(line[1]) }, text: stripTags(line[2]).trim() }))
@@ -1025,16 +980,11 @@ function collectSequenceColumnSpace({ svgAttrs, fragment, nodeRects, arrows }) {
     emptyRightPx: Math.round(gap * 10) / 10,
     emptyRightRatio: Math.round(ratio * 1000) / 1000,
     typicalParticipantWidth,
-    // Avoid stretching a small conversation merely to fill its canvas. These
-    // conservative review thresholds never contribute errors or warnings.
     reviewSuggested: columnFit === 'fixed' && nodeCount >= 4
       && gap > 2 * typicalParticipantWidth && ratio > 0.25,
   };
 }
 
-// Sequence notes are direct text children of a semantic message group; message
-// labels use a nested group. Inspect the emitted lines without changing layout.
-// This is advisory: phase ownership still belongs to the author.
 function collectSequenceNoteBorders({ svgAttrs, fragment, frames, arrows }) {
   if (!svgAttrs['data-sequence-column-fit'] || svgAttrs.transform) return [];
   const segments = frames.filter(frame => frame.kind === 'segment' && !frame.shape);
@@ -1082,8 +1032,6 @@ function collectSequenceNoteBorders({ svgAttrs, fragment, frames, arrows }) {
       const border = frame.y + frame.height;
       if (!(arrowY >= frame.y && arrowY < border && note.y < border && bottom > border + 0.5)) continue;
       const requiredTo = Math.ceil(bottom + 4);
-      // A single-field fix may not swallow another message or stage, or push
-      // the frame beyond an authored canvas. Otherwise ask for a joint review.
       const safe = /^\d+$/.test(String(frame.id)) && requiredTo <= viewBoxRect(svgAttrs)[1] + viewBoxRect(svgAttrs)[3] - 45
         && !arrows.some(other => other.routePoints.some(point => point[1] > border - 4 && point[1] < requiredTo + 4))
         && !segments.some(other => other !== frame && other.y < requiredTo && other.y + other.height > border);
@@ -1165,9 +1113,6 @@ function collectLegendCollisions(arrows, boxes) {
   return collisions;
 }
 
-// The footprint a legend entry reserves is the renderer's own: textUnits() at
-// TEXT_ADVANCE_EM (renderers/shared/legend.mjs). The default estimate below stays
-// as it is for the readability projection, which is deliberately conservative.
 function legendTextWidth(text, fontSize) {
   const TEXT_ADVANCE_EM = 0.62;
   return Math.max(fontSize, textUnits(text) * fontSize * TEXT_ADVANCE_EM);
@@ -1192,8 +1137,6 @@ function textBox(attrs, text, measure = estimatedTextWidth) {
   };
 }
 
-// A foreign artifact may author a legal non-zero viewBox origin, so containment
-// needs all four numbers; sizing checks read the trailing pair.
 function viewBoxRect(svgAttrs) {
   const viewBox = String(svgAttrs.viewBox || '').trim().split(/[\s,]+/).map(Number);
   return viewBox.length === 4 ? viewBox : [Number.NaN, Number.NaN, Number.NaN, Number.NaN];
@@ -1222,8 +1165,6 @@ function collectDesktopReadability(svgAttrs, fragment, contract) {
   const entries = [];
   let invalidSemanticText = false;
   const groups = [];
-  // Keep the complete ancestry, rather than a node-only stack: an edge can
-  // share its context group with its label or nest that group (Sequence).
   for (const match of fragment.matchAll(/<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<text\b([^>]*)>([\s\S]*?)<\/text>|<g\b[^>]*>|<\/g\s*>/gi)) {
     if (match[0].startsWith('<!')) continue;
     if (match[1] === undefined) {
@@ -1248,7 +1189,6 @@ function collectDesktopReadability(svgAttrs, fragment, contract) {
         }
           : context && nodeOwner ? { kind: 'node', id: nodeOwner['data-node-id'] }
             : null;
-    // A context text with neither semantic owner is legend/fine/loose copy.
     if (!owner) continue;
     const fontSize = Number.parseFloat(attrs['font-size'] || '');
     if (!Number.isFinite(fontSize)) {
@@ -1397,9 +1337,6 @@ function padBox(box, padding) {
   };
 }
 
-// Only geometry/numeric attributes are scanned: authored prose such as node
-// tags, <title> text, aria-labels, or data-* attributes may legitimately
-// mention "NaN" or "Infinity" without any coordinate being non-finite.
 function collectNonFiniteAttrs(svg) {
   const details = [];
   const stack = [];
@@ -1420,8 +1357,6 @@ function collectNonFiniteAttrs(svg) {
         details.push(`${match[2]} ${name}="${value}"`);
       }
     }
-    // HTML void elements do not open a context; SVG self-closing tags do not
-    // either. A nested <svg> inside foreignObject restores SVG checking.
     if (!(inSvg ? /\/\s*>$/.test(match[0]) : HTML_VOID_ELEMENTS.has(element))) {
       stack.push({ element, inSvg });
     }
@@ -1430,8 +1365,6 @@ function collectNonFiniteAttrs(svg) {
 }
 
 function decodeNumericReferences(value) {
-  // Numeric references can encode every letter of NaN/Infinity/undefined.
-  // Decode once, locally: other checks and diagnostic evidence keep raw values.
   return value.replace(/&#(?:x([0-9a-f]+)|([0-9]+));?/gi, (_, hex, decimal) => {
     const point = Number.parseInt(hex || decimal, hex ? 16 : 10);
     return point > 0 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff)

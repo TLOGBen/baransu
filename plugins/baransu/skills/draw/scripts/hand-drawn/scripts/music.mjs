@@ -1,7 +1,3 @@
-// music.mjs — an original, playful bed synthesised in code (no samples, nothing to license):
-// Karplus-Strong ukulele strums on C-G-Am-F, a pentatonic bell motif, shaker and a soft kick.
-//   node music.mjs out.wav --dur 10.6 --bpm 108 --quiet 18.3-21.2,36.9-40.3 --end 10.2
-// --quiet windows hold one soft chord (use for sad or serious beats); --end lands a final strum + bell.
 import fs from "node:fs";
 
 const A = process.argv, opt = (k, d) => A.includes(k) ? A[A.indexOf(k) + 1] : d;
@@ -10,10 +6,9 @@ const L = new Float32Array(N), R = new Float32Array(N);
 const BPM = parseFloat(opt("--bpm", "108")), BEAT = 60 / BPM, BAR = BEAT * 4;
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
-// quiet windows (seconds): the music steps back for the dark chapters
 const QUIET = (opt("--quiet", "") || "").split(",").filter(Boolean).map((w) => w.split("-").map(Number));
 const quiet = (t) => QUIET.some(([a, b]) => t >= a && t < b);
-const intro = (t) => t < BAR;                     // first bar: strum only
+const intro = (t) => t < BAR;
 
 function add(buf, i, v) { if (i >= 0 && i < N) buf[i] += v; }
 
@@ -70,9 +65,8 @@ function pad(t0, t1, chord, amp) {
   }
 }
 
-// ukulele-ish voicings (midi): C, G, Am, F
 const CH = [[60, 64, 67, 72], [59, 62, 67, 71], [57, 60, 64, 69], [57, 60, 65, 69]];
-const MOTIF = [[0, 84], [0.5, 81], [1, 79], [1.5, 81], [2, 76], [3, 79]];  // C6 A5 G5 A5 E5 G5, pentatonic
+const MOTIF = [[0, 84], [0.5, 81], [1, 79], [1.5, 81], [2, 76], [3, 79]];
 const PAT = [[0, 1.0, false], [1, 0.7, false], [1.5, 0.55, true], [2.5, 0.6, true], [3, 0.8, false], [3.5, 0.5, true]];
 
 for (let bar = 0; bar * BAR < DUR - 1.2; bar++) {
@@ -84,13 +78,10 @@ for (let bar = 0; bar * BAR < DUR - 1.2; bar++) {
   for (const b of [0, 2]) { const t = t0 + b * BEAT; if (!quiet(t) && t < END) kick(t, 0.55); }
   if (bar % 2 === 1) for (const [b, m] of MOTIF) { const t = t0 + b * BEAT; if (!quiet(t) && t < END) bell(t, m, 0.16, 0.2); }
 }
-// the quiet chapters: one held chord, nothing else
 QUIET.forEach(([a, b], i) => pad(a, b + .1, i % 2 ? [41, 53, 57, 60] : [45, 57, 60, 64], 0.1));
-// the ending: one big strum and a bell on "Merdeka!" then let it ring
 strum(END, [60, 64, 67, 72], 0.55); strum(END + 0.28, [60, 64, 67, 72], 0.4, true);
 bell(END, 84, 0.24); bell(END + .28, 88, 0.2, -0.2); kick(END, 0.7);
 
-// normalise to -1 dBFS peak, soft-clip safety, write 16-bit stereo WAV
 let pk = 0; for (let n = 0; n < N; n++) pk = Math.max(pk, Math.abs(L[n]), Math.abs(R[n]));
 const g = 0.89 / pk, buf = Buffer.alloc(44 + N * 4);
 buf.write("RIFF", 0); buf.writeUInt32LE(36 + N * 4, 4); buf.write("WAVEfmt ", 8); buf.writeUInt32LE(16, 16);

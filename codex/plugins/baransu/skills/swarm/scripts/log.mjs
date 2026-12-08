@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-// Append one row to a swarm decision log (TSV).
-// Usage: node log.mjs <logfile> <phase> <decision> <why> <evidence> <result>
-// Stamps the UTC time, writes the header on first use, keeps every cell on one line,
-// and prefixes a cell a spreadsheet would read as a formula (=, +, -, @) with a quote,
-// since evidence can carry text the run did not write (titles, file names).
 import fs from "node:fs";
 import path from "node:path";
 

@@ -1,49 +1,4 @@
 #!/usr/bin/env python3
-"""Verify the invariants a waterfall chart can silently break.
-
-A waterfall's whole claim is that **the running total is conserved**: a start
-total, a sequence of signed bridges, and an end total that reconciles. Every
-way of breaking that claim renders perfectly — nothing errors, nothing
-disappears, and neither `lint-skin.py` (colors, fonts, a11y) nor
-`verify-geometry.py` (label masks vs later-painted nodes) reads a bar against
-the arithmetic it participates in.
-
-Each bar declares its role and value (`data-role`, `data-value`, `data-name`)
-and each connector declares the running total it transports (`data-carry`).
-The checker recomputes the walk from the declarations and holds the drawing to
-it:
-
-1. CONSERVATION — start + every signed delta must equal each subtotal and the
-   end total, exactly. Declared values are data, so there is no tolerance.
-2. SHARED SCALE AND BRIDGE GEOMETRY — the scale is fitted from the start
-   anchor (baseline at its bottom, px-per-unit from its height over its
-   value). Every total and subtotal must anchor at that baseline, and every
-   bridge must span exactly the running totals before and after it, within
-   GEOMETRY_TOLERANCE for integer-pixel rounding. Data coordinates round to
-   the nearest pixel; they never snap to the 4px layout grid.
-3. CARRIES — each gap between adjacent bars must be crossed by exactly one
-   horizontal connector drawn at the running total it declares, spanning the
-   full gap. A missing carry breaks the walk; a carry at the wrong level
-   reconnects it to a different total.
-4. PRINTED VALUES — every bar prints its declared value, and a delta prints
-   it with an explicit sign. Geometry the reader cannot check against a
-   number is taken on trust.
-5. SIGN TREATMENT — increases share one fill and decreases another, and the
-   two differ, so direction survives greyscale and colour-vision deficiency.
-   At most one bar may take the accent focal treatment, which replaces its
-   sign fill (the signed label and geometry still carry the direction).
-
-Degenerate data fails closed with a named finding: a start total of zero or
-less has no scale to fit, and a zero delta is invisible ink that still
-occupies a column.
-
-Usage:
-    python3 scripts/verify-waterfall.py --all
-    python3 scripts/verify-waterfall.py assets/diagram/example-waterfall.html
-
-Exit: 0 clean, 1 findings, 2 usage.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -55,7 +10,7 @@ from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSET_DIR = ROOT / "assets/diagram"
 
 RECT_RE = re.compile(r"<rect\b(?P<attrs>[^>]*?)/?>", re.IGNORECASE)
@@ -74,12 +29,7 @@ CSS_MOVES_MARK_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Integer-pixel rounding on a shared scale cannot miss by more than 0.5px per
-# edge; 0.75 leaves headroom for the fit itself while staying far below the
-# smallest honest bridge this budget allows.
 GEOMETRY_TOLERANCE = 0.75
-# A carry must reach both bars it connects. 2px forgives stroke caps, nothing
-# more.
 CARRY_SPAN_TOLERANCE = 2.0
 HORIZONTAL_TOLERANCE = 1e-9
 MAX_BARS = 8
@@ -87,26 +37,6 @@ MAX_SUBTOTALS = 1
 ACCENT_STROKES = {"#bf4520", "#f08a59"}
 SIGN_CHARS = {"+": 1, "-": -1, "\u2212": -1}
 
-
-# Quoted CSS data is not a declaration: `--note: "a;transform:b"` moves nothing (#431).
-# A quote opens a string only where the browser tokenizes one, so a comment, an
-# unquoted url() (escapes included, so `url(a\)"b)` is one token; not a `url(` right
-# after a name character, `#`, `@` or a NUL (read as U+FFFD), as in `myurl(`, `#url(` or
-# `@url(`) and an escaped character are consumed first and kept as written. A string
-# that never closes on its line is kept as well - a line feed, carriage return or form
-# feed ends it - so the checker still fails closed on it, though its `/*` and `*/`
-# become spaces: they open and close no comment. Every other character of a string becomes a space and its newlines
-# stay, so each offset and line number still points into the CSS as written.
-# Only a string in a declaration is blanked. One the next `{` follows before any `;` or `}`
-# sits in a selector or an at-rule prelude, as does one in a statement that starts with
-# `@`; it is kept exactly as written, because selectors are matched against it. Inside
-# a url() every character but a name character becomes `_`. Comments are removed with
-# blank_comments_outside_strings, never a bare `/* ... */` regex, so a `/*` or `*/` in a
-# kept string opens and closes no comment.
-# CSS the browser may read differently comes back unblanked: a character reference
-# (decoded before CSS sees it inside <svg> and in every attribute value) or an escape
-# left outside a string (`u\72 l(` is `url(`). Its `/*` and `*/` become spaces, since
-# a string may hold them, so no comment remover can hide a declaration in it.
 CSS_STRING_RE = re.compile(
     r"""/\*.*?(?:\*/|\Z)|(?<![-#@\w\x00\x80-\U0010ffff])url\((?![ \t\n\r\f]*["'])(?:\\[\s\S]|[^)\\])*\)|\\[\s\S]"""
     r"""|(?P<string>"(?:\\[\s\S]|[^"\\\n\r\f])*"|'(?:\\[\s\S]|[^'\\\n\r\f])*')"""
@@ -114,19 +44,17 @@ CSS_STRING_RE = re.compile(
     re.DOTALL | re.IGNORECASE,
 )
 
-
 def blank_css_strings(css: str) -> str:
-    """CSS with the contents of every quoted string in a declaration blanked, same length and lines."""
     masked = CSS_STRING_RE.sub(lambda found: " " * len(found.group()), css)
 
     def blank(found):
         text = found.group()
         if text[0] in "/\\":
-            return text  # a comment or an escape
+            return text
         if found.group("bad") is not None:
             return text.replace("/*", "  ").replace("*/", "  ")
         if text[0] not in "\"'":
-            return text[:4] + re.sub(r"[^\w\n-]", "_", text[4:-1]) + ")"  # url()
+            return text[:4] + re.sub(r"[^\w\n-]", "_", text[4:-1]) + ")"
         after = re.compile(r"[{;}]").search(masked, found.end())
         start = max(masked.rfind(mark, 0, found.start()) for mark in "{;}") + 1
         if (after and after.group() == "{") or masked[start:found.start()].lstrip().startswith("@"):
@@ -138,21 +66,14 @@ def blank_css_strings(css: str) -> str:
         return css.replace("/*", "  ").replace("*/", "  ")
     return blanked
 
-
 def blank_comments_outside_strings(css: str) -> str:
-    """CSS with every comment the browser sees turned to spaces, newlines kept, same length.
-
-    A `/*` inside a string or a url() opens no comment, as in the CSS tokenizer.
-    """
     return CSS_STRING_RE.sub(
         lambda found: re.sub(r"[^\n]", " ", found.group()) if found.group().startswith("/*") else found.group(),
         css,
     )
 
-
 def attrs_of(tag_attrs: str) -> dict[str, str]:
     return {m.group("name").lower(): m.group("value") for m in ATTR_RE.finditer(tag_attrs)}
-
 
 def parse_number(raw: str) -> float | None:
     try:
@@ -161,15 +82,11 @@ def parse_number(raw: str) -> float | None:
     except (TypeError, ValueError):
         return None
 
-
 def parse_exact_number(raw: str) -> Fraction | None:
-    """Keep finite decimal declarations exact; geometry still uses floats."""
     projected = parse_number(raw)
     if projected is None:
         return None
     if projected == 0:
-        # Inspect only the decimal coefficient/exponent before constructing a
-        # rational denominator; nonzero underflow is not representable geometry.
         try:
             if not Decimal(raw).is_zero():
                 return None
@@ -181,9 +98,7 @@ def parse_exact_number(raw: str) -> Fraction | None:
     except (ValueError, ZeroDivisionError):
         return None
 
-
 def transform_carrier(attrs: dict[str, str]) -> str | None:
-    """Describe an attribute or inline style that can move verified geometry."""
     if "transform" in attrs:
         return f"transform={attrs['transform']!r}"
     style = attrs.get("style")
@@ -193,9 +108,7 @@ def transform_carrier(attrs: dict[str, str]) -> str | None:
             return f"style={style!r} (the {found.group('prop').lower()} property)"
     return None
 
-
 def transformed_spans(source: str) -> list[tuple[int, int, str]]:
-    """Return source spans covered by transformed SVG/group ancestors."""
     events: list[tuple[int, int, str | None]] = []
     for match in GROUP_OPEN_RE.finditer(source):
         if match.group("selfclose"):
@@ -220,9 +133,7 @@ def transformed_spans(source: str) -> list[tuple[int, int, str]]:
             spans.append((start, len(source), transformed_by))
     return spans
 
-
 def check_transforms(source: str, errors: list[str]) -> None:
-    """Reject transforms that make rendered bar/carry geometry differ from raw coordinates."""
     source = COMMENT_RE.sub("", source)
     spans = transformed_spans(source)
 
@@ -255,7 +166,6 @@ def check_transforms(source: str, errors: list[str]) -> None:
                 "geometry; bake the movement into the coordinates instead"
             )
 
-
 class Bar:
     __slots__ = ("role", "value", "exact_value", "name", "x", "y", "w", "h", "fill", "stroke", "index")
 
@@ -282,9 +192,7 @@ class Bar:
     def label(self) -> str:
         return f"{self.name!r} (bar {self.index + 1})"
 
-
 def parse_signed(raw: str, *, signed_required: bool) -> tuple[Fraction | None, bool]:
-    """Return (value, had_explicit_sign) for a declared or printed value."""
     text = raw.strip()
     if not text:
         return None, False
@@ -297,7 +205,6 @@ def parse_signed(raw: str, *, signed_required: bool) -> tuple[Fraction | None, b
     if signed_required:
         return parse_exact_number(text), False
     return parse_exact_number(text), False
-
 
 def parse_bars(source: str, errors: list[str]) -> list[Bar]:
     bars: list[Bar] = []
@@ -323,7 +230,7 @@ def parse_bars(source: str, errors: list[str]) -> list[Bar]:
         if any(v is None for v in geometry):
             errors.append(f"{name!r}: bar rect is missing numeric x/y/width/height")
             continue
-        x, y, w, h = geometry  # type: ignore[assignment]
+        x, y, w, h = geometry
         if w <= 0 or h <= 0 or not all(map(math.isfinite, (x + w, y + h))):
             errors.append(f"{name!r}: bar geometry must have finite edges and positive dimensions")
             continue
@@ -332,7 +239,6 @@ def parse_bars(source: str, errors: list[str]) -> list[Bar]:
                 attrs.get("fill", ""), attrs.get("stroke", ""))
         )
     return bars
-
 
 def check_structure(bars: list[Bar], errors: list[str]) -> bool:
     if len(bars) < 3:
@@ -370,9 +276,7 @@ def check_structure(bars: list[Bar], errors: list[str]) -> bool:
             errors.append(f"{bar.label}: a zero delta is dropped, never drawn")
     return True
 
-
 def running_levels(bars: list[Bar], errors: list[str]) -> list[tuple[Fraction, Fraction]] | None:
-    """Return each bar's (level_before, level_after); None when conservation fails."""
     levels: list[tuple[Fraction, Fraction]] = []
     running = bars[0].exact_value
     levels.append((Fraction(0), running))
@@ -406,7 +310,6 @@ def running_levels(bars: list[Bar], errors: list[str]) -> list[tuple[Fraction, F
             running = bar.exact_value
     return levels if conserved else None
 
-
 def check_geometry(bars: list[Bar], levels: list[tuple[Fraction, Fraction]], errors: list[str]) -> tuple[float, float] | None:
     start = bars[0]
     if start.h <= 0:
@@ -436,7 +339,6 @@ def check_geometry(bars: list[Bar], levels: list[tuple[Fraction, Fraction]], err
             )
     return baseline, scale
 
-
 def check_carries(source: str, bars: list[Bar], levels: list[tuple[Fraction, Fraction]],
                   baseline: float, scale: float, errors: list[str]) -> None:
     carries: list[tuple[float, float, float, Fraction, str]] = []
@@ -450,7 +352,7 @@ def check_carries(source: str, bars: list[Bar], levels: list[tuple[Fraction, Fra
         if value is None or any(v is None for v in coords):
             errors.append(f"carry {declared!r}: non-numeric data-carry or coordinates")
             continue
-        x1, y1, x2, y2 = coords  # type: ignore[assignment]
+        x1, y1, x2, y2 = coords
         if abs(y1 - y2) > HORIZONTAL_TOLERANCE:
             errors.append(f"carry {declared!r}: a carry is horizontal; drawn from y={y1:g} to y={y2:g}")
             continue
@@ -481,7 +383,6 @@ def check_carries(source: str, bars: list[Bar], levels: list[tuple[Fraction, Fra
                 f"{gap_label}: carry drawn at y={y:g} but the {float(level):g} level sits at y={expected_y:.1f}"
             )
 
-
 def printed_values(source: str, bar: Bar) -> list[tuple[Fraction, bool]]:
     values: list[tuple[Fraction, bool]] = []
     for match in TEXT_RE.finditer(source):
@@ -500,7 +401,6 @@ def printed_values(source: str, bar: Bar) -> list[tuple[Fraction, bool]]:
             values.append((value, signed))
     return values
 
-
 def check_printed(source: str, bars: list[Bar], errors: list[str]) -> None:
     for bar in bars:
         printed = printed_values(source, bar)
@@ -516,7 +416,6 @@ def check_printed(source: str, bars: list[Bar], errors: list[str]) -> None:
                 + (" with an explicit sign" if needs_sign else "")
             )
 
-
 def check_sign_treatment(bars: list[Bar], errors: list[str], paper: str) -> None:
     focal = [bar for bar in bars if bar.stroke.lower() in ACCENT_STROKES]
     if len(focal) > 1:
@@ -525,12 +424,6 @@ def check_sign_treatment(bars: list[Bar], errors: list[str], paper: str) -> None
             + ", ".join(bar.label for bar in focal)
         )
     focal_set = set(id(bar) for bar in focal)
-    # Absolute check: the documented mapping is tint-for-increase and hollow
-    # paper-for-decrease, both over the muted stroke. Comparing the two polarity
-    # sets against each other cannot see a single-polarity walk, or one whose
-    # only bar of a polarity is focal, or a chart with the treatments swapped.
-    # Only the two shipped themes have a documented pair; an unrecognised paper
-    # falls through to the relative checks below rather than failing the file.
     THEME_TREATMENTS = {
         "#2d3142": ("rgba(191,192,192,0.15)", "#bfc0c0"),
         "#f5f5f5": ("rgba(79,93,117,0.15)", "#4f5d75"),
@@ -558,7 +451,6 @@ def check_sign_treatment(bars: list[Bar], errors: list[str], paper: str) -> None
             "so the two directions need distinct fill weights"
         )
 
-
 def verify_file(path: Path) -> list[str]:
     errors: list[str] = []
     source = path.read_text(encoding="utf-8")
@@ -581,7 +473,6 @@ def verify_file(path: Path) -> list[str]:
     check_printed(source, bars, errors)
     check_sign_treatment(bars, errors, paper)
     return errors
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify waterfall running-total conservation and bridge geometry.")
@@ -618,7 +509,6 @@ def main() -> int:
         return 1
     print(f"OK waterfall: {len(paths)} file(s) conserve the running total and draw it where they claim")
     return 0
-
 
 if __name__ == "__main__":
     for _stream in (sys.stdout, sys.stderr):

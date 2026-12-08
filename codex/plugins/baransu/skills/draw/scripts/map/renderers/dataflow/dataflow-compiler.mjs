@@ -57,8 +57,6 @@ const nodeTextFit = {
   tagMinimum: 6,
 };
 
-// All geometry is local to an attempt. File publication and source loading
-// stay in the CLI renderer and happen once, after a complete valid SVG exists.
 export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requestedQualityProfile }) {
   function build(rebalancePorts) {
     const layout = {
@@ -73,13 +71,8 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
       rowYs: [128, 242, 356, 470, 584],
       labelH: FLOW_LABEL_HEIGHT
     };
-    // Mirrors the authored minimum in schemas/dataflow.schema.json: a repair that
-    // would need a node shorter than the schema allows cannot be offered.
     const minimumNodeHeight = 36;
 
-    // Explicit geometry preserves established node sizing, typography, height,
-    // routing and label placement. An omitted canvas width still fits its content
-    // in either profile, including authored node widths.
     const qualityProfile = requestedQualityProfile;
     const automaticShowcase = qualityProfile === 'showcase'
       && dataflow.meta?.viewBox === undefined
@@ -89,10 +82,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
       stageX(node.stage) + (node.width || layout.nodeW) / 2).filter(Number.isFinite);
     const pinnedLabelRights = asArray(dataflow.flows).filter(flow => flow.label && Array.isArray(flow.labelAt) && isFinitePoint(...flow.labelAt))
       .map(flow => flow.labelAt[0] + flowLabelSize(flow).width / 2);
-    // Automatic width fits stages/nodes with 24px right pad. The old 940px floor
-    // left a blank third of the canvas on 2–3 stage drafts; five default stages
-    // still measure ~1068 and stay unchanged. Height starts at 720 and is refit
-    // by heightForLabels for automatic showcase.
     const contentWidth = Math.ceil(Math.max(stageRight, ...nodeRights, ...pinnedLabelRights, 0) + 24);
     const viewBox = dataflow.meta?.viewBox || [
       Math.max(480, contentWidth),
@@ -121,9 +110,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
 
     function measureNode(node) {
       const cx = stageX(node.stage);
-      // Expand only unpinned showcase nodes, within their existing stage budget.
-      // Very long text still gets an actionable error instead of an unbounded
-      // canvas/typography feedback loop.
       const contextWidth = Math.max(0, ...[node.sublabel, node.tag].map(text =>
         text ? minimumNodeTextWidth(text, Math.max(7, contextFontMinimum)) + 8 : 0));
       const width = node.width || (automaticShowcase
@@ -144,13 +130,9 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
     }
 
     const nodes = new Map(asArray(dataflow.nodes).map((node) => [node.id, measureNode(node)]));
-    // Move one outgoing arrow off a crowded mixed side when its
-    // perpendicular exit has capacity and reaches the target with a clear corner.
     const hasPinnedFlowGeometry = flow => flow.via || (flow.route && flow.route !== 'auto')
       || ['fromSide', 'toSide', 'channelX', 'channelY', 'labelAt', 'labelDx', 'labelDy', 'labelSegment']
         .some(key => flow[key] !== undefined);
-    // Arrowheads are seven stroke-width units tall. Reserve two units of
-    // clear ink within the automatic spread's existing 18px spacing limit.
     const portSpan = items => 32 + Math.max(0, items.length - 1) * Math.min(18,
       Math.ceil(Math.max(0, ...items.map(item => item.width * (item.incoming ? 7 : 1)))) + 2);
 
@@ -200,9 +182,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
 
     if (rebalancePorts && !automaticSourceSides.size) return null;
 
-    // Seven incoming arrows cannot fit on a 58px box after the corner gutters.
-    // Use spare row space around its centre, so clear same-row outputs stay
-    // straight. Explicit geometry and incident route/label pins stay authoritative.
     if (automaticShowcase) {
       const flows = asArray(dataflow.flows);
       const originalBoxes = [...nodes.values()].map(node => ({ ...node }));
@@ -227,8 +206,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
           2 * (node.cy - (layout.stageY + layout.stageH + 22)),
           ...neighbours.map(other => {
             const distance = Math.abs(other.cy - node.cy);
-            // Split spare space with another growing box, and also respect a
-            // taller authored neighbour. Use original bounds for stable ordering.
             return Math.min(distance - 10, 2 * distance - other.height - 20);
           }));
         if (height > node.height) {
@@ -269,9 +246,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
         }
         const diagramAreaTop = layout.stageY + layout.stageH + 22;
         const diagramAreaBottom = viewBox[1] - layout.stageBottomPad;
-        // y is the node's top edge, so the top bound moves only with yOffset —
-        // height cannot repair it. Both bounds are reported independently, because
-        // a node tall enough to cross the whole area violates both at once.
         if (node.y < diagramAreaTop) {
           const message = `Node "${node.id}" starts above the readable diagram area — keep y at or above ${diagramAreaTop}.`;
           diagnostics.push({
@@ -289,16 +263,8 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
         if (node.y + node.height > diagramAreaBottom) {
           const nodeBottom = node.y + node.height;
           const requiredViewBoxHeight = nodeBottom + layout.stageBottomPad;
-          // Only offer a repair that can clear this bound on its own. Lowering
-          // yOffset moves the whole node, which reaches the bound only while the
-          // node is short enough to fit between them at all; reducing height moves
-          // only the bottom edge, and only reaches the bound while a node short
-          // enough to do it is still legal to author.
           const supportedFixes = [];
           const roomForNode = diagramAreaBottom - diagramAreaTop;
-          // The height that clears the bound at the node's current y. The room
-          // between the bounds is the cap only while the node can still move; once
-          // it sits below the area, the cap is what remains below it.
           const heightCapAtY = Math.min(roomForNode, diagramAreaBottom - node.y);
           if (node.height <= roomForNode) {
             supportedFixes.push(`lower yOffset on node "${node.id}"`);
@@ -306,14 +272,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
           if (heightCapAtY >= minimumNodeHeight) {
             supportedFixes.push(`reduce node "${node.id}" height to at most ${heightCapAtY}`);
           }
-          // A dataflow canvas with an authored meta.viewBox gets no readable-scroll
-          // exception, so the raised canvas is offered as a standalone repair only
-          // while the delivered page still fits the target viewport — the same
-          // page-fit math the checker applies for composition/viewport-height. The
-          // raise is bounded above too: growing the height lowers the canvas ratio,
-          // and under the wide threshold the Reader can no longer narrow the page,
-          // so advice that stopped at the minimum let an author overshoot into a
-          // certain visual-check failure.
           const raisedOverflow = predictedFixedWidthOverflow({
             viewBoxWidth: viewBox[0],
             viewBoxHeight: requiredViewBoxHeight,
@@ -322,8 +280,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
           });
           const raisedCanvasFits = raisedOverflow === null;
           let maximumViewBoxHeight = Math.floor(viewBox[0] / DECLARED_WIDE_READER_RATIO);
-          // The ratio boundary can land between integers; step down until the same
-          // predicate the checker uses accepts the height.
           while (maximumViewBoxHeight > 1 && predictedFixedWidthOverflow({
             viewBoxWidth: viewBox[0],
             viewBoxHeight: maximumViewBoxHeight,
@@ -338,9 +294,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
           if (raisedCanvasFits) {
             supportedFixes.push(`raise meta.viewBox[1] ${raiseTarget}, then rerun deliver and visual-check`);
           }
-          // The bound belongs to y + height, so name the y that satisfies it. The
-          // unadjusted "keep y between 104 and areaBottom" let an author follow the
-          // message exactly and still fail.
           const extent = node.height <= roomForNode
             ? `keep y within [${diagramAreaTop}, ${diagramAreaBottom - node.height}] so that y + height does not pass ${diagramAreaBottom}`
             : heightCapAtY >= minimumNodeHeight
@@ -375,8 +328,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
         }
         const brandRailProblem = brandTopRailProblem(node, node.width, 8);
         if (brandRailProblem) problems.push(brandRailProblem);
-        // sublabel and tag render as single unwrapped <text> elements; shrink-to-fit
-        // handles the ordinary case, this rejects what it cannot rescue.
         const availableTextW = availableNodeTextWidth(node.width);
         for (const [field, value, minimum] of [
           ['Sublabel', node.sublabel, contextFontMinimum],
@@ -591,8 +542,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
           const acrossDelta = fromVertical && toVertical
             ? Math.abs(start[0] - end[0]) : Math.abs(start[1] - end[1]);
           if (automaticShowcase && acrossDelta > 0.0001 && acrossDelta < 16) {
-            // Spread ports can differ by only 7px/14px. Reuse the bounded bridge
-            // rather than emit a midpoint turn below our own rhythm floor.
             const bridge = automaticPortRhythmBridge(start, end, fromSide, toSide, {
               accept: points => ![...nodes.values()].some(node => (
                 node.id !== from.id && node.id !== to.id && points.slice(1).some((point, index) =>
@@ -602,8 +551,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
             if (bridge) return bridge.slice(1, -1);
           }
           if (fromVertical !== toVertical) {
-            // Perpendicular sides meet at one corner when both endpoints face it;
-            // otherwise each leaves through a short stub before the corner.
             const outward = { left: [-24, 0], right: [24, 0], top: [0, -24], bottom: [0, 24] };
             const stub = (point, side) => [point[0] + outward[side][0], point[1] + outward[side][1]];
             const startStub = stub(start, fromSide);
@@ -628,8 +575,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
           }
           if (Math.abs(start[1] - end[1]) < 4) return [];
           const midX = start[0] + (end[0] - start[0]) / 2;
-          // Across several stages the midpoint can fall inside a middle stage's
-          // node; then turn in the clear inter-stage gap nearest to it.
           const gapXs = asArray(dataflow.stages).slice(1).map((_, index) => (stageX(index) + stageX(index + 1)) / 2)
             .filter((x) => x > Math.min(start[0], end[0]) && x < Math.max(start[0], end[0]))
             .sort((left, right) => Math.abs(left - midX) - Math.abs(right - midX));
@@ -654,9 +599,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
       };
     }
 
-    // The shared default of 14px packs two 10px arrowheads on top of each other.
-    // Raise the ceiling so a side that has room spreads them; a short side still
-    // clamps to usable/(n-1) and keeps the previous layout.
     const automaticPorts = automaticPortSpread(dataflow.flows, nodes, {
       sideFor: (flow, endpoint) => flowSides(flow)[endpoint === 'source' ? 'fromSide' : 'toSide'],
       maxSpacing: 18,
@@ -675,9 +617,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
           accept: points => {
             if ([...nodes.values()].some(node => node.id !== from.id && node.id !== to.id
                 && segmentIntersectsRect({ start: points[0], end: points[1] }, node, 2))) return false;
-            // A pinned route still occupies its endpoint. Check both ends: on a
-            // short crowded side, keeping the bridge also preserves space for
-            // labels between neighbouring branches.
             for (const [rect, side, point] of [
               [from, fromSide, points[0]], [to, toSide, points[1]],
             ]) {
@@ -696,10 +635,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
         start = aligned.start;
         end = aligned.end;
       }
-      // Drop consecutive duplicate points so a purely vertical (or horizontal)
-      // auto-route never emits a zero-length final segment — SVG derives
-      // marker-end orientation from the last segment, and a degenerate segment
-      // leaves the arrowhead angle undefined (see #169).
       const rawPoints = [start, ...routeVia(flow, from, to, start, end), end];
       const points = [];
       for (const p of rawPoints) {
@@ -708,8 +643,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
           points.push(p);
         }
       }
-      // Guard against an all-degenerate route (e.g. start === end): keep both
-      // endpoints so the path is still well-formed even if the marker is hidden.
       if (points.length < 2) points.push(end);
       const routed = { d: polylinePath(points), points };
       pathCache.set(flow, routed);
@@ -758,22 +691,13 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
       return length(points) + Math.max(0, points.length - 2) * 48 + crossingFlows(flow, points).length * 160;
     }
 
-    // Preset paths can cross unrelated flows. Prefer a short clear detour, but
-    // give resolved crossings the same finite reading cost as Architecture rather
-    // than forcing a perimeter excursion. Crossings with authored routes still
-    // need a clear detour; only actual automatic/automatic crosses get halos.
     if (automaticShowcase) {
-      // The stage bottoms are fitted below the final routes and labels later.
-      // Reserve the fixed tops/sides now, extending sides past the search area.
       const routingBottom = Math.max(viewBox[1], ...[...nodes.values()].map(node => node.y + node.height),
         ...routable.flatMap(flow => pathFor(flow).points.map(point => point[1]))) + DETOUR_NODE_GAP + ENDPOINT_STUB;
       const routingFrames = asArray(dataflow.stages).map((stage, index) => ({
         ...stageFrame(stage, index), height: routingBottom - layout.stageY,
       }));
       const stageBorders = routingFrames.flatMap(frame => frameBorderSegments(frame).filter(border => border.side !== 'bottom'));
-      // Check nearby simple corridors before accepting a grid detour. Coordinate
-      // thinning can discard an open two-bend corridor beside an occupied one.
-      // Bound these candidates; the grid still handles routes around obstacles.
       function compactCorridors(flow) {
         const { fromSide, toSide } = flowSides(flow);
         const axis = fromSide === 'right' && toSide === 'left' ? 0
@@ -821,8 +745,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
           start: points[0],
           end: points.at(-1),
           points: [points[0], points.at(-1)],
-          // Keep a detour a readable gap away from the nodes it passes; only its
-          // own endpoints are held to the grid's 2-unit clearance.
           obstacles: [...nodes.values()].map(node => (node.id === flow.from || node.id === flow.to ? node : {
             x: node.x - DETOUR_NODE_GAP, y: node.y - DETOUR_NODE_GAP,
             width: node.width + DETOUR_NODE_GAP * 2, height: node.height + DETOUR_NODE_GAP * 2,
@@ -841,15 +763,10 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
           bendPenaltyPx: 48,
         };
         let detour = shortestOrthogonalGridRoute(options);
-        // Frame constraints add coordinates to the grid. Keep an already-clear
-        // route stable; only retry if this route actually borrows a frame side.
         if (detour && collectBorderRuns({ routedRelations: [{ points: detour.points }], frames: routingFrames })
           .some(hit => hit.side !== 'bottom')) {
           detour = shortestOrthogonalGridRoute({ ...options, borderSegments: stageBorders });
         }
-        // The grid preserves both endpoint coordinates, even when their axes
-        // are closer than its coalescing distance. Check the resulting route
-        // before a cheaper micro jog can replace a readable port bridge.
         const normalized = detour && normalizeRoutePoints(detour.points);
         return normalized && !collectRouteRhythmIssues({ routedRelations: [{ points: normalized }] }).length
           ? normalized : null;
@@ -858,30 +775,13 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
         const { points } = pathFor(flow);
         const normalized = gridDetour(flow);
         if (!normalized) return null;
-        // Reuse Architecture's finite reading cost: 48px per bend, 160px per
-        // resolved crossing. A small clear detour still wins over a crossover.
         const currentCost = readingCost(flow, points);
         const detourCost = length(normalized) + Math.max(0, normalized.length - 2) * 48;
-        // A halo resolves an edge/edge crossing, never an edge through a node.
-        // Keep the clear detour even when the obstructed preset costs less.
         const canResolve = supportsAutomaticCrossover(flow) && crossingFlows(flow, points).every(supportsAutomaticCrossover)
           && !sharesCorridor(flow, points) && !intrudesNode(flow, points);
         if (canResolve && detourCost >= currentCost) return null;
         return { flow, routed: { d: polylinePath(normalized), points: normalized }, cost: detourCost - currentCost };
       }
-      // A skipped stage/row or shared corridor can obstruct a preset without a
-      // proper crossing. Repair those routes first; otherwise the crossing pass either
-      // misses them or treats every neighbouring edge as an impenetrable wall.
-      // Both bounded searches keep node clearance and separate corridors. Only
-      // automatic/automatic crosses can use the shorter, halo-resolved option.
-      // Repairing a later preset can free a corridor for an earlier one. An
-      // already-obstructed automatic preset is not a settled corridor: two such
-      // presets can cover each other's endpoint stubs. Defer those presets while
-      // repairing one route, but reserve their endpoint stubs so they can still
-      // leave and enter their nodes. Plan the others around that repaired route.
-      // Supplied routes and routes already clear of nodes remain obstacles.
-      // Node intrusions only decrease; stop as soon as no route improves. Final
-      // validation still checks every route, including any unrepaired preset.
       for (let pass = 0; pass < routable.length; pass += 1) {
         let repaired = false;
         for (const flow of routable) {
@@ -907,8 +807,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
         }
         if (!repaired) break;
       }
-      // Resolve the most useful clear detour first. Remaining automatic crosses
-      // get explicit halos; supplied geometry retains its crossing diagnostic.
       for (let pass = 0; pass < routable.length; pass += 1) {
         const crossing = routable.filter(flow => supportsAutomaticCrossover(flow) && unrelated(flow).some(other => crosses(flow, other)));
         const options = crossing.map(detourFor).filter(Boolean).sort((left, right) => left.cost - right.cost);
@@ -935,9 +833,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
       })));
     };
 
-    // Route detours can reverse the direction used to sort a shared node's ports.
-    // Reorder the existing slots by the first turn of the settled route, only when
-    // the whole automatic group becomes shorter without adding any intersection.
     if (automaticShowcase) {
       const portFrames = asArray(dataflow.stages).map(stageFrame);
       const groups = new Map();
@@ -1005,18 +900,12 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
       }
     }
 
-    // The legacy two-point anchor is relative to the source's y coordinate.
-    // On an automatic vertical flow that places the label inside the source.
-    // Start in the inter-node corridor; explicit offsets retain their old anchor.
     function labelPoint(flow, points) {
       if (automaticShowcase && !flow.classification && points.length === 2 && points[0][0] === points[1][0]
         && !['labelAt', 'labelDx', 'labelDy', 'labelSegment'].some(key => flow[key] !== undefined)) {
         const anchor = [points[0][0], (points[0][1] + points[1][1]) / 2 - 10];
         const { width, height } = flowLabelSize(flow);
         const rect = { x: anchor[0] - width / 2, y: anchor[1] - 11, width, height };
-        // Sibling flows share a fixed source-side corridor. Keep the old search
-        // anchor if a sibling occupies the midpoint; interior routes from other
-        // nodes can still move during the later label/corridor repair.
         if (routable.every(other => other === flow || other.from !== flow.from || segmentsOf(pathFor(other).points)
           .every(segment => segmentRectClearanceWithin(segment, rect, 4) + 0.0001 >= 4))) return anchor;
       }
@@ -1036,13 +925,8 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
       if (!flow.label || !nodes.has(flow.from) || !nodes.has(flow.to)) return [];
       const [lx, ly] = labelPoint(flow, pathFor(flow).points);
       const { width, height } = flowLabelSize(flow);
-      // The shared placer uses a 10px baseline inset; Dataflow masks use 11px.
-      // Adapt the baseline so it tests exactly the rectangle we later render.
       const rect = { relation: flow, relationIndex, label: flow.label,
         x: lx - width / 2, y: ly - 11, width, height, lx, ly: ly - 1 };
-      // Only repair the additional footprint of an unpinned second line. A
-      // single-line plate may intentionally interrupt its own route, especially
-      // on a vertical segment; that established placement remains authoritative.
       if (flow.classification && !['labelAt', 'labelDx', 'labelDy', 'labelSegment'].some(key => flow[key] !== undefined)) {
         if (extraLabelLineMasksRoute(rect, pathFor(flow).points)) {
           twoLineOcclusions.add(flow);
@@ -1050,8 +934,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
       }
       return [rect];
     });
-    // Routing depends on node geometry and canvas width, so its actual footprint
-    // can determine height without another copy of routeVia's preset rules.
     function heightForLabels(labels) {
       const geometryBottom = Math.max(0,
         ...[...nodes.values()].map(node => node.y + node.height),
@@ -1064,8 +946,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
       const labelRight = Math.max(0, ...labels.map(rect => rect.x + rect.width));
       viewBox[0] = Math.max(viewBox[0], Math.ceil(labelRight + 24));
     }
-    // Give the shared placer room for complete initial plates before its search;
-    // width growth here does not recompute the measured nodes or cached routes.
     fitAutomaticWidthToLabels(initialLabelRects);
     if (automaticShowcase) viewBox[1] = heightForLabels(initialLabelRects)
       + Math.max(0, ...initialLabelRects.map(rect => rect.height - layout.labelH));
@@ -1083,9 +963,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
       placementBottom: viewBox[1] - layout.stageBottomPad,
       maxOwnRouteDistance: 36,
     }) : initialLabelRects).map(rect => {
-      // Dataflow has compact 16px plates. Permit one clearance gutter beyond
-      // two plate heights (36px), which covers a label immediately above a node,
-      // while rejecting a collision-free island far from the labelled route.
       const ownPoints = pathFor(rect.relation).points;
       const nearby = ownPoints.slice(1).some((point, index) =>
         segmentRectClearanceWithin({ start: ownPoints[index], end: point }, rect, 36) <= 36);
@@ -1096,10 +973,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
       return resolved;
     });
 
-    // The ordinary shared placer allows a plate to interrupt its own connector.
-    // For the second-line defect above, keep the complete plate beside the route
-    // instead. This local search freezes all other labels and authored geometry,
-    // and uses the same node/title/label/other-route checks as ordinary placement.
     for (const [index, rect] of resolvedLabelRects.entries()) {
       if (!twoLineOcclusions.has(rect.relation)) continue;
       const ownPoints = pathFor(rect.relation).points;
@@ -1131,9 +1004,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
         keepFallbackNearRoute: true,
         maxOwnRouteDistance: 36,
       })[index];
-      // An exhausted shared search returns its supplied preferred rect. That is
-      // not proof of a safe replacement: preserve the previously accepted label
-      // if the complete footprint cannot fit near its connector without collisions.
       const clear = replacement.x >= 0 && replacement.y >= 0
         && replacement.x + replacement.width <= viewBox[0]
         && replacement.y + replacement.height <= viewBox[1] - layout.stageBottomPad
@@ -1151,26 +1021,15 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
       resolvedLabelPoints.set(rect.relation, [resolved.lx, resolved.ly]);
     }
 
-    // Labels may occupy the only useful part of an inter-stage corridor after
-    // ordinary routing has finished. Try shifting one interior segment past the
-    // actual plate, then re-place only the labels that this move obstructs. Valid
-    // labels keep their positions. Endpoint geometry and authored controls remain
-    // authoritative, and every accepted route clears all final foreign labels.
     if (automaticShowcase) {
       const titles = compositionFrames.map(frame => ({ ...frame, height: layout.stageH }));
       const labelGap = 4;
-      // Bound the complete candidate checks, including rejected geometry, across
-      // the diagram. Each accepted move clears one route's label collisions.
       let attempts = 0;
       const nearOwnRoute = (rect, points) => segmentsOf(points)
         .some(segment => segmentRectClearanceWithin(segment, rect, 36) <= 36);
       const masksLabel = (points, rect) => segmentsOf(points)
         .some(segment => segmentRectClearanceWithin(segment, rect, labelGap) + 0.0001 < labelGap);
       const overlapsNode = rect => [...nodes.values()].some(node => rectsOverlap(rect, node, -2));
-      // A label left inside a node does not mask the route occupying its usable
-      // slot. Probe a nearby node-clear slot with the other labels fixed. These
-      // are search targets only: accept a corridor move after placing every label
-      // against the real routes, including resolving the original node overlap.
       let slotProbes = 0;
       const blockedLabelSlots = resolvedLabelRects.flatMap((rect, index) => {
         if (slotProbes >= 16 || ['labelAt', 'labelDx', 'labelDy', 'labelSegment'].some(key => rect.relation[key] !== undefined)
@@ -1205,8 +1064,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
             for (const coordinate of [low - labelGap, low + size + labelGap]) {
               const points = current.map(point => [...point]);
               points[index][axis] = points[index + 1][axis] = coordinate;
-              // Do not reverse either neighbouring segment into a doubled-back
-              // path. A zero-length neighbour can be removed by normalization.
               if ([index - 1, index + 1].some(k => [0, 1].reduce((dot, axis) => dot
                 + (current[k + 1][axis] - current[k][axis]) * (points[k + 1][axis] - points[k][axis]), 0) < 0)) continue;
               const normalized = normalizeRoutePoints(points);
@@ -1222,8 +1079,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
         for (const { points, cost } of ranked) {
           if (attempts >= 16) break;
           attempts++;
-          // At most two bend-costs of extra distance; never add bends, crossings,
-          // self-overlaps, shared corridors or a new route through a node.
           if (points.length > current.length || cost > oldCost + 96 || foldsBack(points)
             || !routeHonorsEndpointSides(points, fromSide, toSide)
             || points.some(([x, y]) => x < 0 || y < 0 || x > viewBox[0] || y > viewBox[1] - layout.stageBottomPad)
@@ -1259,9 +1114,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
           break;
         }
       }
-      // Once labels and routes are settled, align only the free endpoint of a
-      // short port bridge. Keep other routes and labels fixed so a local straight
-      // line cannot trigger a longer detour or hide a neighbouring label.
       let alignmentProbes = 0;
       for (const flow of routable) {
         if (alignmentProbes >= 16) break;
@@ -1329,9 +1181,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
       }
     }
 
-    // Only after routes settle, try two complete rows for an unresolved wide
-    // label. Keep the plate immediately beside its own arrow, with every other
-    // route and label fixed; an empty island above a node is not a useful slot.
     if (automaticShowcase) {
       const wrapped = wrapBlockedFlowLabels({ labels: resolvedLabelRects,
         routes: routable.map(flow => ({ relationIndex: asArray(dataflow.flows).indexOf(flow), points: pathFor(flow).points })),
@@ -1344,18 +1193,12 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
       }
     }
 
-    // A shared placement search may retain an unpinned original plate when none
-    // of its candidates fit the compact width. Include every final rendered plate
-    // without moving nodes, routes or labels; an authored canvas remains fixed.
     fitAutomaticWidthToLabels(resolvedLabelRects);
-    // A bounded label move may also extend below the initial route footprint.
     if (automaticShowcase) {
       viewBox[1] = heightForLabels(resolvedLabelRects);
       for (const frame of compositionFrames) frame.height = viewBox[1] - layout.stageY - layout.stageBottomPad;
     }
 
-    // Resolve a remaining label and its occupied corridors as one proposal.
-    // Earlier valid placements and authored geometry remain authoritative.
     if (automaticShowcase) {
       const proposal = repairLabelRoutes({ labels: resolvedLabelRects,
         routes: routable.map(flow => ({ relation: flow, relationIndex: dataflow.flows.indexOf(flow), points: pathFor(flow).points })),
@@ -1379,8 +1222,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
       }
     }
 
-    // Header measurement follows 276970789's #257, including the ordinal.
-    // Long titles wrap at the same legible floor instead of becoming invalid input.
     function stageHeaderText(stage, index) {
       return `${String(index + 1).padStart(2, '0')} / ${stage.label}`;
     }
@@ -1393,8 +1234,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
       if (minimumNodeTextWidth(text, font) <= available) return `${open}${esc(text)}</text>`;
       const lines = [];
       let line = '';
-      // Prefer word boundaries; split oversized words and CJK by grapheme, without
-      // dropping whitespace or splitting a combining character/emoji sequence.
       const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
       for (const word of text.match(/\s+|\S+/gu) || []) {
         if (line && minimumNodeTextWidth(line + word, font) > available) {
@@ -1408,8 +1247,6 @@ export function compileDataflow({ dataflow, sourceEvidence, qualityProfile: requ
         }
       }
       if (line) lines.push(line);
-      // Explicit node geometry is authoritative. Do not turn an old horizontal
-      // overflow into a new collision with nodes when the header area is packed.
       const firstNodeY = Math.min(...[...nodes.values()].filter(node => node.stage === index).map(node => node.y),
         viewBox[1] - layout.stageBottomPad);
       const lastLineBottom = layout.stageY + 22 + (lines.length - 1) * (font + 4) + font * 0.3;
@@ -1526,9 +1363,6 @@ ${edge}
     }
 
     function ensureAutoLegendFits() {
-      // Narrow auto canvases can wrap the legend onto extra rows. Stage frames
-      // fill the canvas height, so growing height alone does not free a legend
-      // band — widen just enough for a one-row pack instead.
       if (dataflow.meta?.viewBox) return;
       const presentKinds = new Set(asArray(dataflow.flows).map((flow) => flow.variant || 'default'));
       if ([...nodes.values()].some((node) => node.type === 'database')) presentKinds.add('database');
@@ -1545,9 +1379,6 @@ ${edge}
 
     function renderSvg() {
       ensureAutoLegendFits();
-      // Same default-canvas contract as lifecycle: 940x720 is below the 1.55 wide
-      // ratio, so without intrinsic-height the desktop Reader can neither narrow
-      // nor scroll it and every default dataflow fails the browser gate.
       const readerFit = dataflow.meta?.viewBox ? '' : ' data-reader-fit="intrinsic-height"';
       return `      <svg viewBox="0 0 ${viewBox[0]} ${viewBox[1]}"${readerFit} ${svgRootAttrs(dataflow.meta)} data-motion-choreography="stream">
 ${svgAccessibleText(dataflow.meta, 'dataflow')}
@@ -1596,8 +1427,6 @@ ${renderLegend()}
       const recovered = attempt(true);
       if (recovered !== null) return recovered;
     } catch (error) {
-      // A failed geometry proposal leaves the original actionable diagnosis.
-      // Unexpected implementation errors still escape with their own stack.
       if (!layoutFailure(error)) throw error;
     }
     throw initial;

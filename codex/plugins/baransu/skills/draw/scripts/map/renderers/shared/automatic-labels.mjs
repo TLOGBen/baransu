@@ -1,8 +1,6 @@
 import { normalizeRoutePoints, rectsOverlap, segmentRectClearanceWithin } from './geometry.mjs';
 import { createSpatialGrid } from './spatial-grid.mjs';
 
-// A bounded fallback for an unpinned label whose usual position collides.
-// It never routes an edge, moves a node, expands the canvas, or rewrites input.
 export function placeAutomaticLabels({
   labels, routes, components, titles, viewBox, placementBottom = viewBox[1], fallbackRing = true, keepFallbackNearRoute = false,
   gridSweep = false, maxOwnRouteDistance = Infinity,
@@ -17,8 +15,6 @@ export function placeAutomaticLabels({
     rect.x >= 0 && rect.y >= 0
     && rect.x + rect.width <= viewBox[0] && rect.y + rect.height <= viewBox[1]
   );
-  // The mask test asked every segment about every candidate position. Segments
-  // go into a uniform grid once, and a candidate only asks the cells it covers.
   const SEGMENT_CELL = 120;
   const segmentGrid = createSpatialGrid(SEGMENT_CELL);
   for (const segment of segments) {
@@ -54,10 +50,6 @@ export function placeAutomaticLabels({
   const rectAt = (label, lx, ly) => ({
     ...label, lx, ly, x: lx - label.width / 2, y: ly - 10,
   });
-  // Fixed fractions can miss a narrow free slot. Try the ends of the free
-  // intervals beside an orthogonal segment, using obstacle edges rather
-  // than a finer sampling grid. The ordinary clearance test still decides
-  // whether a candidate is usable; this search never changes geometry.
   const slidingCandidates = (label, index, { start: a, end: b }) => {
     const horizontal = Math.abs(a[1] - b[1]) < 0.0001;
     if (!horizontal && Math.abs(a[0] - b[0]) >= 0.0001) return [];
@@ -97,16 +89,9 @@ export function placeAutomaticLabels({
         });
     });
   };
-  // An opted-in grid layout runs parallel lines through shared gaps. Rank
-  // every position along all of the label's own segments: beside the line
-  // first, then centred on its own line (the plate interrupts only that
-  // line), then stepping outward past neighbouring parallels.
   const gridCandidates = (label) => {
     const fractions = [0.5, 0.25, 0.75, 0.375, 0.625, 0.125, 0.875];
     const ranked = [];
-    // A close parallel of another relationship on one side (a reciprocal
-    // pair) makes a label on that side read as the neighbour's: prefer the
-    // far side.
     const parallelOnLowSide = (a, b, axis) => {
       const across = 1 - axis;
       const [low, high] = [Math.min(a[axis], b[axis]), Math.max(a[axis], b[axis])];
@@ -159,14 +144,8 @@ export function placeAutomaticLabels({
     || overlapsLabel(label, index) || masksRoute(label);
   const placeLabel = (index, rerank) => {
     const label = placed[index];
-    // Match actual defect thresholds before searching; a valid placement is
-    // not a reason to restyle the diagram. New placements leave extra space.
-    // The grid ranking already starts from the preferred position, so it
-    // also re-ranks labels whose default spot is merely valid.
     if (!rerank && !needsPlacement(label, index)) return;
     if (rerank) {
-      // Callers measure the plate one pixel higher than rectAt; test with a
-      // pixel of slack so the chosen position also passes their clearance.
       const replacement = gridCandidates(label).map(([lx, ly]) => rectAt(label, lx, ly))
         .find(rect => clear({ ...rect, x: rect.x - 1, y: rect.y - 1, width: rect.width + 2, height: rect.height + 2 }, index));
       if (replacement) {
@@ -177,10 +156,6 @@ export function placeAutomaticLabels({
     for (const segment of segments.filter(segment => segment.relationIndex === label.relationIndex)) {
       const [a, b] = [segment.start, segment.end];
       let candidates = [];
-      // These candidates sit beside the line. They need the same 2px node
-      // clearance checked by clear(), not 8px reserved at each endpoint.
-      // Extra endpoint padding can hide a valid outer slot for a reciprocal
-      // pair and make the planner send its other arrow around both nodes.
       if (Math.abs(a[1] - b[1]) < 0.0001 && Math.abs(a[0] - b[0]) >= label.width + 4) {
         candidates = [0.5, 0.25, 0.75, 0.125, 0.875].flatMap(fraction => {
           const x = a[0] + (b[0] - a[0]) * fraction;
@@ -220,13 +195,6 @@ export function placeAutomaticLabels({
     }
     if (!fallbackRing) return;
 
-    // Dense but valid topologies can leave every point directly beside the
-    // relationship occupied by another route. Search a small deterministic
-    // ring around the current anchor and the relationship's segment centres.
-    // A collision-free island above a node is not a readable edge label.
-    // Architecture opts into keeping the mask within two label heights of
-    // its own route; shared callers retain their existing policy. If no nearby
-    // slot fits, retain the collision so validation can request more space.
     const ownSegments = segments.filter(segment => segment.relationIndex === label.relationIndex);
     const baseAnchors = [
       [label.lx, label.ly],
@@ -253,10 +221,6 @@ export function placeAutomaticLabels({
     if (fallback) placed[index] = fallback;
   };
   let pending = placed.map((_, index) => index).filter(index => !pinned(placed[index]));
-  // A later label can vacate the only slot available to an earlier one.
-  // Retry only unresolved labels after a move; accepted placements clear all
-  // current labels and fixed geometry, so each success retires one label.
-  // A stalled pass ends the search, with at most one pass per input label.
   for (let pass = 0; pass < labels.length && pending.length; pass++) {
     let moved = false;
     for (const index of pending) {
@@ -270,10 +234,6 @@ export function placeAutomaticLabels({
   return placed;
 }
 
-// The rect a single unpinned label would occupy given only its own route and
-// the nodes: what the planner reserves before the remaining routes are laid.
-// Only a placement beside the route itself is worth reserving; a label that
-// would already need the fallback ring is left to the final placement pass.
 export function reservedLabelRect({
   label, points, routes = [], labels = [], components, viewBox = [Infinity, Infinity], placementBottom = Infinity,
 }) {

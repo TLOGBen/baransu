@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -55,8 +54,6 @@ for (const type of diagramTypes) {
   validatorCode = validatorCode.replace(exportPattern, `const ${type}Schema = ${match[1]};`);
 }
 
-// A diagram type that is a reserved word (`class`) cannot name a function, so
-// it is defined under a safe local name and exported under the type itself.
 const RESERVED_TYPE_NAMES = new Set(['class']);
 const portableOutputWrappers = diagramTypes.map((type) => {
   const name = RESERVED_TYPE_NAMES.has(type) ? `${type}Diagram` : type;

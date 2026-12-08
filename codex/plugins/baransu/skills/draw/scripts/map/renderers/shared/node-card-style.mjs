@@ -1,6 +1,3 @@
-// Shared card styling for the architecture and workflow renderers. Every
-// preset gets the cleaner cards and label chips; blueprint keeps its drafting
-// dash patterns and square corners.
 const TONES = ['frontend', 'backend', 'database', 'cloud', 'security', 'messagebus', 'external'];
 
 export const NODE_CARD_ATTR = 'data-node-ui=""';

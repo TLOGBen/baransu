@@ -1,33 +1,4 @@
 #!/usr/bin/env python3
-"""Verify the skin tokens in style-guide.md against the contrast contract.
-
-`lint-skin.py` checks that a diagram only uses palette colors. It never asks
-whether those colors can be read. This gate does: it parses the
-`### Semantic roles` table, takes each token's light and dark value, and
-computes the WCAG 2.x contrast ratio against the background that role sits on,
-at the threshold for every use the role has (see style-guide.md, "Contrast
-contract"):
-
-- regular text: 4.5:1
-- large text: 3:1
-- essential non-text marks (lines, arrows, borders, data points): 3:1
-- decorative rules and translucent tints: no minimum
-
-A token used in several roles must pass each one, so `accent` is held to the
-text bar even though most of its uses are strokes. Translucent values
-(`rgba(...)`) are composited over `paper` before they are measured.
-
-Every row in the table must be classified below. A role this file does not
-know, a role it expects that is missing, or a value it cannot parse is a
-finding, so a new token cannot slip past the gate unmeasured.
-
-Usage:
-    python3 scripts/verify-contrast.py
-    python3 scripts/verify-contrast.py --style-guide path/to/style-guide.md
-
-Exit: 0 every token clears its bar, 1 a finding.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -35,7 +6,9 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+DESCRIPTION = 'Verify the skin tokens in style-guide.md against the contrast contract.\n\n`lint-skin.py` checks that a diagram only uses palette colors. It never asks\nwhether those colors can be read. This gate does: it parses the\n`### Semantic roles` table, takes each token\'s light and dark value, and\ncomputes the WCAG 2.x contrast ratio against the background that role sits on,\nat the threshold for every use the role has (see style-guide.md, "Contrast\ncontract"):\n\n- regular text: 4.5:1\n- large text: 3:1\n- essential non-text marks (lines, arrows, borders, data points): 3:1\n- decorative rules and translucent tints: no minimum\n\nA token used in several roles must pass each one, so `accent` is held to the\ntext bar even though most of its uses are strokes. Translucent values\n(`rgba(...)`) are composited over `paper` before they are measured.\n\nEvery row in the table must be classified below. A role this file does not\nknow, a role it expects that is missing, or a value it cannot parse is a\nfinding, so a new token cannot slip past the gate unmeasured.\n\nUsage:\n    python3 scripts/verify-contrast.py\n    python3 scripts/verify-contrast.py --style-guide path/to/style-guide.md\n\nExit: 0 every token clears its bar, 1 a finding.\n'
+
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 STYLE_GUIDE = ROOT / "references/diagram/style-guide.md"
 
 SKINS = ("light", "dark")
@@ -46,7 +19,6 @@ THRESHOLDS = {
     "non-text": 3.0,
 }
 
-# Every use each role has in the shipped skin. "decorative" has no minimum.
 ROLE_USES = {
     "paper": ("background",),
     "paper-2": ("decorative",),
@@ -61,9 +33,6 @@ ROLE_USES = {
     "link": ("text", "non-text"),
 }
 
-# Roles measured against something other than plain paper, as (role, alpha).
-# `ink-strong` is the label color on dense accent fills; the heaviest such fill
-# the skin ships under text is the heatmap focal cell, accent at 0.85.
 BACKGROUNDS = {
     "ink-strong": ("accent", 0.85),
 }
@@ -75,13 +44,10 @@ RGBA_RE = re.compile(
 )
 ROW_RE = re.compile(r"^\|\s*`([a-z0-9-]+)`\s*\|")
 
-
 class ColorError(ValueError):
-    """A table cell holds no color this gate can measure."""
-
+    pass
 
 def parse_color(cell: str) -> tuple[tuple[int, int, int], float]:
-    """Return ((r, g, b), alpha) for the first hex or rgba() color in *cell*."""
     hex_match = HEX_RE.search(cell)
     rgba_match = RGBA_RE.search(cell)
     if hex_match and (not rgba_match or hex_match.start() < rgba_match.start()):
@@ -97,9 +63,7 @@ def parse_color(cell: str) -> tuple[tuple[int, int, int], float]:
         return channels, alpha
     raise ColorError(f"no hex or rgba() color in {cell.strip()!r}")
 
-
 def parse_tokens(markdown: str) -> tuple[dict[str, dict[str, str]], list[str]]:
-    """Return ({skin: {role: raw cell}}, findings) from the Semantic roles table."""
     findings: list[str] = []
     tokens: dict[str, dict[str, str]] = {skin: {} for skin in SKINS}
     start = markdown.find("### Semantic roles")
@@ -127,32 +91,25 @@ def parse_tokens(markdown: str) -> tuple[dict[str, dict[str, str]], list[str]]:
         findings.append("'### Semantic roles' has no table")
     return tokens, findings
 
-
 def _channel(value: float) -> float:
     fraction = value / 255
     if fraction <= 0.04045:
         return fraction / 12.92
     return ((fraction + 0.055) / 1.055) ** 2.4
 
-
 def relative_luminance(rgb: tuple[float, float, float]) -> float:
     red, green, blue = (_channel(channel) for channel in rgb)
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue
-
 
 def contrast(first: tuple[float, float, float], second: tuple[float, float, float]) -> float:
     one, two = relative_luminance(first), relative_luminance(second)
     lighter, darker = max(one, two), min(one, two)
     return (lighter + 0.05) / (darker + 0.05)
 
-
 def composite(rgb, alpha: float, background) -> tuple[float, float, float]:
-    """Flatten a translucent color onto an opaque background (no rounding)."""
     return tuple(rgb[i] * alpha + background[i] * (1 - alpha) for i in range(3))
 
-
 def measure(tokens: dict[str, dict[str, str]]) -> tuple[list[tuple], list[str]]:
-    """Return (rows, findings). Each row is (skin, role, use, ratio, threshold, ok)."""
     rows: list[tuple] = []
     findings: list[str] = []
 
@@ -206,15 +163,13 @@ def measure(tokens: dict[str, dict[str, str]]) -> tuple[list[tuple], list[str]]:
                     )
     return rows, findings
 
-
 def check(markdown: str) -> tuple[list[tuple], list[str]]:
     tokens, findings = parse_tokens(markdown)
     rows, measured = measure(tokens)
     return rows, findings + measured
 
-
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=DESCRIPTION.splitlines()[0])
     parser.add_argument("--style-guide", type=Path, default=STYLE_GUIDE)
     parser.add_argument("--quiet", action="store_true", help="print only findings and the summary")
     args = parser.parse_args(argv)
@@ -239,7 +194,6 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(f"\nOK verify-contrast: {len(rows)} role checks clear their thresholds in both skins")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

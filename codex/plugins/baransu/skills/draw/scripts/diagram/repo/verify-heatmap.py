@@ -1,51 +1,4 @@
 #!/usr/bin/env python3
-"""Verify that a heatmap's drawn cells match the values they declare.
-
-A heatmap makes one claim: **fill opacity is a monotone ramp on the declared
-data value, and nothing else encodes quantity**. Row and column are categories;
-their visual positions are only "which row" and "which column", not quantities
-measured against a scale. Only the fill encodes "how much" — and the ramp must
-be non-decreasing.
-
-Four invariants:
-
-1. COMPLETE GRID — every (row, col) pair in the declared row-and-column
-   vocabulary is present. A missing cell is a gap in the reading that looks
-   like "zero" but was never drawn.
-
-2. MONOTONE FILL — non-focal cells whose data-value is higher must have a fill
-   opacity that is >= the opacity of any cell with a lower data-value. The ramp
-   must be non-decreasing: a lighter cell at a higher value inverts the visual
-   scale and reverses every comparison. Cells with the same value must have the
-   same opacity (tolerance ±0.03 to absorb floating-point representation).
-
-3. ONE FOCAL MAX — at most one cell carries data-focal="true" or uses accent
-   fill (R >= 200, G <= 150, B <= 100). The focal accent is an editorial marker
-   for the single cell whose story the figure is about; using it on more than one
-   inverts the ink-ramp contract the rest of the figure depends on.
-
-4. FAIL CLOSED — zero parseable cells is a finding. A heatmap with no cells is
-   not an empty-data edge case; it is an authoring error or a parse failure, and
-   a checker that says OK because it found nothing to compare is the bug.
-
-WHAT THIS DOES NOT CHECK, deliberately:
-
-- **Cell geometry (x, y, width, height).** Both axes are categorical, so position
-  encodes "which row/column", carried by axis labels — not a quantitative scale
-  this checker can verify. A cell drawn at a wrong x,y is a layout error, not a
-  data error; the label is what binds the mark to its identity.
-- **The scale formula.** Monotone, not a specific slope or formula. Linear, sqrt,
-  and log scales all pass as long as opacity is non-decreasing with value.
-- **Text values inside cells.** Optional annotation; not part of the geometric
-  contract.
-
-Usage:
-    python3 scripts/verify-heatmap.py --all
-    python3 scripts/verify-heatmap.py assets/diagram/example-heatmap.html
-
-Exit: 0 clean, 1 findings, 2 usage.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -55,11 +8,9 @@ import html
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSET_DIR = ROOT / "assets/diagram"
 
-# A ">" inside a quoted attribute is text, not the end of the tag. Ending the
-# scan there drops the cell or axis label that follows it.
 _ATTRS = r"""(?:"[^"]*"|'[^']*'|[^"'<>])*"""
 RECT_RE = re.compile(rf"<rect\b(?P<attrs>{_ATTRS})/?>", re.IGNORECASE)
 TEXT_RE = re.compile(rf"<text\b(?P<attrs>{_ATTRS})>", re.IGNORECASE)
@@ -75,13 +26,6 @@ CSS_NONCODE_RE = re.compile(
 RGBA_RE = re.compile(r"rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)")
 HEX_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 
-# CSS properties that can silently move a verified rect without changing its
-# x/y/width/height attributes. Declaration-start anchoring avoids false matches
-# on text-transform, custom-property values, etc.
-# Mirrors verify-bump.py: checks transform/translate/rotate/scale and SVG
-# presentation attributes that CSS can override (cx, cy, x, y, d, offset-*).
-# Does NOT flag width/height since `svg { width: 100%; }` is standard responsive
-# boilerplate and does not affect the verified rect attributes.
 CSS_MOVES_MARK_RE = re.compile(
     r"(?:^|[{;}\n])\s*(?:-(?:webkit|moz|ms|o)-)?"
     r"(?P<prop>transform|translate|rotate|scale"
@@ -91,15 +35,12 @@ CSS_MOVES_MARK_RE = re.compile(
     re.IGNORECASE,
 )
 
-
 LENGTH_RE = re.compile(
     r"(?P<number>[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)(?:px)?",
     re.IGNORECASE,
 )
 
-
 def _length_px(raw: str | None, field: str, errors: list[str] | None) -> float | None:
-    """Measure finite unitless/pixel SVG lengths for focal-text contrast."""
     if raw is None:
         return None
     match = LENGTH_RE.fullmatch(raw.strip())
@@ -114,7 +55,6 @@ def _length_px(raw: str | None, field: str, errors: list[str] | None) -> float |
         )
     return None
 
-
 def _attr(attrs_str: str, name: str) -> str | None:
     for match in re.finditer(
         r"""(?P<name>[\w:-]+)\s*=\s*(?P<quote>["'])(?P<value>.*?)(?P=quote)""",
@@ -125,21 +65,12 @@ def _attr(attrs_str: str, name: str) -> str | None:
             return html.unescape(match.group("value"))
     return None
 
-
 def _is_accent(r: int, g: int, b: int) -> bool:
-    """Detect accent fill — warm reddish-orange. Works for both light and dark skins."""
     return r >= 200 and g <= 150 and b <= 100
-
 
 def _parse_color(
     color: str, underlay: tuple[int, int, int] | None = None
 ) -> tuple[int, int, int] | None:
-    """Parse a CSS hex or rgb/rgba color into the visible 8-bit RGB components.
-
-    For rgba() values with alpha < 1, blend the color against the actual canvas
-    underlay rather than assuming the light paper background. In dark heatmaps, the
-    underlay is the dark paper color (#2d3142), not #f5f5f5.
-    """
     value = color.strip()
     if not value:
         return None
@@ -196,7 +127,6 @@ def _parse_color(
             return None
     return None
 
-
 def _relative_luminance(rgb: tuple[int, int, int]) -> float:
     r, g, b = (channel / 255 for channel in rgb)
 
@@ -210,7 +140,6 @@ def _relative_luminance(rgb: tuple[int, int, int]) -> float:
     b_lin = channel_to_linear(b)
     return 0.2126 * r_lin + 0.7152 * g_lin + 0.0722 * b_lin
 
-
 def _contrast_ratio(
     foreground: tuple[int, int, int], background: tuple[int, int, int]
 ) -> float:
@@ -219,15 +148,7 @@ def _contrast_ratio(
     lighter, darker = max(lum_fg, lum_bg), min(lum_fg, lum_bg)
     return (lighter + 0.05) / (darker + 0.05)
 
-
 def parse_axis_labels(source: str) -> tuple[list[str], list[str], set[str], set[str]]:
-    """Return (declared_rows, declared_cols, duplicate_rows, duplicate_cols).
-
-    Rows are declared with data-row-label="name" on <text> elements (left gutter).
-    Columns are declared with data-col="name" on <text> elements (top header row).
-    Duplicate declarations are treated as a verifier failure because they silently
-    shrink the grid vocabulary and make a malformed heatmap pass completeness.
-    """
     source_clean = COMMENT_RE.sub("", source)
     declared_rows: list[str] = []
     declared_cols: list[str] = []
@@ -255,9 +176,7 @@ def parse_axis_labels(source: str) -> tuple[list[str], list[str], set[str], set[
 
     return declared_rows, declared_cols, duplicate_rows, duplicate_cols
 
-
 def parse_cells(source: str, errors: list[str] | None = None) -> list[dict]:
-    """Return list of cell dicts: row, col, value, opacity, focal."""
     source_clean = COMMENT_RE.sub("", source)
     cells: list[dict] = []
 
@@ -272,7 +191,7 @@ def parse_cells(source: str, errors: list[str] | None = None) -> list[dict]:
             value = float(val_str)
         except ValueError:
             continue
-        if not math.isfinite(value) or value < 0:  # unsigned finite rates/counts
+        if not math.isfinite(value) or value < 0:
             continue
 
         fill = _attr(attrs_str, "fill") or ""
@@ -315,9 +234,7 @@ def parse_cells(source: str, errors: list[str] | None = None) -> list[dict]:
 
     return cells
 
-
 def parse_text_labels(source: str, errors: list[str] | None = None) -> list[dict]:
-    """Return SVG text labels with their fill, x, y, and rendered text."""
     source_clean = COMMENT_RE.sub("", source)
     texts: list[dict] = []
     for m in TEXT_RE.finditer(source_clean):
@@ -338,7 +255,6 @@ def parse_text_labels(source: str, errors: list[str] | None = None) -> list[dict
         )
     return texts
 
-
 def check_file(path: Path) -> list[str]:
     errors: list[str] = []
     try:
@@ -346,16 +262,11 @@ def check_file(path: Path) -> list[str]:
     except OSError as exc:
         return [f"{path.name}: cannot read: {exc}"]
 
-    # Consume archived HTML comments before styles, while keeping HTML legacy
-    # comment markers inside a live style's raw text available to the CSS guard.
     styles = [match.group("body") for match in COMMENT_OR_STYLE_RE.finditer(source)
               if match.group("body") is not None]
     source = COMMENT_RE.sub("", source)
 
-    # CSS-moves-geometry check.
     for style_body in styles:
-        # Strings/escapes are indivisible: a quoted /* cannot begin a comment
-        # that swallows the following active geometry declaration.
         live_css = CSS_NONCODE_RE.sub(" ", style_body)
         m = CSS_MOVES_MARK_RE.search(live_css)
         if m:
@@ -377,7 +288,6 @@ def check_file(path: Path) -> list[str]:
     focal_cells = [c for c in cells if c["focal"]]
     non_focal = [c for c in cells if not c["focal"]]
 
-    # Invariant 3: at most one focal cell.
     if len(focal_cells) > 1:
         focal_ids = ", ".join(f"({c['row']},{c['col']})" for c in focal_cells)
         errors.append(
@@ -386,10 +296,6 @@ def check_file(path: Path) -> list[str]:
             "not a second data range"
         )
 
-    # Invariant 1: require a declared axis vocabulary and reject any cell whose
-    # row/column are outside that vocabulary. Cell-derived fallback is intentionally
-    # not allowed here: a malformed heatmap can otherwise pass when a row or column
-    # is missing from the label axis but the remaining cells still produce a count.
     declared_rows, declared_cols, duplicate_rows, duplicate_cols = parse_axis_labels(source)
     if not declared_rows or not declared_cols:
         errors.append(
@@ -445,7 +351,6 @@ def check_file(path: Path) -> list[str]:
                 break
             seen.add(key)
 
-    # Invariant 2: monotone fill ramp for non-focal cells.
     if non_focal:
         opaque_missing = [c for c in non_focal if c["opacity"] is None]
         if opaque_missing:
@@ -461,7 +366,6 @@ def check_file(path: Path) -> list[str]:
             if c["opacity"] is not None:
                 by_value.setdefault(c["value"], []).append(c["opacity"])
 
-        # Within each value, all opacities must be identical (±TOLERANCE).
         TOLERANCE = 0.03
         for val, opacities in sorted(by_value.items()):
             spread = max(opacities) - min(opacities)
@@ -472,7 +376,6 @@ def check_file(path: Path) -> list[str]:
                     "every cell with the same value must use the same fill opacity"
                 )
 
-        # Across values, mean opacity must be non-decreasing.
         sorted_vals = sorted(by_value.keys())
         prev_opacity = -1.0
         prev_val = None
@@ -489,9 +392,6 @@ def check_file(path: Path) -> list[str]:
             prev_opacity = mean_opacity
             prev_val = val
 
-    # Require focal cell value text to maintain WCAG AA against the rendered focal fill.
-    # The fill is composited against the heatmap canvas background, which is light paper in
-    # light variants and dark paper in dark variants.
     canvas_underlay = None
     for rect_match in RECT_RE.finditer(source):
         attrs = rect_match.group("attrs")
@@ -534,11 +434,8 @@ def check_file(path: Path) -> list[str]:
 
     return errors
 
-
 def _heatmap_examples(asset_dir: Path) -> list[Path]:
-    """Return all heatmap example HTML files from the asset directory."""
     return sorted(asset_dir.glob("example-heatmap*.html"))
-
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
@@ -577,7 +474,6 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"OK — {len(paths)} file(s) checked, no findings.")
     return 0
-
 
 if __name__ == "__main__":
     for _stream in (sys.stdout, sys.stderr):

@@ -1,60 +1,4 @@
 #!/usr/bin/env python3
-"""Verify no diagram label mask is clipped by a node painted after it.
-
-SKILL.md §6 keeps an arrow label 6-10px clear of its connector, and §5 fixes the
-paint order as background -> zones -> arrows -> labels -> nodes. Nothing keeps a
-label mask off a *node*, so a label whose mask lands partly inside a node
-rectangle that is painted later gets covered by the node fill: the text renders
-as a fragment sitting on the node border.
-
-Paint order is what makes this a defect rather than a stylistic choice:
-
-* A mask overlapping a zone container is fine - zones are painted before labels,
-  so the label stays on top. Zone eyebrows rely on this.
-* A mask overlapping a node declared *later* in the document is clipped by that
-  node. That is the failure this check reports.
-
-Shape heuristics follow the shipped templates:
-
-* A node is a `<rect>` at least 60x40 - large enough for a title and sublabel.
-* A label mask is a `<rect>` 20-200 wide and 8-14 tall - the masking plate that
-  SKILL.md §6 prescribes (markup in references/primitives-core.md) for arrow
-  labels and zone eyebrows. The width cap covers the long mono plates shipped
-  in example-sequence-oauth.html (128px) and the wider plates CJK labels need
-  at the same glyph count.
-* A mask fully contained in a node is a badge chip (`EXT`, `EDGE`, `ORIG`) and
-  is legal.
-
-It also checks connector routing (references/primitives-core.md rule 1). A
-connector is a `<path>` or `<line>` that carries an arrow marker; a node, for
-this check, is a stroked `<rect>` at least 60x40, so unstroked quadrant fills
-and chart bars stay out of it. Five shapes are reported:
-
-* A straight segment that is neither horizontal nor vertical. Loop write-back
-  spokes (`class="spoke"`) are the documented radial exception and skipped.
-* A horizontal or vertical segment lying on a node's border. It hides behind
-  the node fill, so the arrow appears to start at the corner.
-* A connector endpoint within 8px of a node corner, where the rounded corner
-  makes the port ambiguous.
-* Two connectors leaving (or two arriving at) the same edge of a node closer
-  than primitives-core.md rule 4 allows: 12px, or 8px on an edge shorter than
-  48px. A head-to-tail chain joint is allowed.
-* Two connectors drawn within 1px of each other along a continuous stretch
-  longer than 4px, straight or curved: the stacked trunk primitives-core.md
-  rule 3 forbids. Curves and arcs are flattened into short chords so their
-  shape is compared too. Forks and merges from one point count from that
-  point; only a head-to-tail joint is exempt near the joint.
-
-An arrowed path whose data the checker cannot parse is reported too, so a
-connector never passes because nothing read it.
-
-Usage, from the installed skill directory:
-    python3 scripts/diagram/verify_geometry.py path/to/diagram.html
-    python3 scripts/diagram/verify_geometry.py --all
-
-From a repository checkout, `python3 scripts/diagram/repo/verify-geometry.py` runs this file.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -63,7 +7,9 @@ import re
 import sys
 from pathlib import Path
 
-ASSET_DIR = Path(__file__).resolve().parent.parent.parent / "assets" / "diagram"  # draw skill root; this file is vendored under scripts/diagram/
+DESCRIPTION = 'Verify no diagram label mask is clipped by a node painted after it.\n\nSKILL.md §6 keeps an arrow label 6-10px clear of its connector, and §5 fixes the\npaint order as background -> zones -> arrows -> labels -> nodes. Nothing keeps a\nlabel mask off a *node*, so a label whose mask lands partly inside a node\nrectangle that is painted later gets covered by the node fill: the text renders\nas a fragment sitting on the node border.\n\nPaint order is what makes this a defect rather than a stylistic choice:\n\n* A mask overlapping a zone container is fine - zones are painted before labels,\n  so the label stays on top. Zone eyebrows rely on this.\n* A mask overlapping a node declared *later* in the document is clipped by that\n  node. That is the failure this check reports.\n\nShape heuristics follow the shipped templates:\n\n* A node is a `<rect>` at least 60x40 - large enough for a title and sublabel.\n* A label mask is a `<rect>` 20-200 wide and 8-14 tall - the masking plate that\n  SKILL.md §6 prescribes (markup in references/primitives-core.md) for arrow\n  labels and zone eyebrows. The width cap covers the long mono plates shipped\n  in example-sequence-oauth.html (128px) and the wider plates CJK labels need\n  at the same glyph count.\n* A mask fully contained in a node is a badge chip (`EXT`, `EDGE`, `ORIG`) and\n  is legal.\n\nIt also checks connector routing (references/primitives-core.md rule 1). A\nconnector is a `<path>` or `<line>` that carries an arrow marker; a node, for\nthis check, is a stroked `<rect>` at least 60x40, so unstroked quadrant fills\nand chart bars stay out of it. Five shapes are reported:\n\n* A straight segment that is neither horizontal nor vertical. Loop write-back\n  spokes (`class="spoke"`) are the documented radial exception and skipped.\n* A horizontal or vertical segment lying on a node\'s border. It hides behind\n  the node fill, so the arrow appears to start at the corner.\n* A connector endpoint within 8px of a node corner, where the rounded corner\n  makes the port ambiguous.\n* Two connectors leaving (or two arriving at) the same edge of a node closer\n  than primitives-core.md rule 4 allows: 12px, or 8px on an edge shorter than\n  48px. A head-to-tail chain joint is allowed.\n* Two connectors drawn within 1px of each other along a continuous stretch\n  longer than 4px, straight or curved: the stacked trunk primitives-core.md\n  rule 3 forbids. Curves and arcs are flattened into short chords so their\n  shape is compared too. Forks and merges from one point count from that\n  point; only a head-to-tail joint is exempt near the joint.\n\nAn arrowed path whose data the checker cannot parse is reported too, so a\nconnector never passes because nothing read it.\n\nUsage, from the installed skill directory:\n    python3 scripts/diagram/verify_geometry.py path/to/diagram.html\n    python3 scripts/diagram/verify_geometry.py --all\n\nFrom a repository checkout, `python3 scripts/diagram/repo/verify-geometry.py` runs this file.\n'
+
+ASSET_DIR = Path(__file__).resolve().parent.parent.parent / "assets" / "diagram"
 
 NODE_MIN_W = 60.0
 NODE_MIN_H = 40.0
@@ -72,7 +18,6 @@ MASK_MAX_W = 200.0
 MASK_MIN_H = 8.0
 MASK_MAX_H = 14.0
 EPSILON = 0.5
-
 
 class Rect:
     __slots__ = ("x", "y", "w", "h", "line", "offset")
@@ -92,9 +37,7 @@ class Rect:
     def __repr__(self) -> str:
         return f"({self.x:g},{self.y:g} {self.w:g}x{self.h:g})"
 
-
 def parse_rects(source: str) -> list[Rect]:
-    """Mask and node bounds in the same translated canvas as connectors."""
     rects: list[Rect] = []
     for tag, attrs, start, frame in shapes(source):
         if tag != "rect" or frame is None:
@@ -106,13 +49,11 @@ def parse_rects(source: str) -> list[Rect]:
                           source.count("\n", 0, start) + 1, start))
     return rects
 
-
 def overlap(a: Rect, b: Rect) -> tuple[float, float]:
     return (
         min(a.right, b.right) - max(a.x, b.x),
         min(a.bottom, b.bottom) - max(a.y, b.y),
     )
-
 
 def contained(inner: Rect, outer: Rect) -> bool:
     return (
@@ -121,7 +62,6 @@ def contained(inner: Rect, outer: Rect) -> bool:
         and inner.right <= outer.right + EPSILON
         and inner.bottom <= outer.bottom + EPSILON
     )
-
 
 TAG_RE = re.compile(
     r"<!--[\s\S]*?-->|<(?P<close>/?)(?P<tag>g|svg|defs|symbol|marker|pattern|clipPath|mask|rect|path|line)\b(?P<attrs>(?:\"[^\"]*\"|'[^']*'|[^'\">])*?)(?P<empty>/?)>",
@@ -133,28 +73,24 @@ TRANSLATE_RE = re.compile(
 )
 PATH_COMMAND_RE = re.compile(r"[\s,]*([MmLlHhVvQqCcSsTtAaZz])")
 PATH_NUMBER_RE = re.compile(r"[\s,]*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)")
-# Arc flags are one character and may run into the next number: `A 8 8 0 0120 20`.
 PATH_FLAG_RE = re.compile(r"[\s,]*([01])")
 PATH_END_RE = re.compile(r"[\s,]*$")
-# Parameters each path command consumes per repetition.
 PATH_ARITY = {"M": 2, "L": 2, "H": 1, "V": 1, "Q": 4, "T": 2, "C": 6, "S": 4, "A": 7, "Z": 0}
 
-AXIS_TOLERANCE = 0.5  # a segment this close to axis-aligned is orthogonal
-BORDER_TOLERANCE = 1.0  # a segment this close to a node edge lies on it
-BORDER_MIN_RUN = 4.0  # shorter shared runs are a port touching the edge, not a ride
-PORT_TOLERANCE = 4.0  # an endpoint this close to a node outline attaches to it
-CORNER_CLEARANCE = 8.0  # ports keep this far from a corner (primitives-core rule 1)
-SHARED_PORT_MIN = 12.0  # two ports on one edge keep at least this far apart (rule 4)
-SMALL_PORT_MIN = 8.0  # rule 4's floor for very small boxes...
-SMALL_EDGE = 48.0  # ...meaning an edge shorter than this
-
+AXIS_TOLERANCE = 0.5
+BORDER_TOLERANCE = 1.0
+BORDER_MIN_RUN = 4.0
+PORT_TOLERANCE = 4.0
+CORNER_CLEARANCE = 8.0
+SHARED_PORT_MIN = 12.0
+SMALL_PORT_MIN = 8.0
+SMALL_EDGE = 48.0
 
 def attribute(attrs: str, name: str) -> str | None:
     for match in ATTR_RE.finditer(attrs):
         if match.group(1) == name:
             return match.group(2) if match.group(2) is not None else match.group(3)
     return None
-
 
 def number(attrs: str, name: str) -> float | None:
     value = attribute(attrs, name)
@@ -163,29 +99,23 @@ def number(attrs: str, name: str) -> float | None:
     except ValueError:
         return None
 
+Segment = tuple[str, float, float, float, float]
 
-Segment = tuple[str, float, float, float, float]  # (kind, x1, y1, x2, y2)
-
-
-CHORD_LENGTH = 2.0  # curves are flattened into chords about this long
-
+CHORD_LENGTH = 2.0
 
 def chord_count(points: list[tuple[float, float]]) -> int:
-    """Chords to split a curve into, from the length of its control polygon."""
 
     length = sum(math.dist(a, b) for a, b in zip(points, points[1:]))
     return max(4, min(256, math.ceil(length / CHORD_LENGTH)))
 
-
 def bezier(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
-    """Points along a quadratic or cubic Bezier, excluding its start."""
 
     steps = chord_count(points)
     out = []
     for i in range(1, steps + 1):
         t = i / steps
         level = points
-        while len(level) > 1:  # de Casteljau
+        while len(level) > 1:
             level = [
                 (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
                 for a, b in zip(level, level[1:])
@@ -193,12 +123,10 @@ def bezier(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
         out.append(level[0])
     return out
 
-
 def arc(
     start: tuple[float, float], rx: float, ry: float, rotation: float,
     large: float, sweep: float, end: tuple[float, float],
 ) -> list[tuple[float, float]]:
-    """Points along an SVG elliptical arc (SVG 2 appendix B.2.4), excluding its start."""
 
     (x1, y1), (x2, y2) = start, end
     rx, ry = abs(rx), abs(ry)
@@ -236,17 +164,11 @@ def arc(
     out[-1] = end
     return out
 
-
 def path_segments(d: str) -> list[Segment] | None:
-    """Flatten a path into straight segments and curve chords, or None if unparseable.
-
-    Straight commands become one `line` segment each. Curves and arcs become a
-    run of short `curve` chords, so overlap checks can follow their shape.
-    """
 
     segments: list[Segment] = []
     x = y = start_x = start_y = 0.0
-    previous_control: tuple[str, float, float] | None = None  # for S and T reflection
+    previous_control: tuple[str, float, float] | None = None
     command = ""
     pos = 0
     while not PATH_END_RE.match(d, pos):
@@ -259,14 +181,14 @@ def path_segments(d: str) -> list[Segment] | None:
                 x, y = start_x, start_y
                 continue
         elif not command or command in "Zz":
-            return None  # numbers before the first command or after a closepath
+            return None
         upper = command.upper()
         args: list[float] = []
         for slot in range(PATH_ARITY[upper]):
             pattern = PATH_FLAG_RE if upper == "A" and slot in (3, 4) else PATH_NUMBER_RE
             match = pattern.match(d, pos)
             if not match:
-                return None  # truncated arguments or an unexpected character
+                return None
             args.append(float(match.group(1)))
             pos = match.end()
         relative = command.islower()
@@ -279,7 +201,7 @@ def path_segments(d: str) -> list[Segment] | None:
             nx, ny = args[-2] + ox, args[-1] + oy
         if upper == "M":
             x, y = start_x, start_y = nx, ny
-            command = "l" if relative else "L"  # implicit lineto after moveto
+            command = "l" if relative else "L"
             previous_control = None
             continue
         if upper in "LHV":
@@ -308,13 +230,10 @@ def path_segments(d: str) -> list[Segment] | None:
         x, y = nx, ny
     return segments
 
-
 Offset = tuple[float, float]
 DEFINITION_TAGS = {"defs", "symbol", "marker", "pattern", "clippath", "mask"}
 
-
 def translation(attrs: str) -> Offset | None:
-    """Offset a `transform` applies, (0, 0) when absent, None when not a translate."""
 
     transform = attribute(attrs, "transform")
     if transform is None:
@@ -324,22 +243,12 @@ def translation(attrs: str) -> Offset | None:
         return None
     return float(match.group(1)), float(match.group(2) or 0.0)
 
-
 def shapes(source: str):
-    """Yield (tag, attrs, match start, offset) for each rect, path, and line.
-
-    Offsets accumulate `translate()` on enclosing groups, so panels drawn with
-    the same local coordinates (architecture delta snapshots) are compared in
-    canvas space. Under any other transform, or inside a nested `<svg>` icon,
-    the offset is None and the element is left out of connector checks. Shapes
-    inside definition-only containers do not paint at their source coordinates
-    and are also left out; this does not resolve referenced <use> instances.
-    """
 
     stack: list[Offset | None] = []
     containers: list[str] = []
     for match in TAG_RE.finditer(source):
-        if match.group("tag") is None:  # Inert comments cannot change paint custody.
+        if match.group("tag") is None:
             continue
         tag, attrs = match.group("tag").lower(), match.group("attrs")
         if tag in {"g", "svg"} or tag in DEFINITION_TAGS:
@@ -362,18 +271,11 @@ def shapes(source: str):
             frame = (frame[0] + step[0], frame[1] + step[1])
         yield tag, attrs, match.start(), frame
 
-
 def shifted(segments: list[Segment], frame: Offset) -> list[Segment]:
     dx, dy = frame
     return [(kind, x1 + dx, y1 + dy, x2 + dx, y2 + dy) for kind, x1, y1, x2, y2 in segments]
 
-
 def connectors(source: str) -> list[tuple[int, str, list[Segment] | None]]:
-    """Return (line number, short label, segments) for every arrowed connector.
-
-    Segments are None for a path the parser cannot read, so the caller can
-    fail closed instead of passing a connector nothing checked.
-    """
 
     found: list[tuple[int, str, list[Segment] | None]] = []
     for tag, attrs, start, frame in shapes(source):
@@ -388,7 +290,7 @@ def connectors(source: str) -> list[tuple[int, str, list[Segment] | None]]:
             coords = [number(attrs, key) for key in ("x1", "y1", "x2", "y2")]
             if None in coords:
                 continue
-            x1, y1, x2, y2 = coords  # type: ignore[misc]
+            x1, y1, x2, y2 = coords
             segments: list[Segment] | None = [("line", x1, y1, x2, y2)]
             label = f"<line {x1:g},{y1:g} -> {x2:g},{y2:g}>"
         else:
@@ -401,14 +303,13 @@ def connectors(source: str) -> list[tuple[int, str, list[Segment] | None]]:
             found.append((line, label, shifted(segments, frame)))
     return found
 
-
 def stroked_nodes(source: str) -> list[Rect]:
     nodes: list[Rect] = []
     for tag, attrs, start, frame in shapes(source):
         if tag != "rect" or frame is None:
             continue
         x, y, w, h = (number(attrs, key) for key in ("x", "y", "width", "height"))
-        if None in (x, y, w, h) or w < NODE_MIN_W or h < NODE_MIN_H:  # type: ignore[operator]
+        if None in (x, y, w, h) or w < NODE_MIN_W or h < NODE_MIN_H:
             continue
         stroke = (attribute(attrs, "stroke") or "none").strip().lower()
         if stroke in {"none", "transparent"} or number(attrs, "stroke-width") == 0:
@@ -416,7 +317,6 @@ def stroked_nodes(source: str) -> list[Rect]:
         line = source.count("\n", 0, start) + 1
         nodes.append(Rect(x + frame[0], y + frame[1], w, h, line, start))
     return nodes
-
 
 def rides_border(segment: Segment, node: Rect) -> str | None:
     _, x1, y1, x2, y2 = segment
@@ -434,18 +334,14 @@ def rides_border(segment: Segment, node: Rect) -> str | None:
                 return name
     return None
 
-
 def attached(px: float, py: float, node: Rect) -> bool:
-    """True when an endpoint sits on (or just off) the node's outline."""
 
     outside_x = max(node.x - px, 0.0, px - node.right)
     outside_y = max(node.y - py, 0.0, py - node.bottom)
     inside = min(px - node.x, node.right - px, py - node.y, node.bottom - py)
     return max(outside_x, outside_y) <= PORT_TOLERANCE and inside <= PORT_TOLERANCE
 
-
 def port_edge(px: float, py: float, node: Rect) -> tuple[str, float, float]:
-    """Return (side, edge length, position along the edge) for an attached port."""
 
     distances = {
         "top": abs(py - node.y),
@@ -458,7 +354,6 @@ def port_edge(px: float, py: float, node: Rect) -> tuple[str, float, float]:
         return side, node.w, px
     return side, node.h, py
 
-
 def near_corner(px: float, py: float, node: Rect) -> tuple[float, float] | None:
     if not attached(px, py, node):
         return None
@@ -467,7 +362,6 @@ def near_corner(px: float, py: float, node: Rect) -> tuple[float, float] | None:
             if max(abs(px - cx), abs(py - cy)) < CORNER_CLEARANCE:
                 return cx, cy
     return None
-
 
 def check_connectors(path: Path, source: str) -> list[str]:
     nodes = stroked_nodes(source)
@@ -520,16 +414,13 @@ def check_connectors(path: Path, source: str) -> list[str]:
     findings.extend(stacked_connectors(path, parsed))
     return findings
 
-
-STACK_TOLERANCE = 1.0  # strokes this close are drawn on top of each other
-SAMPLE_STEP = 1.0  # distance between samples when measuring a shared run
-
+STACK_TOLERANCE = 1.0
+SAMPLE_STEP = 1.0
 
 def bounds(segments: list[Segment], pad: float) -> tuple[float, float, float, float]:
     xs = [v for _, x1, _, x2, _ in segments for v in (x1, x2)]
     ys = [v for _, _, y1, _, y2 in segments for v in (y1, y2)]
     return min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad
-
 
 def distance_to_segment(px: float, py: float, segment: Segment) -> float:
     _, x1, y1, x2, y2 = segment
@@ -538,17 +429,7 @@ def distance_to_segment(px: float, py: float, segment: Segment) -> float:
     t = 0.0 if not length_sq else max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / length_sq))
     return math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
 
-
 def shared_run(a: list[Segment], b: list[Segment]) -> float:
-    """Longest continuous stretch of connector `a` drawn within 1px of connector `b`.
-
-    Straight runs and curve chords count alike, so a shared curved trunk is
-    caught as well as a straight one. The run must be continuous: two separate
-    right-angle crossings each touch for a pixel or two and never add up to a
-    shared trunk. Only a head-to-tail joint, where one arrow ends and the
-    other starts, is exempt near the joint; a fork or merge from one shared
-    point is measured from that point.
-    """
 
     left, top, right, bottom = bounds(b, STACK_TOLERANCE)
     a_left, a_top, a_right, a_bottom = bounds(a, 0.0)
@@ -585,11 +466,9 @@ def shared_run(a: list[Segment], b: list[Segment]) -> float:
                 run = 0
     return longest * SAMPLE_STEP
 
-
 def stacked_connectors(
     path: Path, parsed: list[tuple[int, str, list[Segment]]]
 ) -> list[str]:
-    """Report two connectors drawn on top of each other (primitives-core rule 3)."""
 
     findings: list[str] = []
     for i, (line_a, label_a, segments_a) in enumerate(parsed):
@@ -603,16 +482,9 @@ def stacked_connectors(
                 )
     return findings
 
-
 def shared_ports(
     path: Path, nodes: list[Rect], ports: list[tuple[int, float, float, int, str, str, int]]
 ) -> list[str]:
-    """Report two connectors leaving, or two arriving, at one point on a node.
-
-    A head-to-tail joint, where one arrow lands and the next leaves, is a chain
-    the reader traces in order (Medallion's documented promotion joints), so it
-    is not reported. Two starts are a fork and two ends are a merge.
-    """
 
     findings: list[str] = []
     for i, (node_a, ax, ay, line_a, label_a, role_a, id_a) in enumerate(ports):
@@ -634,7 +506,6 @@ def shared_ports(
                 )
     return findings
 
-
 def check(path: Path) -> list[str]:
     source = path.read_text(encoding="utf-8")
     rects = parse_rects(source)
@@ -649,7 +520,7 @@ def check(path: Path) -> list[str]:
     for mask in masks:
         for node in nodes:
             if node.offset <= mask.offset:
-                continue  # painted before the label; the label stays on top
+                continue
             dx, dy = overlap(mask, node)
             if dx <= 1.0 or dy <= 1.0 or contained(mask, node):
                 continue
@@ -662,15 +533,13 @@ def check(path: Path) -> list[str]:
     findings.extend(check_connectors(path, source))
     return findings
 
-
 def targets(args: argparse.Namespace) -> list[Path]:
     if args.all:
         return sorted(ASSET_DIR.glob("*.html"))
     return [Path(p) for p in args.files]
 
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("files", nargs="*", help="HTML diagrams to check")
     parser.add_argument("--all", action="store_true", help="check every shipped asset")
     args = parser.parse_args()
@@ -690,7 +559,6 @@ def main() -> int:
         print(finding)
     print(f"Summary: {len(paths)} file(s) checked, {len(findings)} finding(s).")
     return 1 if findings else 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

@@ -17,12 +17,7 @@ const OPENERS = {
   win32: {
     command: 'powershell.exe',
     method: 'powershell',
-    // PowerShell cold starts can approach five seconds on hosted Windows
-    // runners. Keep the launch bounded without treating normal startup as a
-    // timeout.
     timeoutMs: 15000,
-    // Keep the command constant and pass the target through a child-only
-    // environment variable. Paths are never interpolated into executable source.
     args: () => [
       '-NoProfile',
       '-NonInteractive',

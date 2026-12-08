@@ -1,6 +1,4 @@
 --------------------------------- MODULE MC2 --------------------------------
-(* Scope 2: three independent tasks, two seats - can questions use up every *)
-(* seat while a ready task waits with nobody told?                          *)
 EXTENDS Swarm, TLC
 
 StateView == <<board, attempt, awaiting, owner, report, jobsAt, wstate, asked,

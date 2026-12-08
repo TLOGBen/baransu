@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-
 import crypto from 'node:crypto';
 import { constants as fsConstants } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -129,7 +128,6 @@ function stateWithFailureCheck(state, nextCheckAt, consecutiveFailures, withdraw
   return failedState;
 }
 
-// A committed state must leave room for its own failure backoff.
 function encodeRecoverableState(state) {
   const encoded = encodeBoundedState(state);
   if (!encoded || !encodeBoundedState(stateWithFailureCheck(state, LONGEST_ISO_TIMESTAMP, 2))) return null;
@@ -226,7 +224,6 @@ async function readJsonFile(target, maxBytes, expectedMetadata = null) {
 function isWithinDirectory(directory, target) {
   const relative = path.relative(directory, target);
   return relative === ''
-    // path-contract-allow: lexical-capability -- No-follow snapshots bind this mutation boundary.
     || (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`));
 }
 
@@ -262,7 +259,6 @@ async function canonicalizeTrustedDirectoryPrefix(target) {
       const canonicalDirectory = await fs.realpath(trustedDirectory);
       return path.resolve(canonicalDirectory, ...suffix);
     } catch {
-      // Fall back to validating the absolute path from its filesystem root.
     }
   }
   return target;
@@ -331,9 +327,6 @@ function cacheTokenFor(cacheDirectory) {
 function resolveCacheTarget(token, target) {
   const resolved = path.resolve(target);
   const relative = path.relative(token.directory, resolved);
-  // This is a lexical capability check, not a physical-containment query. The
-  // async lstat snapshots below bind the prepared directory and every mutation
-  // parent across awaits; following a link here would weaken that no-link rule.
   if (relative === '' || !isWithinDirectory(token.directory, resolved)) {
     throw invalidateCacheToken(token, 'cache mutation escaped its prepared directory');
   }
@@ -744,7 +737,6 @@ async function readState(cacheDirectory, installedVersion = null) {
         if (error instanceof FileIdentityChangedError
           || error instanceof CachePathChangedError
           || error instanceof CacheOperationRaceError) throw error;
-        // An incomplete or corrupt generation is ignored in favor of the previous commit.
       }
     }
     return emptyState(installedVersion);
@@ -779,7 +771,6 @@ async function operationIsActive(
             }
           } catch (error) {
             if (error instanceof FileIdentityChangedError) throw error;
-            // A malformed owner still gets the hard lease before recovery.
           }
           return metadataIsWithinLease(ownerMetadata);
         } catch (error) {
@@ -885,7 +876,6 @@ async function inspectActiveClaim(cacheDirectory) {
           owner = validateClaimOwner(ownerSource);
         } catch (error) {
           if (error instanceof FileIdentityChangedError) throw error;
-          // A malformed claim is recoverable only after the same hard lease as a crashed owner.
         }
 
         if (owner) {
@@ -1170,7 +1160,6 @@ async function cancelOperation(cacheDirectory, operation) {
   try {
     await transitionOperation(cacheDirectory, operation, 'cancelled');
   } catch (error) {
-    // A higher generation may already have fenced this unique pending directory.
     if (error?.code !== 'ENOENT') throw error;
   }
 }
@@ -1378,7 +1367,6 @@ async function cancelResponseBody(response) {
       await response.body.cancel();
     }
   } catch {
-    // Network cleanup is best-effort; the original response classification wins.
   }
 }
 
@@ -1545,7 +1533,6 @@ export async function checkForUpdate({
       const withdrawn = error instanceof ManifestWithdrawnError;
       const reason = withdrawn ? 'withdrawn'
         : error instanceof UpdateContractError ? 'invalid-manifest' : 'check-failed';
-      // Offline or invalid checks keep repeating the last validated candidate.
       const failedResult = (known) => (!withdrawn && known.candidate
         ? resultForCandidate(localRelease, known, { nowMs }) : silent(reason));
       try {

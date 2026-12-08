@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Verify the optional diagram-motion contract with no third-party deps."""
-
 from __future__ import annotations
 
 import argparse
@@ -10,13 +8,14 @@ from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+DESCRIPTION = 'Verify the optional diagram-motion contract with no third-party deps.'
+
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSET_DIR = ROOT / "assets/diagram"
 MOTION_TEMPLATE = ASSET_DIR / "template-motion.html"
 MODES = {"none", "reveal", "step", "loop"}
 ACTIONS = {"play", "pause", "replay", "prev", "next"}
 ASCII_DECIMAL_RE = re.compile(r"^[0-9]+$")
-
 
 class MotionParser(HTMLParser):
     def __init__(self) -> None:
@@ -73,8 +72,6 @@ class MotionParser(HTMLParser):
             self._current_style = {"body": [], "closed": False}
             self.styles.append(self._current_style)
         self._element_stack.append(tag)
-        # Match self_check.py: a nested <svg> (such as an icon) belongs to the
-        # root diagram, and only the root's direct <title>/<desc> name it.
         if tag == "svg" and self._svg_depth == 0:
             self._svg_depth = 1
             self._current_svg = {"attrs": data, "first": None, "title": {}, "desc": {}}
@@ -132,10 +129,8 @@ class MotionParser(HTMLParser):
             assert isinstance(node, dict)
             node["text"] = str(node.get("text", "")) + data
 
-
 def normalized_controller(body: str) -> str:
     return body.replace("\r\n", "\n").replace("\r", "\n").strip()
-
 
 def parsed_document(source: str) -> MotionParser:
     parser = MotionParser()
@@ -143,9 +138,7 @@ def parsed_document(source: str) -> MotionParser:
     parser.close()
     return parser
 
-
 def without_comments(source: str) -> str:
-    """Remove JS/CSS comments while preserving quoted strings and regex literals."""
     output: list[str] = []
     quote: str | None = None
     index = 0
@@ -180,7 +173,6 @@ def without_comments(source: str) -> str:
         index += 1
     return "".join(output)
 
-
 def parsed_bodies(blocks: list[dict[str, object]]) -> str:
     bodies = []
     for block in blocks:
@@ -189,9 +181,7 @@ def parsed_bodies(blocks: list[dict[str, object]]) -> str:
         bodies.append("".join(body))
     return without_comments("\n".join(bodies))
 
-
 def css_at_rule_blocks(source: str, header_pattern: str) -> list[str]:
-    """Return balanced bodies for CSS at-rules whose headers match a pattern."""
     blocks: list[str] = []
     for match in re.finditer(header_pattern + r"\s*\{", source, re.IGNORECASE):
         depth = 1
@@ -207,9 +197,7 @@ def css_at_rule_blocks(source: str, header_pattern: str) -> list[str]:
             blocks.append(source[start : index - 1])
     return blocks
 
-
 def hidden_unscoped_motion_selectors(source: str) -> list[str]:
-    """Find selectors that hide motion items before progressive enhancement."""
     hidden_declaration = re.compile(
         r"(?:opacity\s*:\s*(?:0+(?:\.0*)?|\.0+)\b|"
         r"visibility\s*:\s*hidden\b|display\s*:\s*none\b)",
@@ -227,9 +215,7 @@ def hidden_unscoped_motion_selectors(source: str) -> list[str]:
                 findings.append(" ".join(selector.split()))
     return findings
 
-
 def infinite_unscoped_selectors(source: str) -> list[str]:
-    """Find infinite animation rules that are not limited to loop mode."""
     infinite_declaration = re.compile(
         r"(?:animation\s*:[^;}]*\binfinite\b|"
         r"animation-iteration-count\s*:\s*infinite\b)",
@@ -248,7 +234,6 @@ def infinite_unscoped_selectors(source: str) -> list[str]:
                 findings.append(" ".join(selector.split()))
     return findings
 
-
 def canonical_controller() -> str:
     parser = parsed_document(MOTION_TEMPLATE.read_text(encoding="utf-8"))
     if len(parser.scripts) != 1 or not parser.scripts[0]["closed"]:
@@ -257,9 +242,7 @@ def canonical_controller() -> str:
     assert isinstance(body, list)
     return normalized_controller("".join(body))
 
-
 def shipped_motion_files() -> list[Path]:
-    """Enumerate named and parsed motion HTML assets deterministically."""
     named = set(ASSET_DIR.glob("template-motion*.html"))
     named.update(ASSET_DIR.glob("example-*-animated*.html"))
     parsed = set()
@@ -276,7 +259,6 @@ def shipped_motion_files() -> list[Path]:
         if document.roots or has_motion_controller:
             parsed.add(path)
     return sorted(named | parsed, key=lambda path: path.as_posix())
-
 
 def verify(path: Path) -> list[str]:
     source = path.read_text(encoding="utf-8")
@@ -493,9 +475,8 @@ def verify(path: Path) -> list[str]:
 
     return errors
 
-
 def main() -> int:
-    argument_parser = argparse.ArgumentParser(description=__doc__)
+    argument_parser = argparse.ArgumentParser(description=DESCRIPTION)
     argument_parser.add_argument("files", nargs="*", type=Path)
     argument_parser.add_argument(
         "--shipped",
@@ -523,7 +504,6 @@ def main() -> int:
         else:
             print(f"OK {path}")
     return 1 if failed else 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

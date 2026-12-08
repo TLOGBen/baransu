@@ -5,7 +5,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
-
 def main():
     p = subprocess.run([sys.executable, "check.py", "--quick"], cwd=HERE, capture_output=True, text=True,
                        encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
@@ -17,7 +16,6 @@ def main():
     mismatch = any(x.startswith("BAD") and "(expected" in x for x in lines)
     trouble = any(x.startswith("BAD") and "(expected" not in x for x in lines) or "budget spent" in out or "Traceback" in out
     return 1 if mismatch and not trouble else 2
-
 
 if __name__ == "__main__":
     try:

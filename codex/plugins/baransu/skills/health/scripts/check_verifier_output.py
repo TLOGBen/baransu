@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""Scan a verifier log for stale external paths and suggest cache-clean commands.
-
-Detects /tmp/ and /private/tmp/ file references that no longer exist; these are
-the signature of stale worktrees pointed at by a verifier (golangci-lint cache,
-go build cache, npm cache, etc.).
-
-Run as: python3 check_verifier_output.py ROOT LOG_FILE
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -15,15 +6,15 @@ import re
 import sys
 from pathlib import Path
 
+DESCRIPTION = 'Scan a verifier log for stale external paths and suggest cache-clean commands.\n\nDetects /tmp/ and /private/tmp/ file references that no longer exist; these are\nthe signature of stale worktrees pointed at by a verifier (golangci-lint cache,\ngo build cache, npm cache, etc.).\n\nRun as: python3 check_verifier_output.py ROOT LOG_FILE\n'
 
 TOKEN_RE = re.compile(
     r"(?P<path>(?:/|\.\./)(?:[^\s:'\"(),]+/)*[^\s:'\"(),]+\.[A-Za-z0-9_+-]+)"
 )
 TMP_RE = re.compile(r"(^|/)(private/)?tmp/")
 
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("root", help="Repo root")
     parser.add_argument("log_file", help="Verifier log to scan")
     args = parser.parse_args()
@@ -110,7 +101,6 @@ def main() -> int:
     else:
         print("  (none)")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

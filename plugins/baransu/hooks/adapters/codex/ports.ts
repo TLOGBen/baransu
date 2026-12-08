@@ -1,5 +1,3 @@
-// The outbound ports on Codex: plain Node, one hook process per event. `H` is the hook's own context.
-
 import { spawn } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -11,11 +9,9 @@ import { runnerMachine } from '../../engine/scope/machine'
 import { converterNamed } from '../../util/converters'
 import { LANGUAGES } from '../../util/languages'
 
-/** One hook call: where its shell is, and the state the engine works on for this process. */
 export type Hook = {
   readonly cwd: string
   readonly pluginRoot: string
-  /** The engine's working copy, as last saved; written to disk by main after Codex has its answer. */
   saved?: LintState
 }
 
@@ -32,15 +28,12 @@ function fold(path: string): string {
   return out.join('/')
 }
 
-/** Whether a Windows name is a .cmd/.bat shim (npm CLIs) that only cmd can start. Without one the program is
- *  missing: going through cmd anyway would turn "not found" into an ordinary failing exit. */
 function shimOnPath(name: string): boolean {
   const names = ['.cmd', '.bat'].map(ext => `${name}${ext}`)
   if (/[\\/]/.test(name)) return names.some(n => existsSync(n))
   return (process.env.PATH ?? '').split(';').filter(Boolean).some(dir => names.some(n => existsSync(`${dir}/${n}`)))
 }
 
-/** Runs a program. Never throws. On Windows a name that is a .cmd/.bat shim (npm CLIs) runs through cmd. */
 export const nodeRunner: Runner<Hook> = {
   run(_h, argv, { cwd, timeoutMs = 120000, env }): Promise<RunResult> {
     return new Promise(resolve => {
@@ -101,11 +94,6 @@ export const nodeRunner: Runner<Hook> = {
   },
 }
 
-/**
- * Whether Codex trusts the project at `root` or a folder above it: a `[projects."<path>"]` table with
- * `trust_level = "trusted"` in `$CODEX_HOME/config.toml` (codex-rs core/src/config set_project_trust_level).
- * Paths compare case-insensitively with either slash. Unreadable: not trusted.
- */
 export function codexTrusts(root: string): boolean {
   const home = slash(process.env.CODEX_HOME || `${homedir()}/.codex`)
   let text: string
@@ -125,7 +113,6 @@ export function codexTrusts(root: string): boolean {
   return false
 }
 
-/** The root and `.claude/lint/` as hostConfig reads them on Claude Code; read once per process. */
 export function nodeConfig(): ConfigSource<Hook> {
   let kept: Config | null | undefined
   async function top(h: Hook, at: string): Promise<string | undefined> {
@@ -162,7 +149,6 @@ export function nodeConfig(): ConfigSource<Hook> {
     walk(base, '')
     return files
   }
-  /** Folders in the root's first two levels that link outside it, as hostConfig finds them on Claude Code. */
   function linksUnder(root: string): { at: string; real: string }[] {
     const links: { at: string; real: string }[] = []
     const walk = (dir: string, key: string, depth: number) => {
@@ -175,7 +161,6 @@ export function nodeConfig(): ConfigSource<Hook> {
       for (const ent of entries) {
         if (ent.name.startsWith('.') || ent.name === 'node_modules') continue
         const at = key ? `${key}/${ent.name}` : ent.name
-        // A junction reads as a symbolic link here too.
         if (ent.isSymbolicLink()) {
           try {
             const real = slash(realpathSync(`${dir}/${ent.name}`))
@@ -200,7 +185,6 @@ export function nodeConfig(): ConfigSource<Hook> {
         problems.push({ id: 'config.toml', severity: 'warn', text: `設定讀不懂：config.toml：[settings] sgconfig 指到專案外面（${r.settings.sgconfig}），改用預設的 sgconfig.yml` })
         sgconfig = `${LINT_DIR}/sgconfig.yml`
       }
-      // A `run` check runs a program the project names: only where Codex itself trusts the project.
       let checks = r.checks
       const runs = checks.filter(c => c.action.kind === 'run')
       if (runs.length && !codexTrusts(found.root)) {
@@ -222,7 +206,6 @@ export function nodeConfig(): ConfigSource<Hook> {
   }
 }
 
-/** The engine saves synchronously and often; the process keeps the latest copy and main writes it once. */
 export const hookState: StateStore<Hook> = {
   async load(h) {
     return h.saved
@@ -232,9 +215,6 @@ export const hookState: StateStore<Hook> = {
   },
 }
 
-/** No wait is armed: a wait firing inside a short hook process would take its deadline and may be cut off before
- *  its result is saved. Deadlines stay in LintState; main calls the engine's wake() inside the lock at every
- *  hook, so a due after:* runs at the next event. */
 export const hookClock: Clock<Hook> = {
   async now() {
     return Date.now()

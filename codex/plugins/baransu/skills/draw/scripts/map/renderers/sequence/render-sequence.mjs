@@ -41,16 +41,9 @@ function legendEntries() {
   return resolveLegend(sequence.meta?.legend, LEGEND_CATALOG, presentKinds);
 }
 
-// The legend sits below the timeline content: the last message and its note,
-// activation bars, and segment frames. Its block starts LEGEND_CONTENT_GAP
-// below that content; from the block top to the canvas bottom a one-row legend
-// needs LEGEND_BLOCK_HEIGHT (title glyphs, row, and the 54px baseline inset).
 const LEGEND_CONTENT_GAP = 12;
 const LEGEND_BLOCK_HEIGHT = 86;
 
-// A renderer-sized spread canvas widens until every participant label fits,
-// but never past the width where 7px sublabels would project below the
-// desktop reading minimum; an inherently crowded row still fails below.
 const spreadParticipantWidth = (canvasWidth) => Math.max(86,
   Math.min(190, Math.round((canvasWidth - 124) / Math.max(1, asArray(sequence.participants).length)) - 24));
 function spreadColumnGeometry(canvasWidth, width = spreadParticipantWidth(canvasWidth)) {
@@ -59,8 +52,6 @@ function spreadColumnGeometry(canvasWidth, width = spreadParticipantWidth(canvas
   const margin = Math.max(40, Math.min(62, canvasWidth - 40 - span));
   return { width, margin, gap: count > 1 ? Math.max(width + 16, (canvasWidth - 40 - margin - width) / (count - 1)) : 108 };
 }
-// Evaluate the same spread coordinates and full masks used by the renderer;
-// short participant names alone do not imply a compact timeline will fit.
 function timelineLabelsFit(canvasWidth) {
   const { width, margin, gap } = spreadColumnGeometry(canvasWidth);
   const centers = new Map(asArray(sequence.participants).map((participant, index) => [participant.id, margin + width / 2 + index * gap]));
@@ -82,9 +73,6 @@ function automaticCanvasWidth() {
   const columnFitMode = sequence.meta?.column_fit || 'spread';
   if (columnFitMode !== 'spread') return 920;
   if (participantsFit(spreadParticipantWidth(920))) {
-    // Few-participant automatic canvases: keep readable box sizes but drop the
-    // empty gutters a 920px spread leaves beside 2–3 lifelines. Authored
-    // viewBoxes and the widen-for-labels path below are unchanged.
     if (count <= 3) {
       for (const candidate of [560, 640, 720, 800, 920]) {
         const box = spreadParticipantWidth(candidate);
@@ -102,18 +90,9 @@ function automaticCanvasWidth() {
 }
 const automaticWidth = sequence.meta?.viewBox ? null : automaticCanvasWidth();
 
-// Column geometry depends only on the canvas width, which is known before the
-// automatic height is: notes wrap inside lane gaps, and their wrapped height
-// feeds that automatic height.
-// `column_fit: "spread"` widens the lanes with the viewBox instead of keeping
-// the fixed 108px gap, so a wide canvas gains column distance and label room
-// rather than dead space on the right. Spread is the default on both automatic
-// and authored canvases; explicit fixed retains historical coordinates.
 const canvasWidth = sequence.meta?.viewBox?.[0] ?? automaticWidth;
 const columnFit = sequence.meta?.column_fit || 'spread';
 const participantCount = Math.max(1, asArray(sequence.participants).length);
-// Resolve the actual final-canvas text floor before choosing header geometry.
-// Notes and automatic height must use the resulting column gaps below.
 const readableMessages = sequence.meta?.quality_profile === 'showcase';
 const readableAutomaticSublabel = readableMessages && automaticWidth !== null && columnFit === 'spread';
 const readableSublabelMinimum = readableAutomaticSublabel
@@ -124,8 +103,6 @@ const readableSublabelPreferred = Math.max(participantTextFit.sublabelPreferred,
 function participantSpreadGeometry() {
   const nominal = spreadColumnGeometry(canvasWidth);
   const participants = asArray(sequence.participants);
-  // Preserve every already-fitting row and all authored/fixed geometry. Only
-  // a failed primary label opens this bounded use of spare horizontal room.
   if (automaticWidth === null || columnFit !== 'spread'
     || !participants.some((participant) => textUnits(participant.label) * 6.8 > nominal.width + 6)) return nominal;
   const required = Math.ceil(Math.max(nominal.width, ...participants.map((participant) => Math.max(
@@ -134,8 +111,6 @@ function participantSpreadGeometry() {
       + nominal.width - availableNodeTextWidth(nominal.width) : 0,
   ))));
   const capacity = Math.floor(Math.min(190, (canvasWidth - 80 - (participantCount - 1) * 16) / participantCount));
-  // Keep the existing real failures if ordinary text or the brand rail cannot
-  // fit the minimum candidate. Do not clamp a demand into infeasible geometry.
   if (required > capacity || participants.some((participant) => brandTopRailProblem(participant, required, 8, 'Participant'))) return nominal;
   return spreadColumnGeometry(canvasWidth, required);
 }
@@ -143,13 +118,9 @@ function participantSpreadGeometry() {
 const preferredSideMargin = 62;
 const spreadGeometry = participantSpreadGeometry();
 const participantW = columnFit === 'spread' ? spreadGeometry.width : 86;
-// Narrow feasible frames can reduce the left margin, while ordinary frames
-// keep 62px. Compute card width first so this does not change its sizing rule.
 const sideMargin = columnFit === 'spread'
   ? spreadGeometry.margin
   : preferredSideMargin;
-// Fit the authored width when feasible, preserving a real 16px card gutter.
-// Infeasible frames retain that minimum and fail the capacity check below.
 const colGap = columnFit === 'spread' && participantCount > 1
   ? spreadGeometry.gap
   : 108;
@@ -160,20 +131,11 @@ function participantX(index) {
   return leftX + index * colGap;
 }
 
-// A note wraps inside one gap between neighbouring lifelines, so it never
-// crosses an unrelated lifeline or activation bar (#676). Every character
-// stays visible, including in image exports: long unbroken text (a URL or
-// path) breaks after its punctuation, otherwise at any character.
 const NOTE_FONT_SIZE = 7;
 const NOTE_LINE_HEIGHT = NOTE_FONT_SIZE + 4;
-// The first line keeps its original position: 12px past the arrow start,
-// which sits 7px from the lifeline.
 const NOTE_ARROW_INSET = 7;
 const NOTE_TEXT_INSET = 12;
-// Activation bars reach 5px past a lifeline; keep 6px of air beyond them.
 const NOTE_LIFELINE_CLEARANCE = 11;
-// Spread columns share one computed gap, but subtracting floating-point column
-// centres can differ in the last digits; such gaps still count as equal.
 const NOTE_GAP_TOLERANCE = 0.5;
 const NOTE_BREAK_AFTER = new Set(['/', '.', '-', '?', '&', '=', '#', '_']);
 const noteSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
@@ -184,7 +146,6 @@ function noteTextWidth(text) {
   return minimumNodeTextWidth(text, NOTE_FONT_SIZE);
 }
 
-// Index after the last punctuation break in `piece`, or its full length.
 function noteBreakIndex(piece) {
   for (let index = piece.length - 1; index > 0; index -= 1) {
     if (NOTE_BREAK_AFTER.has(piece[index - 1])) return index;
@@ -196,8 +157,6 @@ function wrapNoteText(text, width) {
   const original = wrapNoteWords(String(text).match(/\s+|\S+/gu) || [], width);
   if (!/\p{Script=Han}/u.test(text)) return original;
 
-  // Space-only tokens can waste half a line before a Chinese phrase. Split Han
-  // words, preserving other runs (identifiers, URLs, +4) and closing punctuation.
   noteWordSegmenter ??= new Intl.Segmenter(undefined, { granularity: 'word' });
   const words = [];
   for (const token of String(text).match(/\s+|\p{Script=Han}[\p{Script=Han}\p{Mark}]*|[^\s\p{Script=Han}]+/gu) || []) {
@@ -210,7 +169,6 @@ function wrapNoteText(text, width) {
     }
   }
   const compact = wrapNoteWords(words, width);
-  // Never grow a note or change a same-height wrap merely to rebalance lines.
   return compact.length < original.length ? compact : original;
 }
 
@@ -247,8 +205,6 @@ function wrapNoteWords(words, width) {
   return lines;
 }
 
-// The widest gap the message spans; equal gaps resolve to the left-most one,
-// where a note has always started, so notes keep their original position.
 function noteGapIndex(fromIndex, toIndex) {
   const low = Math.min(fromIndex, toIndex);
   const high = Math.max(fromIndex, toIndex);
@@ -281,7 +237,6 @@ function noteLayout(message) {
       baseline,
       lines,
       width: Math.max(...lines.map(noteTextWidth)),
-      // Include fallback-font ascent in the same bounds used for title clearance.
       top: baseline - NOTE_FONT_SIZE * 1.2,
       bottom: message.y + 22 + (lines.length - 1) * NOTE_LINE_HEIGHT,
     };
@@ -304,27 +259,17 @@ function legendRequiredHeight(width) {
   return Math.ceil(contentBottom + LEGEND_CONTENT_GAP + LEGEND_BLOCK_HEIGHT
     + legendFootprint(entries, { width: width - 80 }).extraHeight);
 }
-// A renderer-sized canvas grows to keep the legend clear of late messages and
-// shrinks when the timeline is short. Keep a readable minimum band (lifelineTop
-// 142 + 120px timeline + 65px footer = 327); honor authored canvases below.
 const SEQUENCE_MIN_AUTO_HEIGHT = 327;
-// Timeline clearance is independent of legend visibility. Messages need 18px
-// before the lifeline bottom; notes, activations and frames need their footer.
 const timelineRequiredHeight = Math.max(contentBottom + 65,
   ...asArray(sequence.messages).map((message) => message.y + 18 + 65));
 const automaticHeight = Math.max(SEQUENCE_MIN_AUTO_HEIGHT, timelineRequiredHeight, legendRequiredHeight(automaticWidth));
 const viewBox = sequence.meta?.viewBox || [automaticWidth, automaticHeight];
-// The timeline scales with viewBox height: a taller viewBox gains message room,
-// a shorter one shrinks the readable band (validated below) instead of clipping.
 
-// Showcase is the fast-authoring default; standard retains legacy label geometry.
 const messageFontSize = readableMessages ? 11 : 9;
 const messageUnitWidth = readableMessages ? 6.6 : 5.2;
 const layout = {
   topY: 72,
   participantW,
-  // Keep a separate top rail for the 11px semantic sigil and 16px brand mark.
-  // Literal labels retain their fitted font size and full authored wording.
   participantH: 60,
   participantLabelY: 36,
   participantSublabelY: 50,
@@ -397,8 +342,6 @@ function messageRouteBox(message) {
   };
 }
 
-// Message labels, routes and notes a segment label must not cover, with the
-// source path of each so a failure can name what it hides.
 function segmentLabelOccupants() {
   return asArray(sequence.messages).flatMap((message, messageIndex) => [
     { kind: 'message label', path: `/messages/${messageIndex}/label`, message, rect: messageLabelBox(message) },
@@ -416,12 +359,6 @@ function legacySegmentLabelBox(segment) {
     label.y -= 22;
   }
   if (!segmentLabelMisplaced(label, segment)) return label;
-  // Abutting segments can leave no room on the border: the badge climbed
-  // behind the participant headers or into the previous segment, where it
-  // names the wrong phase. Its own frame's top-left corner, clear of messages,
-  // names the right one.
-  // Another segment's title normally sits on that segment's own top border,
-  // so its strip is taken too.
   const otherTitles = asArray(sequence.segments).filter((other) => other !== segment)
     .map((other) => ({ x: 56, y: other.from - 22, width: Math.max(42, textUnits(other.label) * 5.2 + 14), height: 18 }));
   const inside = { x: 56, y: segment.from + 4, width: labelW, height: 18 };
@@ -440,28 +377,20 @@ function segmentLabelBox(segment) {
   if (!coveredHeaders.length || label.y + label.height > segment.from) return label;
 
   const others = asArray(sequence.segments).filter((other) => other !== segment);
-  // Only the unique first, non-overlapping phase gets this local adjustment.
-  // Nested phases keep their authored bounds and the existing title policy.
   if (others.some((other) => other.from <= segment.from
     || (other.from < segment.to && other.to > segment.from))) return label;
 
   const candidate = { ...label, y: Math.max(...coveredHeaders.map((header) => header.y + header.height)) + 2 };
   const bottom = candidate.y + candidate.height;
-  // The badge must still touch its own top border, before the first message;
-  // moving it deep into the phase would name the wrong part of the timeline.
   if (candidate.y > segment.from || bottom < segment.from || bottom > segment.to - 2) return label;
 
   const obstacles = [
     ...segmentLabelOccupants().map(({ rect }) => rect),
     ...headers,
-    // Use actual legacy placements: another title may have climbed above its
-    // nominal slot. Calling the unchanged helper keeps this non-recursive.
     ...others.map(legacySegmentLabelBox),
   ];
   if (!obstacles.some((rect) => rectsOverlap(candidate, rect, 2))) return candidate;
 
-  // Only this blocked header-clear strip gains a horizontal fallback. Keep
-  // successful legacy placements intact, including their activation policy.
   const fallbackObstacles = [
     ...obstacles,
     ...asArray(sequence.activations).flatMap((activation) => {
@@ -472,8 +401,6 @@ function segmentLabelBox(segment) {
       }] : [];
     }),
   ];
-  // Every free interval on this strip starts at the left frame inset or just
-  // beyond an obstacle. Scan those finite boundaries instead of pixel steps.
   const boundaries = [...new Set([
     candidate.x,
     ...fallbackObstacles
@@ -489,14 +416,9 @@ function segmentLabelBox(segment) {
   return label;
 }
 
-// Whether moving one message to `y` keeps it readable: inside the timeline,
-// 28px from messages sharing its horizontal span, and clear of every other
-// label, route and note. Used to offer only repairs that hold.
 function messageFitsAt(messageIndex, y) {
   const messages = asArray(sequence.messages);
   if (y < layout.lifelineTop + 18) return false;
-  // An automatic canvas recalculates its height after this edit; an authored
-  // canvas must still fit the suggested position without a second repair.
   if (sequence.meta?.viewBox && y > layout.lifelineBottom - 18) return false;
   const span = (message) => {
     const from = participants.get(message.from)?.cx;
@@ -515,15 +437,11 @@ function messageFitsAt(messageIndex, y) {
   });
 }
 
-// The first occupant the segment label still covers after its upward steps.
 function segmentLabelBlocker(segment) {
   const label = segmentLabelBox(segment);
   return segmentLabelOccupants().find(({ rect }) => rectsOverlap(label, rect, 2)) || null;
 }
 
-// A badge on its frame's top border is the intended title. It stops naming
-// that frame once it hides mostly behind the participant headers, or once
-// message labels pushed it up into another segment.
 function segmentLabelMisplaced(label, segment) {
   const half = label.height / 2;
   if (layout.topY + layout.participantH - label.y > half) return true;
@@ -581,8 +499,6 @@ function validateSequence() {
     }
     const brandRailProblem = brandTopRailProblem(participant, layout.participantW, 8, 'Participant');
     if (brandRailProblem) problems.push(brandRailProblem);
-    // sublabel renders as a single unwrapped <text>; shrink-to-fit handles the
-    // ordinary case, this rejects what it cannot rescue.
     if (participant.sublabel) {
       const availableTextW = availableNodeTextWidth(layout.participantW);
       const minimumW = minimumNodeTextWidth(participant.sublabel, readableSublabelMinimum);
@@ -661,8 +577,6 @@ function validateSequence() {
     }
   }
 
-  // Participant headers are opaque nodes. Lifelines, activation bars, and
-  // segment bands remain intentional pass-through geometry and are excluded.
   problems.push(...cleanFlowProblems({
     relations: sequence.messages,
     obstacles: participants.values(),
@@ -711,8 +625,6 @@ function validateSequence() {
     routeHint: 'increase participant spacing or simplify message routing so every turn has room to read'
   }));
 
-  // Vertical crowding only matters when the arrows share horizontal space;
-  // disjoint arrows may legitimately run in parallel rows.
   const placed = asArray(sequence.messages)
     .filter((m) => participants.has(m.from) && participants.has(m.to))
     .map((m) => ({
@@ -730,8 +642,6 @@ function validateSequence() {
     }
   }
 
-  // Label masks can extend well past the arrow span, so check the actual
-  // label rectangles too — tangent arrows with long labels still collide.
   const labelRects = asArray(sequence.messages)
     .map((m, messageIndex) => messageLabelBox(m, messageIndex))
     .filter(Boolean);
@@ -761,10 +671,6 @@ function validateSequence() {
     routeHint: 'shorten the label, reorder participants, or enlarge meta.viewBox',
   }));
 
-  // A wrapped note keeps every character (#676), so a note that still reaches a
-  // later message or the canvas bottom needs the diagram changed; authored y
-  // values and viewBox stay as written. Showcase only, so standard keeps
-  // accepting existing diagrams.
   const report = (problem, detail) => {
     problems.push(problem);
     diagnostics.push({ severity: 'error', message: problem, ...detail });
@@ -792,7 +698,6 @@ function validateSequence() {
         to: message.to,
       };
       if (note.bottom > noteFloor) {
-        // A visible legend needs its own room below the note as well.
         const requiredHeight = Math.max(Math.ceil(viewBox[1] + note.bottom - noteFloor), legendRequiredHeight(viewBox[0]));
         const fix = sequence.meta?.viewBox
           ? `set /meta/viewBox/1 to ${requiredHeight}`
@@ -840,9 +745,6 @@ function validateSequence() {
     if (segment.from < layout.topY || segment.to > layout.lifelineBottom + 20) {
       problems.push(`Segment "${segment.label}" extends outside the canvas — keep its y range between ${layout.topY} and ${layout.lifelineBottom + 20}.`);
     }
-    // A frame edge may pass behind a masked message label, but an edge that
-    // runs along the arrow itself leaves the reader unable to tell which phase
-    // the message belongs to.
     if (sequence.meta?.quality_profile === 'showcase') {
       for (const edge of ['from', 'to']) {
         const border = segment[edge];
@@ -873,11 +775,8 @@ function validateSequence() {
       const requiredWidth = Math.ceil(labelBox.x + labelBox.width + 48);
       problems.push(`Segment "${segment.label}" label (~${Math.round(labelBox.width)}px) exceeds the segment frame's available width (${availableWidth}px) — shorten the label or increase meta.viewBox[0] to at least ${requiredWidth}.`);
     }
-    // Segment labels are drawn above messages and notes and step up to stay
-    // clear of them; in showcase, a label left covering any of them fails.
     const covered = readableMessages ? segmentLabelBlocker(segment) : null;
     if (covered) {
-      // Offer the nearest start whose label lands clear, inside the segment.
       let clearFrom = null;
       for (let distance = 1; distance <= 300 && clearFrom === null; distance += 1) {
         for (const candidate of [segment.from + distance, segment.from - distance]) {
@@ -913,8 +812,6 @@ function validateSequence() {
     problems.push(`Participants exceed viewBox width — set meta.viewBox[0] to at least ${requiredWidth} or remove a participant.`);
   }
 
-  // Showcase must not silently drop the implicit legend because late content
-  // leaves no room for it; give the exact canvas height instead.
   const legendHeight = legendRequiredHeight(viewBox[0]);
   if (sequence.meta?.quality_profile === 'showcase' && sequence.meta?.legend === undefined
     && legendHeight > viewBox[1] && !measureLegend(legendEntries(), legendLayout())) {
@@ -952,8 +849,6 @@ function renderParticipant(participant) {
         </g>`;
 }
 
-// Lifelines never enter the legend band. The legend is placed below all
-// timeline content, so stopping above its title still reaches every message.
 function lifelineEnd() {
   const legend = measureLegend(legendEntries(), legendLayout());
   return legend?.titleY == null ? layout.lifelineBottom : Math.min(layout.lifelineBottom, legend.titleY - 22);
@@ -989,8 +884,6 @@ function messageLabel(message, x1, x2) {
   const center = box ? box.x + box.width / 2 : (x1 + x2) / 2;
   const y = message.y - 10;
   const labelW = box?.width || Math.max(34, textUnits(message.label) * messageUnitWidth + 12);
-  // A colored line gets a label in the same color, as in the legend swatches.
-  // Gray lines (default and return) keep the readable muted text color.
   const accent = ['emphasis', 'security', 'dashed'].includes(message.variant) ? edgeLabelAccent(message.variant) : 't-muted';
   return `        <g data-detail="context">
           <rect x="${center - labelW / 2}" y="${y - 10}" width="${labelW}" height="${layout.labelH}" rx="3" class="c-mask"/>
@@ -1005,8 +898,6 @@ function noteBackdrop(message) {
   const crossed = asArray(sequence.segments).some((segment) => [segment.from, segment.to]
     .some((border) => border >= box.y && border <= box.y + box.height));
   if (!crossed) return '';
-  // The backdrop clears decorative frames, never another message. Standard
-  // quality can retain overlapping annotations that showcase rejects.
   const coversMessage = asArray(sequence.messages).some((other) => other !== message
     && [messageLabelBox(other), messageRouteBox(other), noteRect(other)]
       .some((rect) => rect && rectsOverlap(box, rect, 0)));
@@ -1023,8 +914,6 @@ function renderMessage(message, index) {
   const noteContent = noteBox?.lines.length > 1
     ? noteBox.lines.map((line, lineIndex) => `<tspan x="${noteBox.x}" dy="${lineIndex ? NOTE_LINE_HEIGHT : 0}">${esc(line)}</tspan>`).join('')
     : esc(message.note);
-  // Notes carry message conditions and already reserve timeline space. Keep
-  // them readable at the default depth; Map still hides context without reflow.
   const note = noteBox
     ? `\n        <text data-detail="context" x="${noteBox.x}" y="${noteBox.baseline}" class="t-muted" font-size="${NOTE_FONT_SIZE}">${noteContent}</text>`
     : '';
@@ -1034,14 +923,11 @@ ${messageLabel(message, start, end)}${noteBackdrop(message)}${note}
         </g>`;
 }
 
-
 function legendLayout() {
   return {
     x: 40,
     baselineY: layout.legendY,
     width: viewBox[0] - 80,
-    // The same content-based budget as legendRequiredHeight(): a wrapped
-    // legend may use any rows it needs as long as it stays below the content.
     minTitleY: Math.max(layout.lifelineTop, contentBottom + LEGEND_CONTENT_GAP),
     unfit: sequence.meta?.legend === undefined ? 'hide' : 'error',
     diagramType: 'sequence',
@@ -1059,9 +945,6 @@ function renderLegend() {
 
 function renderSvg() {
   const participantList = [...participants.values()];
-  // Same default-canvas contract as lifecycle: 920x760 is below the 1.55 wide
-  // ratio, so without intrinsic-height the desktop Reader can neither narrow
-  // nor scroll it and every default sequence fails the browser gate.
   const readerFit = sequence.meta?.viewBox ? '' : ' data-reader-fit="width-first"';
   return `      <svg viewBox="0 0 ${viewBox[0]} ${viewBox[1]}" data-sequence-column-fit="${columnFit}"${readerFit} ${svgRootAttrs(sequence.meta)} data-motion-choreography="sequence">
 ${svgAccessibleText(sequence.meta, 'sequence')}

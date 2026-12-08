@@ -1,5 +1,3 @@
-# from: baransu-preset@8.35.0
-# Source: _shared/tdd.md — mock only at system boundaries.
 id: ts-mock-internal-module
 language: typescript
 severity: warning

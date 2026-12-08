@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Verify the source, requirement, design, and test links in trace diagrams."""
-
 from __future__ import annotations
 
 import argparse
@@ -12,16 +10,16 @@ from pathlib import Path
 
 from verify_static_svg_visibility import check_static_svg, hidden, local, number, rectangle
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+DESCRIPTION = 'Verify the source, requirement, design, and test links in trace diagrams.'
+
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSETS = ROOT / "assets/diagram"
 SVG_RE = re.compile(r"<svg\b.*?</svg>", re.DOTALL)
 KINDS = {"source": "SRC-", "requirement": "REQ-", "design": "DES-", "test": "TST-"}
 RELATIONS = {"derives": "source", "satisfies": "design", "verifies": "test"}
 COLUMNS = {"source": "source", "requirement": "requirement", "design": "satisfied by", "test": "verified by"}
 
-
 def visible(element: ET.Element, parents: dict[ET.Element, ET.Element]) -> str:
-    """Read SVG text outside hidden and non-rendering subtrees."""
     ancestor = parents.get(element)
     while ancestor is not None:
         if hidden(ancestor):
@@ -43,7 +41,6 @@ def visible(element: ET.Element, parents: dict[ET.Element, ET.Element]) -> str:
 
     walk(element)
     return " ".join(" ".join(chunks).split())
-
 
 def check(path: Path) -> list[str]:
     source = path.read_text(encoding="utf-8")
@@ -129,7 +126,6 @@ def check(path: Path) -> list[str]:
             elif not endpoint or link.attrib.get("data-trace-from") != endpoint:
                 errors.append(f"{requirement_id}: {rel} source does not resolve to a {kind} cell")
 
-        # A cell shows its link only beside its own requirement and under its own heading.
         bands = set()
         for cell in row.iter():
             kind = cell.attrib.get("data-trace-kind")
@@ -155,9 +151,8 @@ def check(path: Path) -> list[str]:
             errors.append(f"missing visible {heading} heading")
     return errors
 
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("paths", nargs="*", type=Path)
     parser.add_argument("--all", action="store_true", help="check shipped traceability examples")
     args = parser.parse_args()
@@ -174,7 +169,6 @@ def main() -> int:
         else:
             print(f"OK {path}")
     return int(failed)
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

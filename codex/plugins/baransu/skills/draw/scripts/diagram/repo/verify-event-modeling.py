@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Verify ordered command, event, and read-model stages in shipped examples."""
-
 from __future__ import annotations
 
 import argparse
@@ -12,18 +10,17 @@ from pathlib import Path
 
 from verify_static_svg_visibility import check_static_svg, hidden, local, number, rectangle
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+DESCRIPTION = 'Verify ordered command, event, and read-model stages in shipped examples.'
+
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSETS = ROOT / "assets/diagram"
 SVG_RE = re.compile(r"<svg\b.*?</svg>", re.DOTALL)
 KINDS = {"command": "CMD-", "event": "EVT-", "read-model": "VIEW-"}
 LINKS = {"emits": ("command", "event"), "projects": ("event", "read-model")}
-# Shafts stop short of the target box so the arrowhead tip lands on its edge.
 ARROW_TOLERANCE = 12
 MIN_ARROW_LENGTH = 24
 
-
 def visible(element: ET.Element, parents: dict[ET.Element, ET.Element]) -> str:
-    """Read SVG text outside hidden and non-rendering subtrees."""
     ancestor = parents.get(element)
     while ancestor is not None:
         if hidden(ancestor):
@@ -46,14 +43,10 @@ def visible(element: ET.Element, parents: dict[ET.Element, ET.Element]) -> str:
     walk(element)
     return " ".join(" ".join(chunks).split())
 
-
-# ASCII-only SVG path tokens; float() alone would accept 2_24 and non-ASCII digits that browsers reject.
 PATH_TOKEN = re.compile(r"[MLHV]|[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 PATH_SEPARATORS = re.compile(r"[ \t\n\r\f,]*")
 
-
 def path_points(source: str) -> list[tuple[float, float]]:
-    """Points of an absolute M/L/H/V path; empty for anything else."""
     if not PATH_SEPARATORS.fullmatch(PATH_TOKEN.sub(" ", source)):
         return []
     fields = PATH_TOKEN.findall(source)
@@ -80,22 +73,17 @@ def path_points(source: str) -> list[tuple[float, float]]:
         points.append((x, y))
     return points
 
-
 def cell_rect(element: ET.Element) -> tuple[float, float, float, float] | None:
     rect = next((child for child in element if local(child.tag) == "rect"), None)
     return None if rect is None else rectangle(rect)
 
-
 def widen(box: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
     return (box[0] - ARROW_TOLERANCE, box[1] - ARROW_TOLERANCE, box[2] + ARROW_TOLERANCE, box[3] + ARROW_TOLERANCE)
-
 
 def inside(point: tuple[float, float], box: tuple[float, float, float, float]) -> bool:
     return box[0] <= point[0] <= box[2] and box[1] <= point[1] <= box[3]
 
-
 def crosses(first: tuple[float, float], second: tuple[float, float], box: tuple[float, float, float, float]) -> bool:
-    """Whether a segment enters the interior of a box (Liang-Barsky clip)."""
     low, high = 0.0, 1.0
     dx, dy = second[0] - first[0], second[1] - first[1]
     for delta, offset in ((-dx, first[0] - box[0]), (dx, box[2] - first[0]), (-dy, first[1] - box[1]), (dy, box[3] - first[1])):
@@ -112,9 +100,7 @@ def crosses(first: tuple[float, float], second: tuple[float, float], box: tuple[
             return False
     return True
 
-
 def open_head(shaft: list[tuple[float, float]], head: list[tuple[float, float]]) -> bool:
-    """An open V whose middle point is the tip, ahead of the shaft end, with one wing on each side."""
     (px, py), (qx, qy) = shaft[-2], shaft[-1]
     run = math.dist(shaft[-2], shaft[-1])
     if run == 0:
@@ -128,12 +114,10 @@ def open_head(shaft: list[tuple[float, float]], head: list[tuple[float, float]])
         and sides[0] * sides[1] < 0
     )
 
-
 def arrow_follows(
     link: ET.Element, source: ET.Element, target: ET.Element,
     cells: list[tuple[float, float, float, float]],
 ) -> bool:
-    """A shaft from the source cell to the target cell, missing every other cell, with one head at the target end."""
     drawn = [child.get("d", "") for child in link if local(child.tag) == "path"]
     paths = [path_points(data) for data in drawn]
     source_rect, target_rect = cell_rect(source), cell_rect(target)
@@ -152,7 +136,6 @@ def arrow_follows(
         and [token for token in PATH_TOKEN.findall(drawn[1]) if token.isalpha()] == ["M", "L", "L"]
         and open_head(shaft, head)
     )
-
 
 def check(path: Path) -> list[str]:
     source = path.read_text(encoding="utf-8")
@@ -245,9 +228,8 @@ def check(path: Path) -> list[str]:
             errors.append(f"missing visible {heading} label")
     return errors
 
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("paths", nargs="*", type=Path)
     parser.add_argument("--all", action="store_true", help="check shipped event-modeling examples")
     args = parser.parse_args()
@@ -264,7 +246,6 @@ def main() -> int:
         else:
             print(f"OK {path}")
     return int(failed)
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

@@ -26,7 +26,6 @@ export function containsExplainerSecret(text, sourcePath = '') {
     if (quoted) {
       if (quoted[2].length >= 4 && !ENVIRONMENT_REFERENCE.test(quoted[2])) return true;
     } else if (configuration) {
-      // Configuration scalars are values, whereas an unquoted JS/Python identifier can be a code reference.
       return true;
     }
   }
@@ -126,7 +125,6 @@ function readImage(document, baseDir, authoredPath, pointer) {
   return { path: relative, mime, ...digest(bytes), dataUrl: `data:${mime};base64,${bytes.toString('base64')}` };
 }
 
-// Read a regular file inside baseDir without following links, and confirm it did not change meanwhile.
 function readContained(document, baseDir, relative, pointer, component, limit, limitText) {
   const noun = component === 'image' ? 'image' : 'data file', Noun = noun[0].toUpperCase() + noun.slice(1);
   let fd;
@@ -167,7 +165,6 @@ function readContained(document, baseDir, relative, pointer, component, limit, l
   }
 }
 
-/** Prepare source locations and freeze code/image bytes; never mutate author input. */
 export async function resolveExplainerSources(document, { repoRoot, baseDir, sourceMap, sourcePath } = {}) {
   const context = { sourceMap, sourcePath };
   const sources = Object.create(null);
@@ -261,8 +258,6 @@ export async function resolveExplainerSources(document, { repoRoot, baseDir, sou
       sources[entry.id] = Object.freeze(result);
     }
   }
-  // A cited repository file also carries its excerpt when the repository is at hand, so a reader can
-  // check the claim in place. A citation that cannot be verified or read stays a plain reference.
   const cited = document.sources.map((entry,index)=>({entry,index})).filter(({entry})=>entry.path && entry.lines && !codeIds.has(entry.id));
   if (cited.length && repoRoot) {
     let metadata = null;
@@ -299,7 +294,6 @@ export async function resolveExplainerSources(document, { repoRoot, baseDir, sou
     assets[block.id] = Object.freeze({ id: block.id, alt: block.alt, ...asset });
     dependencies.push(Object.freeze({ kind: 'image', id: block.id, path: asset.path, sha256: asset.sha256, bytes: asset.bytes, contentBase64: asset.contentBase64 }));
   }
-  // A data chart reads its CSV or JSON once, freezes the bytes and keeps the chart text built from them.
   const charts = Object.create(null);
   for (const { block, pointer } of blocks) {
     if (block.type !== 'chart' || !block.data) continue;

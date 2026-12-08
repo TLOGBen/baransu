@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""Summarize the agent-instruction surface for a project.
-
-Inventories AGENTS.md / CLAUDE.md / Codex / Copilot / Gemini instruction files,
-parses Codex config.toml for project trust + plugin/feature state (with sensitive
-values redacted), and flags drift between Claude and Codex surfaces.
-
-Run as: python3 check_agent_context.py [ROOT] [summary|deep]
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -16,6 +7,8 @@ import os
 import re
 import sys
 from pathlib import Path
+
+DESCRIPTION = 'Summarize the agent-instruction surface for a project.\n\nInventories AGENTS.md / CLAUDE.md / Codex / Copilot / Gemini instruction files,\nparses Codex config.toml for project trust + plugin/feature state (with sensitive\nvalues redacted), and flags drift between Claude and Codex surfaces.\n\nRun as: python3 check_agent_context.py [ROOT] [summary|deep]\n'
 
 SENSITIVE_RE = re.compile(r"(api[_-]?key|token|secret|password|credential)", re.IGNORECASE)
 PROJECT_RE = re.compile(r'^\[projects\."(.+)"\]\s*$')
@@ -27,13 +20,11 @@ OPERATIONAL_RULE_RE = re.compile(
 IDENTITY_BLOCK_RE = re.compile(r"<!--[^>]*\b(identity|memory)\b[^>]*-->", re.IGNORECASE)
 IDENTITY_ONLY_MIN_WORDS = 40
 
-
 def rel(path: Path, root: Path) -> str:
     try:
         return path.resolve().relative_to(root).as_posix()
     except ValueError:
         return path.as_posix()
-
 
 def read(path: Path, limit: int | None = None) -> str:
     try:
@@ -42,10 +33,8 @@ def read(path: Path, limit: int | None = None) -> str:
         return ""
     return data[:limit] if limit else data
 
-
 def yes(path: Path) -> str:
     return "yes" if path.exists() else "no"
-
 
 def print_list(title: str, items: list[str], empty: str = "(none)", limit: int | None = None) -> None:
     print(f"{title}:")
@@ -58,7 +47,6 @@ def print_list(title: str, items: list[str], empty: str = "(none)", limit: int |
     if limit is not None and len(items) > limit:
         print(f"  ... {len(items) - limit} more")
 
-
 def load_json(path: Path) -> tuple[object | None, str | None]:
     if not path.is_file():
         return None, None
@@ -66,7 +54,6 @@ def load_json(path: Path) -> tuple[object | None, str | None]:
         return json.loads(read(path)), None
     except json.JSONDecodeError as exc:
         return None, f"{path.name}: invalid JSON at line {exc.lineno}"
-
 
 def redact_sensitive_entries(value: object, prefix: str = "") -> list[str]:
     entries: list[str] = []
@@ -82,7 +69,6 @@ def redact_sensitive_entries(value: object, prefix: str = "") -> list[str]:
             entries.extend(redact_sensitive_entries(child, f"{prefix}[{index}]"))
     return entries
 
-
 def string_list(value: object) -> list[str]:
     if isinstance(value, list):
         return [str(item) if not SENSITIVE_RE.search(str(item)) else "[REDACTED]" for item in value]
@@ -92,7 +78,6 @@ def string_list(value: object) -> list[str]:
         return ["[REDACTED]" if SENSITIVE_RE.search(value) else value]
     return []
 
-
 def skill_root_count(path: Path, include_root_md: bool) -> int:
     if not path.is_dir():
         return 0
@@ -100,7 +85,6 @@ def skill_root_count(path: Path, include_root_md: bool) -> int:
     if include_root_md:
         count += len([p for p in path.glob("*.md") if p.name != "SKILL.md"])
     return count
-
 
 def project_instruction_files(root: Path) -> list[Path]:
     files = [
@@ -114,11 +98,7 @@ def project_instruction_files(root: Path) -> list[Path]:
         files.extend(sorted(instructions_dir.glob("*.md")))
     return [path for path in files if path.is_file()]
 
-
 def delegates_to(path: Path, other_name: str) -> bool:
-    """True when a meaningful (non-heading) line of `path` names the other
-    instruction file. Delegation is bidirectional: either file naming the
-    other as source of truth counts."""
     text = read(path, 20_000)
     if not text:
         return False
@@ -129,25 +109,19 @@ def delegates_to(path: Path, other_name: str) -> bool:
     ]
     return any(other_name in line for line in meaningful)
 
-
 def has_operational_rules(path: Path) -> bool:
     text = read(path, 40_000)
     if not text:
         return False
     return len(set(m.group(1).lower() for m in OPERATIONAL_RULE_RE.finditer(text))) >= 2
 
-
 def looks_identity_only(path: Path) -> bool:
-    """Generic heuristic (no user-specific magic markers): the file carries
-    identity/memory-style context — an identity/memory HTML-comment block, or
-    a non-trivial body — while lacking operational-rule coverage."""
     text = read(path, 40_000)
     if not text or has_operational_rules(path):
         return False
     if IDENTITY_BLOCK_RE.search(text):
         return True
     return len(text.split()) >= IDENTITY_ONLY_MIN_WORDS
-
 
 def parse_codex_config(
     path: Path,
@@ -203,7 +177,6 @@ def parse_codex_config(
         sorted(set(redacted)),
     )
 
-
 def project_trust(projects: dict[str, str], root: Path) -> str:
     root_text = root.as_posix()
     if root_text in projects:
@@ -227,7 +200,6 @@ def project_trust(projects: dict[str, str], root: Path) -> str:
         _, level, project = sorted(candidates, reverse=True)[0]
         return f"inherited:{level} from {project}"
     return "missing"
-
 
 def summarize_pi_surface(root: Path, home: Path) -> tuple[str, list[str]]:
     global_settings = home / ".pi" / "agent" / "settings.json"
@@ -314,9 +286,8 @@ def summarize_pi_surface(root: Path, home: Path) -> tuple[str, list[str]]:
     lines.extend(f"  {item}" for item in (findings or ["(none)"]))
     return status, lines
 
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("root", nargs="?", default=".", help="Repo root (default: cwd)")
     parser.add_argument(
         "mode", nargs="?", default="summary", choices=("summary", "deep"),
@@ -453,7 +424,6 @@ def main() -> int:
     print(f"conflict_status: {conflict_status}")
     print_list("conflict_findings", conflict_findings)
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

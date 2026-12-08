@@ -1,8 +1,6 @@
 import * as validators from './generated-validators.mjs';
 import { throwDiagnosticError } from './diagnostics.mjs';
 
-// "/nodes/3/label" reads much better as "/nodes/3 (id: "router") /label" for the
-// LLM fixing the JSON; resolve the nearest enclosing element's id or label.
 function annotatedPath(instancePath, data) {
   if (!instancePath) return { path: '/', identity: null };
   let node = data;

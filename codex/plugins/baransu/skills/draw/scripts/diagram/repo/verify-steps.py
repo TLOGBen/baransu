@@ -1,32 +1,4 @@
 #!/usr/bin/env python3
-"""Verify the structural claims of Steps diagrams.
-
-Steps encodes order with one contiguous equal-width rail. Machine-readable
-attributes bind every rail segment, printed number, and icon medallion to the
-same stage so geometry cannot silently disagree with its labels.
-
-What is measured must be what the browser draws, so the contract is an
-allow-list rather than a list of known tricks:
-
-- The page is parsed as HTML (comments are not marks). No element repeats an
-  attribute; the page around the one SVG uses only the shipped page tags and
-  attributes, and only the Google Fonts stylesheet link.
-- A checked mark (rail rect, medallion circle, number text) carries only its
-  own geometry, paint and data attributes, sits under nothing but plain <g>
-  groups of the root SVG, and stays inside the viewBox. A number has no child
-  elements. Rails fill and medallions stroke with a non-paper house ink;
-  numbers are a solid house ink at font-size 8 or more.
-- A <style> rule may not use escapes, @import or at-rules other than @media
-  and @font-face; may not move anything; and may set only box-sizing, margin,
-  padding and custom properties on selectors that can reach SVG content, only
-  layout-neutral page properties on the SVG's HTML ancestors, and anything
-  but movement on page elements outside the SVG.
-
-Usage:
-    python3 scripts/verify-steps.py --all
-    python3 scripts/verify-steps.py assets/diagram/example-steps.html
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -37,7 +9,7 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSET_DIR = ROOT / "assets/diagram"
 TOLERANCE = 0.01
 CHECKED_ROLES = {"rail": "rect", "medallion": "circle", "number": "text"}
@@ -55,7 +27,6 @@ GROUP_ATTRS = {
 ROOT_ATTRS = {"viewbox", "xmlns", "role", "aria-labelledby"}
 SVG_TAGS = {"svg", "title", "desc", "defs", "pattern", "g", "rect", "circle", "line", "path", "text", "tspan"}
 HIDING_PROPS = {"display", "visibility", "opacity", "fill-opacity", "stroke-opacity", "clip-path", "mask", "filter"}
-# House inks per paper (style-guide.md); a mark painted in the paper colour vanishes.
 INK = {
     "#f5f5f5": {"#2d3142", "#4f5d75", "#2e5aa8", "#bf4520"},
     "#2d3142": {"#f5f5f5", "#bfc0c0", "#739fdf", "#f08a59"},
@@ -73,7 +44,6 @@ PAGE_TAGS = {
     "ol": {"class"}, "li": {"class"}, "code": {"class"}, "em": {"class"}, "strong": {"class"},
     "small": {"class"}, "br": set(),
 }
-# Only block containers may hold the diagram SVG.
 SVG_CONTAINERS = {"#document", "html", "body", "div", "main", "section", "article"}
 VOID = {"meta", "link", "br", "img", "input", "hr", "source", "wbr"}
 MOVEMENT = {
@@ -81,18 +51,14 @@ MOVEMENT = {
     "bottom", "left", "z-index", "float", "x", "y", "cx", "cy", "r", "rx", "ry", "d",
 }
 CSS_HIDING = HIDING_PROPS | {"content-visibility", "clip", "backdrop-filter", "mix-blend-mode"}
-# Anything a rule that can match SVG content may set; the rest paints or sizes marks.
 SVG_RULE_ALLOWED = {"box-sizing", "margin", "padding"}
-# The root svg box may only fill its container.
 SVG_BOX = {"width": {"100%"}, "max-width": {"100%", "none"}, "height": {"auto"}, "display": {"block"}}
-# HTML ancestors of the SVG may lay the page out but not paint, size or reflow text inside it.
 ANCESTOR_ALLOWED = {
     "box-sizing", "color", "font-family", "min-height", "align-items", "justify-content", "gap",
     "border-radius", "overflow-x", "width", "max-width", "display",
 }
 ANCESTOR_PREFIXES = ("margin", "padding", "border", "background")
 ANCESTOR_VALUES = {"overflow-x": {"auto", "visible"}, "width": {"100%", "auto"}, "display": {"block", "flex", "grid"}}
-
 
 class Node:
     def __init__(self, tag: str, attrs: dict[str, str], parent: Node | None) -> None:
@@ -107,9 +73,7 @@ class Node:
             node = node.parent
         return found
 
-
 class Tree(HTMLParser):
-    """Build the element tree the browser sees: comments dropped, first duplicate attribute wins."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -143,7 +107,6 @@ class Tree(HTMLParser):
     def handle_data(self, data: str) -> None:
         self.open[-1].text += data
 
-
 def number(attrs: dict[str, str], key: str) -> float | None:
     try:
         value = float(attrs[key].strip().removesuffix("px"))
@@ -151,9 +114,7 @@ def number(attrs: dict[str, str], key: str) -> float | None:
         return None
     return value if math.isfinite(value) else None
 
-
 def color(value: str) -> tuple[str, float] | None:
-    """A house colour as (#rrggbb, alpha); None for anything else (none, url(), currentColor)."""
     value = value.strip().lower()
     if re.fullmatch(r"#[0-9a-f]{6}", value):
         return value, 1.0
@@ -163,7 +124,6 @@ def color(value: str) -> tuple[str, float] | None:
     alpha = float(match.group(4)) if match.group(4) else 1.0
     return "#" + "".join(f"{int(part):02x}" for part in match.groups()[:3]), alpha
 
-
 def inherited(node: Node, name: str, svg: Node) -> str | None:
     for item in [node, *node.ancestors()]:
         if name in item.attrs:
@@ -172,12 +132,10 @@ def inherited(node: Node, name: str, svg: Node) -> str | None:
             break
     return None
 
-
 def attr_category(name: str) -> str:
     if name == "transform":
         return "transform"
     return "hidden" if name in HIDING_PROPS or name == "hidden" else "style"
-
 
 def declarations(block: str) -> list[tuple[str, str]]:
     found = []
@@ -188,9 +146,7 @@ def declarations(block: str) -> list[tuple[str, str]]:
             found.append((name, value.replace("!important", "").strip()))
     return found
 
-
 def css_blocks(css: str) -> list[tuple[str, str]] | None:
-    """Top-level (prelude, body) pairs; None when text sits outside a block or braces do not balance."""
     blocks, depth, start, body_start = [], 0, 0, 0
     for index, char in enumerate(css):
         if char == "{":
@@ -206,9 +162,7 @@ def css_blocks(css: str) -> list[tuple[str, str]] | None:
                 start = index + 1
     return blocks if depth == 0 and not css[start:].strip() else None
 
-
 def selector_kind(selector: str, ancestor_tags: set[str], ancestor_classes: set[str]) -> str:
-    """'svg' when it can match SVG content, 'ancestor' for the SVG's HTML ancestors, else 'page'."""
     flat = selector
     while re.search(r"\([^()]*\)|\[[^\[\]]*\]", flat):
         flat = re.sub(r"\([^()]*\)|\[[^\[\]]*\]", "", flat)
@@ -221,11 +175,9 @@ def selector_kind(selector: str, ancestor_tags: set[str], ancestor_classes: set[
         return "svg"
     if ":root" in compound or tag in ancestor_tags or classes & ancestor_classes:
         return "ancestor"
-    # SVG content and the SVG's ancestors carry no other class, and no SVG element has an HTML tag.
     if (tag and tag != "*") or classes or "#" in compound:
         return "page"
     return "svg"
-
 
 def rule_errors(selectors: str, body: str, ancestor_tags: set[str], ancestor_classes: set[str]) -> list[str]:
     errors = []
@@ -259,26 +211,6 @@ def rule_errors(selectors: str, body: str, ancestor_tags: set[str], ancestor_cla
                     errors.append(f"style: {where} on an HTML ancestor of the diagram")
     return errors
 
-
-# Quoted CSS data is not a declaration: `--note: "a;transform:b"` moves nothing (#431).
-# A quote opens a string only where the browser tokenizes one, so a comment, an
-# unquoted url() (escapes included, so `url(a\)"b)` is one token; not a `url(` right
-# after a name character, `#`, `@` or a NUL (read as U+FFFD), as in `myurl(`, `#url(` or
-# `@url(`) and an escaped character are consumed first and kept as written. A string
-# that never closes on its line is kept as well - a line feed, carriage return or form
-# feed ends it - so the checker still fails closed on it, though its `/*` and `*/`
-# become spaces: they open and close no comment. Every other character of a string becomes a space and its newlines
-# stay, so each offset and line number still points into the CSS as written.
-# Only a string in a declaration is blanked. One the next `{` follows before any `;` or `}`
-# sits in a selector or an at-rule prelude, as does one in a statement that starts with
-# `@`; it is kept exactly as written, because selectors are matched against it. Inside
-# a url() every character but a name character becomes `_`. Comments are removed with
-# blank_comments_outside_strings, never a bare `/* ... */` regex, so a `/*` or `*/` in a
-# kept string opens and closes no comment.
-# CSS the browser may read differently comes back unblanked: a character reference
-# (decoded before CSS sees it inside <svg> and in every attribute value) or an escape
-# left outside a string (`u\72 l(` is `url(`). Its `/*` and `*/` become spaces, since
-# a string may hold them, so no comment remover can hide a declaration in it.
 CSS_STRING_RE = re.compile(
     r"""/\*.*?(?:\*/|\Z)|(?<![-#@\w\x00\x80-\U0010ffff])url\((?![ \t\n\r\f]*["'])(?:\\[\s\S]|[^)\\])*\)|\\[\s\S]"""
     r"""|(?P<string>"(?:\\[\s\S]|[^"\\\n\r\f])*"|'(?:\\[\s\S]|[^'\\\n\r\f])*')"""
@@ -286,19 +218,17 @@ CSS_STRING_RE = re.compile(
     re.DOTALL | re.IGNORECASE,
 )
 
-
 def blank_css_strings(css: str) -> str:
-    """CSS with the contents of every quoted string in a declaration blanked, same length and lines."""
     masked = CSS_STRING_RE.sub(lambda found: " " * len(found.group()), css)
 
     def blank(found):
         text = found.group()
         if text[0] in "/\\":
-            return text  # a comment or an escape
+            return text
         if found.group("bad") is not None:
             return text.replace("/*", "  ").replace("*/", "  ")
         if text[0] not in "\"'":
-            return text[:4] + re.sub(r"[^\w\n-]", "_", text[4:-1]) + ")"  # url()
+            return text[:4] + re.sub(r"[^\w\n-]", "_", text[4:-1]) + ")"
         after = re.compile(r"[{;}]").search(masked, found.end())
         start = max(masked.rfind(mark, 0, found.start()) for mark in "{;}") + 1
         if (after and after.group() == "{") or masked[start:found.start()].lstrip().startswith("@"):
@@ -310,17 +240,11 @@ def blank_css_strings(css: str) -> str:
         return css.replace("/*", "  ").replace("*/", "  ")
     return blanked
 
-
 def blank_comments_outside_strings(css: str) -> str:
-    """CSS with every comment the browser sees turned to spaces, newlines kept, same length.
-
-    A `/*` inside a string or a url() opens no comment, as in the CSS tokenizer.
-    """
     return CSS_STRING_RE.sub(
         lambda found: re.sub(r"[^\n]", " ", found.group()) if found.group().startswith("/*") else found.group(),
         css,
     )
-
 
 def stylesheet_errors(css: str, ancestor_tags: set[str], ancestor_classes: set[str]) -> list[str]:
     if "\\" in css:
@@ -341,9 +265,7 @@ def stylesheet_errors(css: str, ancestor_tags: set[str], ancestor_classes: set[s
             errors.extend(rule_errors(prelude, body, ancestor_tags, ancestor_classes))
     return errors
 
-
 def page_errors(tree: Tree) -> tuple[list[str], Node | None]:
-    """The page skeleton around the one root SVG, and every element inside it."""
     errors: list[str] = []
     roots = [node for node in tree.nodes if node.tag == "svg" and not any(a.tag == "svg" for a in node.ancestors())]
     if len(roots) != 1:
@@ -368,7 +290,6 @@ def page_errors(tree: Tree) -> tuple[list[str], Node | None]:
     if svg is not None and not set(svg.attrs) <= ROOT_ATTRS:
         errors.append(f"style: the diagram SVG carries {sorted(set(svg.attrs) - ROOT_ATTRS)}")
     return errors, svg
-
 
 def mark_errors(node: Node, role: str, svg: Node, paper: str) -> list[str]:
     errors = []
@@ -410,15 +331,12 @@ def mark_errors(node: Node, role: str, svg: Node, paper: str) -> list[str]:
         family = (inherited(node, "font-family", svg) or "").split(",")[0].strip(" '\"").lower()
         if family not in HOUSE_FONTS:
             errors.append(f"number: font-family must start with a house font ({', '.join(sorted(HOUSE_FONTS))})")
-        # The centering check reads x as the number's middle.
         if (inherited(node, "text-anchor", svg) or "").strip() != "middle":
             errors.append("number: text-anchor must be middle")
     return errors
 
-
 def close(first: float | None, second: float | None) -> bool:
     return first is not None and second is not None and abs(first - second) <= TOLERANCE
-
 
 def verify(path: Path) -> list[str]:
     tree = Tree()
@@ -570,7 +488,6 @@ def verify(path: Path) -> list[str]:
         errors.append(f"focal: rail focal {focal_rails} and medallion focal {focal_medals} disagree")
     return errors
 
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("paths", nargs="*", type=Path)
@@ -590,7 +507,6 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(f"OK {path}")
     return 1 if findings else 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

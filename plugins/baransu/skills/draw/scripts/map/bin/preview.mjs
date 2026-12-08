@@ -48,8 +48,6 @@ function initialAuthoredOutput(inputPath) {
       return source.meta.output;
     }
   } catch {
-    // An invalid initial source still gets a status shell. Its output target is
-    // fixed to the same fallback that `deliver` would use after repair.
   }
   return undefined;
 }
@@ -290,8 +288,6 @@ function cleanupOwnedDirectory(directoryPath, identity) {
     if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return;
     throw error;
   }
-  // Preserve a replacement rather than recursively deleting a directory that
-  // this preview instance did not create.
   if (!current.isDirectory()
     || current.ino === 0n
     || current.dev !== identity.device
@@ -299,9 +295,6 @@ function cleanupOwnedDirectory(directoryPath, identity) {
   try {
     removeEmptyDirectoryWithRetry(directoryPath);
   } catch (error) {
-    // An entry whose identity was never bound to this preview may be an
-    // external claimant. Preserve the private directory as recovery material
-    // instead of recursively deleting unknown contents.
     if (error?.code !== 'ENOTEMPTY' && error?.code !== 'EEXIST') throw error;
   }
 }
@@ -336,7 +329,6 @@ function captureOwnedDeliverySidecars(candidatePath, snapshotPath, receipt) {
         capturedSidecars.push({ path: sidecarPath, identity: captured.identity });
       }
     } catch {
-      // Preserve malformed or claimant-controlled sidecars for recovery.
     } finally {
       releaseRegularFileBinding(captured.binding);
     }
@@ -368,9 +360,6 @@ export async function startPreview(options) {
   const shouldOpen = options.open !== false;
 
   fs.mkdirSync(outputDirectory, { recursive: true });
-  // Keep cleanup bound to the physical directory selected at startup. A
-  // symlink or junction in the requested output parent may be redirected while
-  // preview is running and must not redirect recursive cleanup to a claimant.
   const physicalOutputDirectory = fs.realpathSync.native(outputDirectory);
   const stagingDirectory = fs.mkdtempSync(path.toNamespacedPath(
     path.join(physicalOutputDirectory, '.archify-preview-'),
@@ -498,8 +487,6 @@ export async function startPreview(options) {
   server.on('connection', (socket) => {
     sockets.add(socket);
     socket.once('close', () => sockets.delete(socket));
-    // A connection event already queued when force-stop begins must not keep
-    // server.close() waiting after the current sockets have been destroyed.
     if (forceStopping) socket.destroy();
   });
 
@@ -892,14 +879,8 @@ export async function startPreview(options) {
 
   if (options.watch !== false) {
     try {
-      // `path.resolve` keeps Windows 8.3 names intact. Canonicalize short names
-      // and junctions before libuv opens the directory so its callback path has
-      // the same prefix as the watched path.
       const watchedDirectory = fs.realpathSync.native(path.dirname(inputPath));
       watcher = fs.watch(watchedDirectory, (event, filename) => {
-        // On Windows the watcher hands us just the basename; on POSIX it can be
-        // null. Resolve named events against the directory libuv actually opened
-        // so file-level case, 8.3, and hard-link aliases still identify the input.
         if (
           !filename
           || sameLocation(path.join(watchedDirectory, filename.toString()), inputPath).status === 'match'

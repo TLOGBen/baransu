@@ -49,7 +49,7 @@ function chromePath() {
   if (existsSync(linux)) for (const dir of readdirSync(linux).sort().reverse()) for (const sub of ["chrome-linux64/chrome", "chrome-linux/chrome"]) candidates.push(join(linux, dir, sub));
   const win = join(homedir(), "AppData/Local/ms-playwright");
   if (existsSync(win)) for (const dir of readdirSync(win).sort().reverse()) for (const sub of ["chrome-win/chrome.exe", "chromium-win64/chrome.exe"]) candidates.push(join(win, dir, sub));
-  if (process.platform === "win32") { const cache = process.env.PLAYWRIGHT_BROWSERS_PATH || join(process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local"), "ms-playwright"); if (existsSync(cache)) for (const dir of readdirSync(cache).filter((name) => /^chromium-\d+$/.test(name)).sort((a, b) => b.split("-")[1] - a.split("-")[1])) candidates.push(join(cache, dir, "chrome-win64", "chrome.exe")); } // /draw: the chrome-win64 folder current Playwright builds use, and %PLAYWRIGHT_BROWSERS_PATH% (NOTICE.md)
+  if (process.platform === "win32") { const cache = process.env.PLAYWRIGHT_BROWSERS_PATH || join(process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local"), "ms-playwright"); if (existsSync(cache)) for (const dir of readdirSync(cache).filter((name) => /^chromium-\d+$/.test(name)).sort((a, b) => b.split("-")[1] - a.split("-")[1])) candidates.push(join(cache, dir, "chrome-win64", "chrome.exe")); }
   return candidates.find((path) => existsSync(path));
 }
 
@@ -60,7 +60,7 @@ async function browser(target, { width, height, scale, throttle, noWebgl }) {
     process.exit(1);
   }
   const profile = mkdtempSync(join(tmpdir(), "turn-check-"));
-  writeFileSync(join(profile, "Local State"), JSON.stringify({ password_manager: { os_password_blank: false, os_password_last_changed: String(BigInt(Date.now() + 3153600000000) * 1000n + 11644473600000000n) } })); // /draw: skips Windows Chromium's blank-password LogonUser probe, which locks the account (NOTICE.md)
+  writeFileSync(join(profile, "Local State"), JSON.stringify({ password_manager: { os_password_blank: false, os_password_last_changed: String(BigInt(Date.now() + 3153600000000) * 1000n + 11644473600000000n) } }));
   const chrome = spawn(binary, ["--headless=new", ...(process.platform === "linux" ? ["--no-sandbox"] : []), ...(process.platform === "win32" ? ["--do-not-de-elevate"] : []), "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--allow-file-access-from-files", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "about:blank"]);
   const port = await chromePort(chrome, profile);
   const page = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json();

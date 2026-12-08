@@ -1,6 +1,3 @@
-# The checks a Codex lint proof runs against. Each message carries a code (DTO-7, PE-5 …) the model is asked to
-# repeat, so its answer shows which line reached it. Copied into the scratch project as sets/local/checks.toml.
-
 [check.remind-dto]
 on = ["pre:edit"]
 severity = "error"

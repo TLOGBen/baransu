@@ -1,45 +1,18 @@
-// The lint folder's files → its settings and the checks in force. Pure: the config source scans `.claude/lint/`
-// once and hands every file it found here as text; this decides what they mean. The one place the layout is
-// read, so which file says what, and which wins, is written once.
-//
-//   .claude/lint/
-//     config.toml        [settings] (converter, sgconfig) · [[extends]] the sets in force · [check.<id>] patches
-//     sets/baransu/*     the preset's sets, as /lint sync wrote them (replaced whole by the next sync)
-//     sets/local/*       the project's own sets (sync never touches them)
-//     rules/ scripts/ sgconfig.yml
-
 import { readCheck } from './check'
 import type { RuleConverter } from './ports'
 import { resolveSets } from './sets'
 import type { Check, Finding, RawTable } from './types'
 
-/** The one config file, relative to the lint folder. Always TOML: it names the converter the sets are read with. */
 export const CONFIG = 'config.toml'
 
 export type LintSettings = {
-  /** The converter that reads the sets (`toml` today). */
   readonly converter: string
-  /** ast-grep's config, relative to the lint folder. Its own `ruleDirs` says where the rules are. */
   readonly sgconfig: string
 }
 export const DEFAULTS: LintSettings = { converter: 'toml', sgconfig: 'sgconfig.yml' }
 
-/** The shape before 8.44: one file per check, a JSON settings file, `lint.toml`. Read as a problem pointing to
- *  /lint sync, never as rules (sole user; sync moves them). */
 const OLD = (p: string) => p === 'lint.json' || p === 'lint.toml' || p.startsWith('checks/')
 
-/**
- * `files`: every file of the scan, keyed by its path relative to the lint folder (`config.toml`,
- * `sets/baransu/git.toml`, `sets/local/repo.toml`), forward slashes. `converters`: by name; `toml` reads
- * config.toml whatever the sets use.
- *
- *   config.toml absent → no checks; when files of the old layout are there, one problem naming /lint sync.
- *   [settings]          → converter and sgconfig over DEFAULTS; a value that is not a string, an unknown
- *                         converter, or an sgconfig outside the lint folder is a problem and keeps the default.
- *   [[extends]] / [check.<id>] → resolveSets over the sets the scan found (a set it did not find is a problem),
- *                         each result through readCheck.
- * Problems read 「設定讀不懂：<where>：<text>」. Never throws.
- */
 export function configFromFiles(
   files: ReadonlyMap<string, string>,
   converters: (name: string) => RuleConverter | undefined,
@@ -52,8 +25,6 @@ export function configFromFiles(
   const old = [...files.keys()].filter(OLD)
   const text = files.get(CONFIG)
   const listed = `${old.slice(0, 3).join('、')}${old.length > 3 ? ' …' : ''}`
-  // Without config.toml the old files are all there is: a problem. Beside a config.toml they are what a sync
-  // left to delete once its result is checked: a note, so "no 設定讀不懂 is left" can be reached.
   if (old.length && text === undefined)
     bad('config.toml', '.claude/lint', `還是舊的版面（${listed}）：跑 /lint sync 搬進 config.toml 與 sets/，這些檔裡的規則沒有生效`)
   else if (old.length)
@@ -86,8 +57,6 @@ export function configFromFiles(
     converterName = 'toml'
     converter = toml
   }
-  // Relative to .claude/lint; may reach the project's own (`../../sgconfig.yml`): the config source checks it
-  // stays inside the project, which only it knows.
   let sgconfig = field('sgconfig').replace(/\\/g, '/').replace(/^\.\//, '')
   if (/^([A-Za-z]:)?\//.test(sgconfig)) {
     bad('config.toml', CONFIG, `[settings] sgconfig 要寫成相對 .claude/lint 的路徑（${sgconfig}），改用預設的 ${DEFAULTS.sgconfig}`)

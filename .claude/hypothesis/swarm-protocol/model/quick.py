@@ -9,7 +9,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 USAGE = "usage: python quick.py CONFIG.cfg MODULE.tla"
 
-
 def main():
     if len(sys.argv) != 3:
         print(USAGE)
@@ -38,7 +37,6 @@ def main():
     print("\n".join(x for x in out.splitlines() if x.startswith("Error:")))
     print(out[-4000:])
     return 1 if p.returncode in (12, 13) else 2
-
 
 if __name__ == "__main__":
     try:

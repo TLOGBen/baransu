@@ -1,45 +1,4 @@
 #!/usr/bin/env python3
-"""Verify a Traceable block decomposition diagram's data-block-* metadata.
-
-semantic-patterns.md § 8 requires every block to carry a stable, unique,
-non-blank data-block-id, a non-blank data-block-name, and (when present) a
-data-block-parent that resolves to another block's id in the same file, with
-no cycles in the parent chain -- the same "no orphan blocks, no cycles" shape
-Tree's own layout already assumes. Nothing in the SVG grammar enforces that
-on its own: a copy-pasted node keeps its sibling's id, a renamed block leaves
-its children pointing at an id that no longer exists, an empty id="" passes
-as a real identifier, and all of them render as an ordinary,
-unremarkable-looking diagram.
-
-This does not correlate a block's metadata against its drawn position or
-connector geometry -- see export-registry.md "What this never does". It is a
-metadata-only structural check, not a visual layout check, and it is
-independent of verify-geometry.py: that script catches a label mask clipped
-by a node painted after it, this one catches a block registry that does not
-cohere as a tree.
-
-Parsing goes through the stdlib html.parser.HTMLParser rather than a regex,
-so a block is recognized exactly when a browser would recognize its
-data-block-* attributes: unquoted values, whitespace around `=`, and
-case-insensitive attribute names all parse the same as their canonical form,
-a comment's contents are never scanned as live markup (HTMLParser routes
-`<!-- ... -->` to handle_comment, never to handle_starttag), and a repeated
-attribute name keeps its first value, matching how a browser resolves a
-duplicate attribute in one tag. A blank or boolean attribute (data-block-id
-present with no value at all) still counts as the attribute being present --
-with an empty string -- so it is reported as a blank id or blank name
-finding rather than silently making the whole block invisible to the scan.
-The prior regex scanner's quoted-`>` fix is superseded by this: a real regex
-tag matcher cannot separate "not yet closed" from "attribute value contains
-a literal `>`" for every valid quoting and spacing HTML allows, and each
-such gap was the same failure shape -- a real block silently vanishing from
-the scan, CI green as if the file had none.
-
-Usage:
-    python3 scripts/verify-block-registry.py --all
-    python3 scripts/verify-block-registry.py assets/diagram/example-x.html
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -48,11 +7,12 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+DESCRIPTION = 'Verify a Traceable block decomposition diagram\'s data-block-* metadata.\n\nsemantic-patterns.md § 8 requires every block to carry a stable, unique,\nnon-blank data-block-id, a non-blank data-block-name, and (when present) a\ndata-block-parent that resolves to another block\'s id in the same file, with\nno cycles in the parent chain -- the same "no orphan blocks, no cycles" shape\nTree\'s own layout already assumes. Nothing in the SVG grammar enforces that\non its own: a copy-pasted node keeps its sibling\'s id, a renamed block leaves\nits children pointing at an id that no longer exists, an empty id="" passes\nas a real identifier, and all of them render as an ordinary,\nunremarkable-looking diagram.\n\nThis does not correlate a block\'s metadata against its drawn position or\nconnector geometry -- see export-registry.md "What this never does". It is a\nmetadata-only structural check, not a visual layout check, and it is\nindependent of verify-geometry.py: that script catches a label mask clipped\nby a node painted after it, this one catches a block registry that does not\ncohere as a tree.\n\nParsing goes through the stdlib html.parser.HTMLParser rather than a regex,\nso a block is recognized exactly when a browser would recognize its\ndata-block-* attributes: unquoted values, whitespace around `=`, and\ncase-insensitive attribute names all parse the same as their canonical form,\na comment\'s contents are never scanned as live markup (HTMLParser routes\n`<!-- ... -->` to handle_comment, never to handle_starttag), and a repeated\nattribute name keeps its first value, matching how a browser resolves a\nduplicate attribute in one tag. A blank or boolean attribute (data-block-id\npresent with no value at all) still counts as the attribute being present --\nwith an empty string -- so it is reported as a blank id or blank name\nfinding rather than silently making the whole block invisible to the scan.\nThe prior regex scanner\'s quoted-`>` fix is superseded by this: a real regex\ntag matcher cannot separate "not yet closed" from "attribute value contains\na literal `>`" for every valid quoting and spacing HTML allows, and each\nsuch gap was the same failure shape -- a real block silently vanishing from\nthe scan, CI green as if the file had none.\n\nUsage:\n    python3 scripts/verify-block-registry.py --all\n    python3 scripts/verify-block-registry.py assets/diagram/example-x.html\n'
+
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSET_DIR = ROOT / "assets/diagram"
 
 DATA_BLOCK_PREFIX = "data-block-"
-
 
 @dataclass
 class Block:
@@ -61,23 +21,13 @@ class Block:
     name: str | None
     line: int
 
-
 class _BlockScanner(HTMLParser):
-    """Collect one Block per start tag carrying a data-block-id attribute.
-
-    HTMLParser already lowercases tag/attribute names, tolerates unquoted
-    values and whitespace around `=`, and never invokes handle_starttag for
-    tag-like text inside a comment or inside <script>/<style> raw text --
-    each of those is exactly a case the previous regex scanner mishandled.
-    """
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.blocks: list[Block] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        # A repeated attribute name keeps its first value, matching how a
-        # browser resolves a duplicate attribute within one start tag.
         seen: dict[str, str | None] = {}
         for name, value in attrs:
             seen.setdefault(name, value)
@@ -85,9 +35,6 @@ class _BlockScanner(HTMLParser):
         block_attrs: dict[str, str] = {}
         for name, value in seen.items():
             if name.startswith(DATA_BLOCK_PREFIX):
-                # A present-but-valueless (boolean) attribute is a blank
-                # value, not an absent attribute -- data-block-id alone
-                # must still register as a block with a blank id.
                 block_attrs[name[len(DATA_BLOCK_PREFIX) :]] = value if value is not None else ""
 
         if "id" not in block_attrs:
@@ -101,13 +48,11 @@ class _BlockScanner(HTMLParser):
             )
         )
 
-
 def parse_blocks(source: str) -> list[Block]:
     scanner = _BlockScanner()
     scanner.feed(source)
     scanner.close()
     return scanner.blocks
-
 
 def find_blank_ids(path: Path, blocks: list[Block]) -> list[str]:
     findings: list[str] = []
@@ -117,7 +62,6 @@ def find_blank_ids(path: Path, blocks: list[Block]) -> list[str]:
                 f"{path.name}:{block.line}: block has a blank data-block-id"
             )
     return findings
-
 
 def find_duplicates(path: Path, blocks: list[Block]) -> list[str]:
     by_id: dict[str, list[Block]] = {}
@@ -133,7 +77,6 @@ def find_duplicates(path: Path, blocks: list[Block]) -> list[str]:
             )
     return findings
 
-
 def find_orphan_parents(path: Path, blocks: list[Block], known_ids: set[str]) -> list[str]:
     findings: list[str] = []
     for block in blocks:
@@ -144,7 +87,6 @@ def find_orphan_parents(path: Path, blocks: list[Block], known_ids: set[str]) ->
             )
     return findings
 
-
 def find_missing_names(path: Path, blocks: list[Block]) -> list[str]:
     findings: list[str] = []
     for block in blocks:
@@ -153,7 +95,6 @@ def find_missing_names(path: Path, blocks: list[Block]) -> list[str]:
                 f'{path.name}:{block.line}: block "{block.id}" has a missing or blank data-block-name'
             )
     return findings
-
 
 def find_cycles(path: Path, blocks: list[Block], known_ids: set[str]) -> list[str]:
     parent_of = {block.id: block.parent for block in blocks}
@@ -173,19 +114,16 @@ def find_cycles(path: Path, blocks: list[Block], known_ids: set[str]) -> list[st
                 break
             chain.append(current)
             if current not in known_ids:
-                break  # broken parent reference; already reported by find_orphan_parents
+                break
             current = parent_of.get(current)
     return findings
-
 
 def check(path: Path) -> list[str]:
     source = path.read_text(encoding="utf-8")
     blocks = parse_blocks(source)
     if not blocks:
-        return []  # not every diagram uses the pattern; that's legal
+        return []
 
-    # A blank id is never a resolvable target: a blank data-block-parent must
-    # report as unresolved, not quietly match a block whose id is also blank.
     known_ids = {block.id for block in blocks if block.id.strip()}
     findings: list[str] = []
     findings.extend(find_blank_ids(path, blocks))
@@ -195,15 +133,13 @@ def check(path: Path) -> list[str]:
     findings.extend(find_cycles(path, blocks, known_ids))
     return findings
 
-
 def targets(args: argparse.Namespace) -> list[Path]:
     if args.all:
         return sorted(ASSET_DIR.glob("*.html"))
     return [Path(p) for p in args.files]
 
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("files", nargs="*", help="HTML diagrams to check")
     parser.add_argument("--all", action="store_true", help="check every shipped asset")
     args = parser.parse_args()
@@ -223,7 +159,6 @@ def main() -> int:
         print(finding)
     print(f"Summary: {len(paths)} file(s) checked, {len(findings)} finding(s).")
     return 1 if findings else 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

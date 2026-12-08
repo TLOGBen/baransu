@@ -178,9 +178,6 @@ function pointBlocked(point, obstacles) {
   ));
 }
 
-// Prune only against the candidate segment, never the route's initial bounds:
-// a later detour can still encounter any obstacle in the complete inventory.
-// Keep epsilon-near bounds for the existing exact predicates to decide.
 function segmentBlocked(start, end, obstacles) {
   const minX = Math.min(start[0], end[0]);
   const maxX = Math.max(start[0], end[0]);
@@ -201,7 +198,6 @@ function segmentConflictsWithAvoided(start, end, avoidedSegments, minimumOverlap
   const minY = Math.min(start[1], end[1]);
   const maxY = Math.max(start[1], end[1]);
   return avoidedSegments.some((segment) => {
-    // A zero overlap threshold also rejects disjoint segments (0 >= 0).
     if (minimumOverlapPx > 0 && (maxX < Math.min(segment.start[0], segment.end[0]) - 0.0001
       || minX > Math.max(segment.start[0], segment.end[0]) + 0.0001
       || maxY < Math.min(segment.start[1], segment.end[1]) - 0.0001
@@ -297,18 +293,11 @@ export function shortestOrthogonalGridRoute({
   }
   const startStub = moveOutward(start, fromSide, endpointStubPx);
   const endStub = moveOutward(end, toSide, endpointStubPx);
-  // The graph may legally leave the initial endpoint bounds to find a clear
-  // corridor. Keep every bounded obstacle and occupied relationship visible
-  // to that search; filtering them against the initial box lets a detour walk
-  // straight through geometry that only becomes relevant after it leaves the
-  // box. The explicit obstacle/node budgets below keep this deterministic.
   const expanded = [...obstacles]
     .filter((rect) => rect && isFinitePoint(rect.x, rect.y, rect.width, rect.height))
     .map((rect) => expandedRect(rect, clearance));
   const relevantAvoidedSegments = [...avoidedSegments]
     .filter((segment) => segment?.start && segment?.end);
-  // Frame borders may be crossed perpendicularly but never borrowed as a
-  // corridor: the composition gate rejects any collinear run along them.
   const relevantBorderSegments = [...borderSegments]
     .filter((segment) => segment?.start && segment?.end);
   writeGridMetrics(metrics, {
@@ -356,30 +345,19 @@ export function shortestOrthogonalGridRoute({
     }
   }
   addBorderCoordinates(routeSeparationPx);
-  // Grid lines closer than a readable segment would let the search emit a
-  // micro jog between two obstacle edges; keep the endpoint stubs and coalesce
-  // the rest so every turn the route can take is at least one segment long.
   const coalesce = (values, keep, fillGaps) => {
     const sorted = values.sort((a, b) => a - b);
     if (!fillGaps) return sorted.filter((value, index) => (
       index === 0 || keep.has(value) || value - sorted[index - 1] >= minimumSegmentPx
     ));
-    // A dense chain of discarded coordinates can erase a usable corridor.
-    // Compare with the last retained line while reserving readable spacing
-    // around the endpoint lines that must be kept.
     return sorted.reduce((retained, value) => {
       if (keep.has(value) || ((!retained.length || value - retained.at(-1) >= minimumSegmentPx)
         && [...keep].every(endpoint => Math.abs(value - endpoint) >= minimumSegmentPx))) retained.push(value);
       return retained;
     }, []);
   };
-  // Keep accepted routes stable. A failed or caller-rejected search can use
-  // the denser coordinate set, within the same original node budget.
   let remainingGridNodes = maximumGridNodes;
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    // A pinned endpoint stub may land on a frame border. Nearby candidates
-    // closer than the minimum segment disappear during coalescing. Recovery
-    // adds a full-segment corridor without changing the attempt or node budget.
     if (attempt > 0 && routeSeparationPx < minimumSegmentPx) addBorderCoordinates(minimumSegmentPx);
     const orderedX = coalesce([...xs], new Set([startStub[0], endStub[0]]), attempt > 0);
     const orderedY = coalesce([...ys], new Set([startStub[1], endStub[1]]), attempt > 0);
@@ -443,11 +421,6 @@ export function shortestOrthogonalGridRoute({
     }
     writeGridMetrics(metrics, { graphEdgeCount: (metrics?.graphEdgeCount || 0) + graphEdgeCount });
 
-    // The search state carries the incoming direction so a turn can cost extra
-    // and a reversal is never taken: the pure shortest path hugs every obstacle
-    // corner with a staircase of short jogs, while a bend-penalised one takes
-    // the same corridor in a few long strokes. The first stub already leaves
-    // the endpoint along its side and the last one arrives along the end side.
     const directionOf = ([dx, dy]) => (dx > 0 ? 'R' : dx < 0 ? 'L' : dy > 0 ? 'D' : 'U');
     const opposite = { R: 'L', L: 'R', D: 'U', U: 'D' };
     const stateKey = (key, direction) => `${key}|${direction}`;
@@ -470,9 +443,7 @@ export function shortestOrthogonalGridRoute({
       visitedNodeCount += 1;
       const [currentNode, currentAxis] = current.split('|');
       if (currentNode === target) {
-        // The end stub is outside the graph: never reverse back onto it.
         if (currentAxis === opposite[targetAxis]) continue;
-        // Arriving on the wrong axis costs one final turn onto the end stub.
         const arrival = currentDistance + (currentAxis === targetAxis ? 0 : bendPenaltyPx);
         if (targetState == null || arrival < targetState.distance) {
           targetState = { key: current, distance: arrival };
@@ -571,10 +542,6 @@ function relationshipSubject(diagramType, relationCollection, relationIndex, rel
   };
 }
 
-/**
- * Reject conspicuous authored detours without penalizing routes whose length is
- * explained by opaque-node avoidance or a related shared outer corridor.
- */
 export function cleanRouteDetourProblems({
   relations,
   obstacles,

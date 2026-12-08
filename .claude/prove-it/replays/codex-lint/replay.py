@@ -21,10 +21,8 @@ MARK = re.compile(r"^([✖⚠⏸ℹ] [\w.-]+)：", re.M)
 SHELL = re.compile(r"^(\w+)\|(?:ps|sh)\|")
 FILES = {"A.java": "class A {}\n", "notes.txt": "notes\n", "PLAN.md": "# Plan\n", "keep/x.txt": "x\n", "tmp.txt": "tmp\n"}
 
-
 class Stale(Exception):
     pass
-
 
 def registered(hooks, event, tool):
     for group in hooks.get("hooks", {}).get(event, []):
@@ -38,7 +36,6 @@ def registered(hooks, event, tool):
                 raise Stale(f"hooks.json runs lint.mjs for {event} as {h.get('command')!r}, the replay expects {COMMAND!r}")
     return False
 
-
 def fill(v, names):
     if isinstance(v, str):
         for k, s in names.items():
@@ -50,7 +47,6 @@ def fill(v, names):
         return [fill(x, names) for x in v]
     return v
 
-
 def read_back(out):
     if not isinstance(out, dict):
         raise Stale(f"hook answered {out!r}, not one JSON object")
@@ -59,7 +55,6 @@ def read_back(out):
     decision = out.get("decision") or spec.get("permissionDecision") or ("context" if spec.get("additionalContext") else "none")
     return {"decision": decision, "codes": sorted(set(CODE.findall(text))), "marks": sorted(set(MARK.findall(text)))}
 
-
 def state_of(data, session, proj):
     lint = data / "lint"
     saved = json.loads((lint / f"{session}.json").read_text("utf-8"))
@@ -67,7 +62,6 @@ def state_of(data, session, proj):
     held = sorted(SHELL.sub(r"\1|<shell>|", h["key"].replace(p, "<P>").replace(p.lower(), "<P>")) for h in saved.get("lint", {}).get("held", []))
     return {"pending": len(saved.get("pending", {})), "held": held, "steps": saved.get("lint", {}).get("steps", {}),
             "locks": len(list(lint.glob("*.lock")))}
-
 
 def journey(spec, hooks, node, git):
     tmp = Path(tempfile.mkdtemp(prefix="codex-lint-replay-"))
@@ -126,7 +120,6 @@ def journey(spec, hooks, node, git):
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     node, git = shutil.which("node"), shutil.which("git")
@@ -159,7 +152,6 @@ def main():
         if not reds:
             print(f"ok {spec['id']}: {spec['promise']}")
     return 1 if failed else 0
-
 
 if __name__ == "__main__":
     try:

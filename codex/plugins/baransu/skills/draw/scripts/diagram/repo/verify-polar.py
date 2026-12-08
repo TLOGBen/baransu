@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Verify the machine-readable contract for quantitative polar diagrams."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -13,8 +11,7 @@ import sys
 from typing import Sequence
 from urllib.parse import urlsplit
 
-
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSET_DIR = ROOT / "skills" / "diagram-design" / "assets"
 DEFAULT_PATHS = (
     ASSET_DIR / "example-polar.html",
@@ -44,26 +41,6 @@ SAFE_HTML_STYLE_TARGETS = frozenset({
 CSS_RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
 CSS_COMBINATOR = re.compile(r"\s+|[>+~]")
 
-
-# Quoted CSS data is not a declaration: `--note: "a;transform:b"` moves nothing (#431).
-# A quote opens a string only where the browser tokenizes one, so a comment, an
-# unquoted url() (escapes included, so `url(a\)"b)` is one token; not a `url(` right
-# after a name character, `#`, `@` or a NUL (read as U+FFFD), as in `myurl(`, `#url(` or
-# `@url(`) and an escaped character are consumed first and kept as written. A string
-# that never closes on its line is kept as well - a line feed, carriage return or form
-# feed ends it - so the checker still fails closed on it, though its `/*` and `*/`
-# become spaces: they open and close no comment. Every other character of a string becomes a space and its newlines
-# stay, so each offset and line number still points into the CSS as written.
-# Only a string in a declaration is blanked. One the next `{` follows before any `;` or `}`
-# sits in a selector or an at-rule prelude, as does one in a statement that starts with
-# `@`; it is kept exactly as written, because selectors are matched against it. Inside
-# a url() every character but a name character becomes `_`. Comments are removed with
-# blank_comments_outside_strings, never a bare `/* ... */` regex, so a `/*` or `*/` in a
-# kept string opens and closes no comment.
-# CSS the browser may read differently comes back unblanked: a character reference
-# (decoded before CSS sees it inside <svg> and in every attribute value) or an escape
-# left outside a string (`u\72 l(` is `url(`). Its `/*` and `*/` become spaces, since
-# a string may hold them, so no comment remover can hide a declaration in it.
 CSS_STRING_RE = re.compile(
     r"""/\*.*?(?:\*/|\Z)|(?<![-#@\w\x00\x80-\U0010ffff])url\((?![ \t\n\r\f]*["'])(?:\\[\s\S]|[^)\\])*\)|\\[\s\S]"""
     r"""|(?P<string>"(?:\\[\s\S]|[^"\\\n\r\f])*"|'(?:\\[\s\S]|[^'\\\n\r\f])*')"""
@@ -71,19 +48,17 @@ CSS_STRING_RE = re.compile(
     re.DOTALL | re.IGNORECASE,
 )
 
-
 def blank_css_strings(css: str) -> str:
-    """CSS with the contents of every quoted string in a declaration blanked, same length and lines."""
     masked = CSS_STRING_RE.sub(lambda found: " " * len(found.group()), css)
 
     def blank(found):
         text = found.group()
         if text[0] in "/\\":
-            return text  # a comment or an escape
+            return text
         if found.group("bad") is not None:
             return text.replace("/*", "  ").replace("*/", "  ")
         if text[0] not in "\"'":
-            return text[:4] + re.sub(r"[^\w\n-]", "_", text[4:-1]) + ")"  # url()
+            return text[:4] + re.sub(r"[^\w\n-]", "_", text[4:-1]) + ")"
         after = re.compile(r"[{;}]").search(masked, found.end())
         start = max(masked.rfind(mark, 0, found.start()) for mark in "{;}") + 1
         if (after and after.group() == "{") or masked[start:found.start()].lstrip().startswith("@"):
@@ -95,24 +70,17 @@ def blank_css_strings(css: str) -> str:
         return css.replace("/*", "  ").replace("*/", "  ")
     return blanked
 
-
 def blank_comments_outside_strings(css: str) -> str:
-    """CSS with every comment the browser sees turned to spaces, newlines kept, same length.
-
-    A `/*` inside a string or a url() opens no comment, as in the CSS tokenizer.
-    """
     return CSS_STRING_RE.sub(
         lambda found: re.sub(r"[^\n]", " ", found.group()) if found.group().startswith("/*") else found.group(),
         css,
     )
-
 
 @dataclass
 class ValueLabel:
     attrs: dict[str, str]
     text: str
     hidden: bool
-
 
 @dataclass
 class Category:
@@ -123,7 +91,6 @@ class Category:
     rays: list[dict[str, str]]
     markers: list[dict[str, str]]
     value_labels: list[ValueLabel]
-
 
 @dataclass
 class Chart:
@@ -145,7 +112,6 @@ class Chart:
     inline_style_count: int
     class_attribute_count: int
 
-
 def _float(value: str | None) -> float:
     try:
         parsed = float(value) if value is not None else float("nan")
@@ -153,30 +119,25 @@ def _float(value: str | None) -> float:
         return float("nan")
     return parsed if isfinite(parsed) else float("nan")
 
-
 def _int(value: str | None) -> int:
     try:
         return int(value) if value is not None else -1
     except (TypeError, ValueError):
         return -1
 
-
 def _geometry_tolerance(radius: float | None) -> float:
     if radius is None or not isfinite(radius) or radius <= 0:
         return TOLERANCE
     return min(TOLERANCE, radius / 20)
-
 
 def _contains_geometry_css(css: str) -> bool:
     without_comments = blank_comments_outside_strings(blank_css_strings(css))
     without_strings = blank_comments_outside_strings(blank_css_strings(css))
     return "\\" in without_comments or CSS_GEOMETRY_PROPERTY.search(without_strings) is not None
 
-
 def _contains_stylesheet_loading(css: str) -> bool:
     without_comments = blank_comments_outside_strings(blank_css_strings(css))
     return CSS_STYLESHEET_LOADING.search(without_comments) is not None
-
 
 def _canonical_svg_layout(declarations: str) -> bool:
     parsed: dict[str, str] = {}
@@ -192,7 +153,6 @@ def _canonical_svg_layout(declarations: str) -> bool:
         parsed[key] = value.strip().casefold()
     return parsed == {"width": "100%", "min-width": "900px", "display": "block"}
 
-
 def _selector_can_target_chart(selector: str) -> bool:
     selector = selector.strip()
     if not selector or "[" in selector or "#" in selector or "\\" in selector:
@@ -204,7 +164,6 @@ def _selector_can_target_chart(selector: str) -> bool:
     if target.startswith("."):
         return False
     return target.casefold() not in SAFE_HTML_STYLE_TARGETS
-
 
 def _stylesheet_can_target_chart(css: str) -> bool:
     without_comments = blank_comments_outside_strings(blank_css_strings(css))
@@ -221,7 +180,6 @@ def _stylesheet_can_target_chart(css: str) -> bool:
                 return True
     return False
 
-
 def _allowed_stylesheet(href: str) -> bool:
     parsed = urlsplit(href.strip())
     return (
@@ -230,10 +188,7 @@ def _allowed_stylesheet(href: str) -> bool:
         and parsed.path == "/css2"
     )
 
-
 def _style_property(attrs: dict[str, str], property_name: str) -> str | None:
-    # The last declaration wins, except that an !important declaration beats
-    # any later normal one, as in the CSS cascade.
     result: str | None = None
     result_important = False
     for declaration in attrs.get("style", "").split(";"):
@@ -249,16 +204,13 @@ def _style_property(attrs: dict[str, str], property_name: str) -> str | None:
             result_important = result_important or important
     return result
 
-
 def _presentation_property(attrs: dict[str, str], property_name: str) -> str:
     style_value = _style_property(attrs, property_name)
     if style_value is not None:
         return style_value
     return attrs.get(property_name, "").strip().casefold()
 
-
 class PolarParser(HTMLParser):
-    """Capture charts and the geometry-bearing descendants of each category."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -450,13 +402,11 @@ class PolarParser(HTMLParser):
         if self._chart is not None:
             self.parse_findings.append("unterminated data-polar-chart element")
 
-
 def _parse(path: Path) -> PolarParser:
     parser = PolarParser()
     parser.feed(path.read_text(encoding="utf-8"))
     parser.close()
     return parser
-
 
 def _point(attrs: dict[str, str], x_key: str, y_key: str) -> tuple[float, float] | None:
     x = _float(attrs.get(x_key))
@@ -465,17 +415,12 @@ def _point(attrs: dict[str, str], x_key: str, y_key: str) -> tuple[float, float]
         return None
     return x, y
 
-
 def _opacity(value: str) -> float:
     if value.endswith("%"):
         return _float(value[:-1]) / 100
     return _float(value)
 
-
 def _stylesheet_can_hide_ancestors(css: str) -> bool:
-    # Without a CSS cascade engine, a hiding rule on an allowed HTML selector
-    # cannot prove readable labels. Reject the rule rather than guessing which
-    # ancestor or competing declaration wins; ordinary layout remains allowed.
     without_comments = blank_comments_outside_strings(blank_css_strings(css))
     for _, declarations in CSS_RULE.findall(without_comments):
         for declaration in declarations.split(";"):
@@ -484,12 +429,9 @@ def _stylesheet_can_hide_ancestors(css: str) -> bool:
                 return True
     return False
 
-
 def _visibility_state(
     attrs: dict[str, str], parent: tuple[bool, str]
 ) -> tuple[bool, str]:
-    # Display and group opacity suppress all descendants. Visibility is inherited
-    # but can be restored explicitly on a child, unlike those ancestor effects.
     suppressed, visibility = parent
     suppressed = suppressed or (
         "hidden" in attrs
@@ -504,9 +446,7 @@ def _visibility_state(
         visibility = "visible"
     return suppressed, visibility
 
-
 def check(path: Path) -> list[str]:
-    """Return all contract violations found in one HTML document."""
 
     parser = _parse(path)
     findings: list[str] = []
@@ -830,7 +770,6 @@ def check(path: Path) -> list[str]:
 
     return findings
 
-
 def _signature(path: Path) -> tuple[object, ...] | None:
     parser = _parse(path)
     if len(parser.charts) != 1:
@@ -863,9 +802,7 @@ def _signature(path: Path) -> tuple[object, ...] | None:
         ),
     )
 
-
 def _check_variants_with_paths(paths: Sequence[Path]) -> list[tuple[Path, str]]:
-    """Return variant findings while retaining the file that owns each finding."""
 
     findings: list[tuple[Path, str]] = []
     signatures: list[tuple[object, ...] | None] = []
@@ -881,12 +818,9 @@ def _check_variants_with_paths(paths: Sequence[Path]) -> list[tuple[Path, str]]:
         findings.append((paths[0], "variant data drift"))
     return findings
 
-
 def check_variants(paths: Sequence[Path]) -> list[str]:
-    """Check each variant and ensure all variants carry one shared dataset."""
 
     return [finding for _path, finding in _check_variants_with_paths(paths)]
-
 
 def main(argv: Sequence[str] | None = None) -> int:
     paths = [Path(argument) for argument in (argv if argv is not None else sys.argv[1:])]
@@ -900,7 +834,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     for path in paths:
         print(f"OK {path}")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

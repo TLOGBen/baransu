@@ -7,7 +7,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
-
 def lean():
     exe = shutil.which("lean")
     if not exe:
@@ -23,7 +22,6 @@ def lean():
     print(out[-4000:])
     broken = re.search(r"\.lean:\d+:\d+: error", out) or "sorry" in out
     return 1 if broken else 2
-
 
 def tlc():
     exe = shutil.which("tlc.cmd") or shutil.which("tlc")
@@ -47,11 +45,9 @@ def tlc():
     print(out[-4000:])
     return 1 if p.returncode in (12, 13) else 2
 
-
 def main():
     codes = [lean(), tlc()]
     return 1 if 1 in codes else 2 if 2 in codes else 0
-
 
 if __name__ == "__main__":
     try:

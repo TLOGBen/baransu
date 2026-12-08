@@ -1,28 +1,16 @@
-// Reading a shell command line: its segments, whether it writes files, what a delete would touch.
-// Pure except destructivePreview, which looks through the Runner port. Bodies came from 8.39's lint.ts (git show 58de798a:plugins/baransu/hooks/lint.ts).
-
 import { relTo } from './check'
 import type { Runner } from './ports'
 import type { PathRow } from './types'
 
 const GIT_WRITE = /\bgit\b[^|;&\n]*\b(commit|push)\b/
 
-/** The program a command's first word names, the one way every reader here compares it: `git.exe`, `GIT` and
- *  a subshell's `(git` all name `git`. Pure. */
 function program(word: string | undefined): string {
   return (word ?? '').replace(/^\(+/, '').toLowerCase().replace(/\.exe$/, '')
 }
 
-/**
- * The command with the text it feeds to a command taken out: a heredoc's body (`<<EOF`, `<<'EOF'`, `<<"EOF"`,
- * `<<-EOF`, `<< -EOF`, up to its closing line) and a PowerShell here-string (`@'` / `@"` ending its line, up to
- * `'@` / `"@` at a line start, left as `''`). That text is data, not commands; every reader of a command line
- * starts here. Pure.
- */
 export function withoutBodies(command: string): string {
   let out = ''
   let quote = ''
-  // Inside `(( … ))` / `$(( … ))`, `<<` is a shift (`1<<2`, `x <<= 1`), never a heredoc.
   let arith = 0
   const bodies: { end: string; tabs: boolean }[] = []
   for (let i = 0; i < command.length; i++) {
@@ -48,7 +36,6 @@ export function withoutBodies(command: string): string {
       out += taken
       i += taken.length - 1
     } else if (ch === '\n' && bodies.length) {
-      // Skip each pending body, in order, through its closing line.
       let j = i + 1
       for (const { end, tabs } of bodies.splice(0)) {
         while (j < command.length) {
@@ -65,8 +52,6 @@ export function withoutBodies(command: string): string {
   return out
 }
 
-/** Split on && || ; | and newlines outside quotes, so `node -e "…"` stays one command; heredoc and
- *  here-string bodies are not commands (withoutBodies). Pure. */
 export function segments(command: string): string[] {
   const text = withoutBodies(command)
   const out: string[] = []
@@ -90,24 +75,16 @@ export function segments(command: string): string[] {
   return out
 }
 
-/** A shell command that writes files counts as an edit: sed -i, tee, a redirect, Set-Content, git apply, patch. Pure. */
 export function writesFiles(command: string): boolean {
   const unquoted = withoutBodies(command).replace(/"[^"]*"|'[^']*'/g, '""')
   return /\bsed\s+(-[a-zA-Z]*i|--in-place)|\btee\b|\b(Set-Content|Add-Content|Out-File)\b|\bgit\s+apply\b|\bpatch\s/i.test(unquoted) ||
     /(^|[^0-9&>])>>?\s*(?!&|\/dev\/null|\$null\b|nul\b)[^\s|;&]/i.test(unquoted)
 }
 
-/**
- * True when a segment of the command runs `git [-C dir] [-c k=v] commit|push` (through sudo/env wrappers, a
- * shell keyword, `bash -c` / `pwsh -c`). Words that only mention git — a heredoc's text, a quoted argument
- * (`rg "git push"`), a comment — are not one (found 2026-11-03: a script's prose held both words). Pure.
- */
 export function isGitWrite(command: string): boolean {
   return gitWrites(command).length > 0
 }
 
-/** Which git writes a command runs — `commit`, `push`, or both — read the same way as isGitWrite: a word in
- *  a message (`git commit -m "push later"`) or a branch name (`git push origin commit-fix`) is neither. Pure. */
 export function gitWrites(command: string): ('commit' | 'push')[] {
   if (!GIT_WRITE.test(command)) return []
   const out = new Set<'commit' | 'push'>()
@@ -130,12 +107,6 @@ export function gitWrites(command: string): ('commit' | 'push')[] {
   return (['commit', 'push'] as const).filter(x => out.has(x))
 }
 
-/**
- * Where a `git push` sends what, read from its refspecs: `git push origin tmp:dev` sends tmp to dev, `git push
- * origin feature` sends feature to feature, `+HEAD:refs/heads/main` sends HEAD to main; a delete (`:old`) sends
- * nothing. null when the command names no refspec (`git push`, `git push origin`): the branch's upstream decides,
- * as git does. Flags are skipped. Pure.
- */
 export function pushRefs(command: string): { remote: string; src: string; dst: string }[] | null {
   const m = /\bgit(?:\s+-C\s+\S+)?\s+push\b([^\n|;&]*)/.exec(withoutBodies(command))
   if (!m) return null
@@ -152,19 +123,6 @@ export function pushRefs(command: string): { remote: string; src: string; dst: s
   return out
 }
 
-/**
- * The directory each `git commit` / `git push` in this command runs in, one entry per git write, in order:
- * `cwd`, moved by each `cd` / `pushd` / `Set-Location` / `Push-Location [-Path|-LiteralPath]` before it (a
- * `cd` inside `( … )` stays inside), then by that segment's `git -C <dir>`. Relative paths resolve against the
- * directory so far; Git Bash's `/c/…` reads as `C:/…`. An entry is null when the directory cannot be read
- * from the text (`~`, a variable, `cd -`, a bare `cd`, after `popd` / `Pop-Location`), or when the write runs
- * inside another shell (`bash -c "… git commit"`, `pwsh -c`, `cmd /c`): the caller says so instead of guessing.
- * This is the one judge of "does this command write with git" in a plain-folder workspace: a segment led by
- * `git` / `git.exe` (after shell keywords `do`, `then`, `else`, `{`, `!` and env assignments) is a write; a
- * mention inside another command's quotes (`rg "git push"`, `echo "… git commit"`) is not, and yields nothing.
- * Forward slashes, no trailing slash. Pure. A workspace's commit happens in one of its repos (`cd src/app &&
- * git commit`); its checks run in that repo.
- */
 export function commitDirs(command: string, cwd: string): (string | null)[] {
   let dir: string | null = cwd.replace(/\\/g, '/').replace(/\/+$/, '')
   const resolve = (from: string | null, to: string): string | null => {
@@ -192,17 +150,13 @@ export function commitDirs(command: string, cwd: string): (string | null)[] {
     const closes = (seg.match(/\)+\s*$/)?.[0].match(/\)/g) ?? []).length
     if (opens && depth === 0) outside = dir
     depth += opens
-    // Shell keywords before the command itself (`for …; do cd x`, `if …; then git commit`, `{ git push; }`).
     let w = bare(words(seg))
     while (w.length && /^(do|then|else|elif|\{|!)$/.test(w[0])) w = bare(w.slice(1))
     if (/^(cd|pushd|Set-Location|Push-Location|sl|chdir)$/i.test(w[0] ?? '')) {
-      // A bare `cd` goes home, which the text does not show: unknown, like ~.
       const to = target(w)
       dir = to === undefined ? null : resolve(dir, to)
     } else if (/^(popd|Pop-Location)$/i.test(w[0] ?? '')) dir = null
     if (program(w[0]) === 'git') {
-      // The subcommand is the first word after git's own options (-C <dir>, -c <k=v>, --flags):
-      // `git log --grep commit` is not a write.
       let here: string | null = dir
       let i = 1
       for (; i < w.length && w[i].startsWith('-'); i++) {
@@ -211,7 +165,6 @@ export function commitDirs(command: string, cwd: string): (string | null)[] {
       }
       if (w[i] === 'commit' || w[i] === 'push') dirs.push(here)
     } else if (['bash', 'sh', 'zsh', 'pwsh', 'powershell', 'cmd'].includes(program(w[0])) && /^(-c|-Command|\/c)$/i.test(w[1] ?? '') && GIT_WRITE.test(w.slice(2).join(' '))) {
-      // A git write inside another shell: its directory is that shell's business; say so.
       dirs.push(null)
     }
     depth = Math.max(0, depth - closes)
@@ -220,22 +173,17 @@ export function commitDirs(command: string, cwd: string): (string | null)[] {
   return dirs
 }
 
-// Words of one shell segment, quotes removed.
 function words(segment: string): string[] {
-  // A subshell's parentheses, `(cd x && rm y)`, are not part of the words.
   const plain = segment.replace(/^\s*\(+/, '').replace(/\)+\s*$/, '')
   return (plain.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map(w => w.replace(/^["']|["']$/g, ''))
 }
 
-// The words of a segment without a leading wrapper (sudo, env VAR=x, command, nohup, time, doas).
 function bare(w: string[]): string[] {
   let i = 0
   while (i < w.length && (/^(sudo|doas|command|nohup|time|env|npx|bunx|pnpx)$/i.test(w[i]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[i]))) i++
   return w.slice(i)
 }
 
-// The path a shell at `base` reaches with `p`: a Git Bash drive path (`/c/x`) is that drive's when the base is a
-// Windows path, `.` and `..` folded. A path led by ~ or a variable stays as written.
 function joinPath(base: string, p: string): string {
   if (/^[~$%]/.test(p)) return p
   let t = p.replace(/\\/g, '/')
@@ -248,18 +196,16 @@ function joinPath(base: string, p: string): string {
   return out.join('/') || '/'
 }
 
-// A segment's words without its redirections (`2>&1`, `> out.txt`, `2>/dev/null`): they name no argument.
 function noRedirects(w: string[]): string[] {
   const out: string[] = []
   for (let i = 0; i < w.length; i++) {
     const m = /^(\d*|&)(>>?|<)(.*)$/.exec(w[i])
     if (!m) out.push(w[i])
-    else if (m[3] === '') i++ // the target is the next word
+    else if (m[3] === '') i++
   }
   return out
 }
 
-/** One line of the delete preview: the sentence the model reads, and, for a path, the row the card draws. */
 export type PreviewLine = { text: string; row?: PathRow }
 
 type Described = { text: string; kind: PathRow['kind']; path: string; meta?: string; warn?: boolean }
@@ -276,13 +222,6 @@ async function describePath<H>(runner: Runner<H>, h: H, root: string, p: string)
 const rowOf = (verb: string, d: Described, to?: string): PathRow =>
   ({ verb, kind: d.kind, path: d.path, ...(to !== undefined ? { to } : {}), ...(d.meta ? { meta: d.meta } : {}), ...(d.warn ? { warn: true } : {}) })
 
-/**
- * lint-scope sketch: the root-relative paths a command deletes or moves away, for `actions = ["delete"]`
- * (Occurrence bash.deletes). Pure: the same reading as destructivePreview — cd inside the command, wrappers,
- * `( … )`, `bash -c` — for rm / rmdir / rd / del / Remove-Item / rimraf / mv's sources / git rm (not --cached).
- * What only a run can tell (find -delete, git clean, reset --hard, xargs rm) is not listed (format.md says so).
- * A path with ~ or a variable is kept as written. Paths outside the root are dropped. null: nothing destructive.
- */
 export function deletedPaths(command: string, cwd: string, root: string): string[] | null {
   const found = deletedAbsolute(command, cwd.replace(/\\/g, '/').replace(/\/$/, ''))
   if (!found.length) return null
@@ -300,15 +239,12 @@ export function deletedPaths(command: string, cwd: string, root: string): string
   return out.length ? out : null
 }
 
-/** Where git's subcommand sits in its words: after git's own options (`-C <dir>`, `-c <k=v>`, `--flags`). Pure. */
 function gitSubAt(w: readonly string[]): number {
   let i = 1
   for (; i < w.length && w[i].startsWith('-'); i++) if (w[i] === '-C' || w[i] === '-c') i++
   return i
 }
 
-/** The worktrees a command removes (`git worktree remove <path>`), as written, for `actions =
- *  ["worktree-remove"]`. Pure; sees through `bash -c` like deletedPaths. null: none. */
 export function removedWorktrees(command: string): string[] | null {
   const out: string[] = []
   for (const seg of segments(command)) {
@@ -348,18 +284,9 @@ function deletedAbsolute(command: string, cwd: string): string[] {
   return out
 }
 
-/**
- * The lines 「刪除 …」「搬移 … → …」「git clean 會刪：…」… a command would touch, read from `cwd` (the actor's
- * real directory), following a `cd` inside the same command, seeing through sudo/env/npx, `( … )` and
- * `bash -c` / `pwsh -c` / `cmd /c` (recursively). Empty: nothing destructive.
- * Paths are probed with runner.probe; `find`, `git clean -n`, `git status` … run with runner.run.
- * Runs twice: same answer for the same tree. Stops halfway: no effect, it only reads.
- */
 export async function destructivePreview<H>(runner: Runner<H>, h: H, root: string, command: string, cwd: string): Promise<PreviewLine[]> {
   const out: PreviewLine[] = []
   const say = (...texts: string[]) => out.push(...texts.map(text => ({ text })))
-  // Relative paths start from where the shell is; a `cd` earlier in the same command moves it. A git
-  // command runs where `git -C <dir>` puts it, from there.
   let base = cwd.replace(/\\/g, '/').replace(/\/$/, '')
   let gitDir = base
   const lines = async (argv: string[], max = 15) =>
@@ -373,10 +300,8 @@ export async function destructivePreview<H>(runner: Runner<H>, h: H, root: strin
     const args = w.slice(1).filter(a => !a.startsWith('-'))
     const script = ['bash', 'sh', 'zsh', 'pwsh', 'powershell'].includes(cmd) ? w[w.findIndex(x => /^-(c|command)$/i.test(x)) + 1] : cmd === 'cmd' ? w[w.findIndex(x => /^\/c$/i.test(x)) + 1] : undefined
     if (script && w.some(x => /^(-c|-command|\/c)$/i.test(x))) {
-      // A script handed to another shell: preview what it would run.
       out.push(...(await destructivePreview(runner, h, root, script, base)))
     } else if (cmd === 'find' && (w.includes('-delete') || w.some((x, i) => /^-(exec|execdir|ok)$/.test(x) && /^(rm|rmdir|del|remove-item|unlink|shred)$/i.test(w[i + 1] ?? '')))) {
-      // List what it would delete: the same search with its action replaced by -print.
       const action = w.findIndex(x => /^-(delete|exec|execdir|ok)$/.test(x))
       const r = await runner.run(h, ['find', ...w.slice(1, action), '-print'], { cwd: base, timeoutMs: 30000 })
       const hit = r.exitCode === 0 ? String(r.stdout).trim().split(/\r?\n/).filter(Boolean) : []
@@ -394,14 +319,12 @@ export async function destructivePreview<H>(runner: Runner<H>, h: H, root: strin
       const dest = await describe(at(args[args.length - 1]))
       for (const a of args.slice(0, -1)) {
         const src = await describe(at(a))
-        // Into a folder the source keeps its name; onto a file it replaces it. Either way an existing target is lost.
         const target = dest.kind === 'folder' ? (await runner.probe(h, at(`${args[args.length - 1]}/${a.replace(/\/+$/, '').split(/[\\/]/).pop()}`))).kind : dest.kind
         const lost = target === 'file'
         const row = rowOf('搬移', lost ? { ...src, meta: '已有同名檔，會蓋掉', warn: true } : src, dest.path)
         out.push({ text: `搬移 ${src.text} → ${dest.text}${lost ? '（已有同名檔，會蓋掉）' : ''}`, row })
       }
     } else if (cmd === 'git') {
-      // git's own options come before its subcommand; -C <dir> moves it.
       const i = gitSubAt(w)
       gitDir = w.slice(1, i).reduce((d, x, k, all) => (all[k - 1] === '-C' ? joinPath(d, x) : d), base)
       const sub = w[i]
@@ -430,8 +353,6 @@ export async function destructivePreview<H>(runner: Runner<H>, h: H, root: strin
         }
       } else if (sub === 'worktree' && rest[0] === 'remove') {
         for (const p of rest.slice(1).filter(a => !a.startsWith('-'))) {
-          // Only a worktree's own top describes the worktree: a folder git cannot read (missing, outside any repo)
-          // prints nothing, and a folder inside a repo answers `git -C` with the repo around it, so say which.
           const top = await lines(['git', '-C', p, 'rev-parse', '--show-toplevel', '--show-prefix'], 2)
           if (top.length !== 1) {
             say(`移除 worktree ${p}：git 沒有登記這個 worktree（${top.length === 0 ? '路徑不存在或不在任何 git repo 裡' : `它在 repo 裡的位置是 ${top[1].replace(/\/$/, '')}，不是 worktree 的根目錄`}）`)

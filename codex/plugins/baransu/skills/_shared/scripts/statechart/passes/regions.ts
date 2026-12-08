@@ -289,7 +289,7 @@ export function drawRegions(
     inside,
     quiet: m - sorted.length,
     colors: view.colors ?? {},
-    rules: view.rules ?? {}, // baransu
+    rules: view.rules ?? {},
     paths,
     loops,
   };

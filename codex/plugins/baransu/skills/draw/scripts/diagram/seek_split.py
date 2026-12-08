@@ -1,19 +1,4 @@
 #!/usr/bin/env python3
-"""seek_split.py — gate a seek-overlay diagram with the static self-check.
-
-    python3 scripts/diagram/seek_split.py my-diagram.seek.html [--out my-diagram.html]
-
-A seek-overlay diagram (see references/diagram/seek-overlay.md) is a complete
-static diagram plus one `<script data-seek-overlay>` block and one
-`[data-seek-controls]` element. self_check.py rightly refuses any script other
-than the canonical motion controller, so this tool strips exactly those two
-blocks, writes the static twin, and runs self_check.py on it. The twin is what
-a no-JS reader, print, reduced motion, and the SVG/PNG export see; if it fails,
-the overlay was leaning on JavaScript for meaning.
-
-Exit codes: 0 twin written and self_check passed · 1 self_check failed ·
-2 usage or the file carries no overlay / more than one overlay.
-"""
 from __future__ import annotations
 
 import argparse
@@ -22,13 +7,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+DESCRIPTION = 'seek_split.py — gate a seek-overlay diagram with the static self-check.\n\n    python3 scripts/diagram/seek_split.py my-diagram.seek.html [--out my-diagram.html]\n\nA seek-overlay diagram (see references/diagram/seek-overlay.md) is a complete\nstatic diagram plus one `<script data-seek-overlay>` block and one\n`[data-seek-controls]` element. self_check.py rightly refuses any script other\nthan the canonical motion controller, so this tool strips exactly those two\nblocks, writes the static twin, and runs self_check.py on it. The twin is what\na no-JS reader, print, reduced motion, and the SVG/PNG export see; if it fails,\nthe overlay was leaning on JavaScript for meaning.\n\nExit codes: 0 twin written and self_check passed · 1 self_check failed ·\n2 usage or the file carries no overlay / more than one overlay.\n'
+
 HERE = Path(__file__).resolve().parent
 SCRIPT_RE = re.compile(r"\s*<script\b[^>]*\bdata-seek-overlay\b[^>]*>.*?</script>", re.S)
 CONTROLS_RE = re.compile(r"\s*<div\b[^>]*\bdata-seek-controls\b[^>]*>.*?</div>", re.S)
 
-
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("seek_html")
     ap.add_argument("--out", help="static twin path (default: strip .seek from the name, or add .static)")
     a = ap.parse_args()
@@ -52,7 +38,6 @@ def main() -> int:
     print(f"static twin → {out}")
     r = subprocess.run([sys.executable, str(HERE / "self_check.py"), str(out)])
     return 0 if r.returncode == 0 else 1
-
 
 if __name__ == "__main__":
     for _stream in (sys.stdout, sys.stderr):

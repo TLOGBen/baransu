@@ -1,7 +1,3 @@
-"""Verdicts for the verification-methods hypothesis, computed from corpus.csv and tests.csv (criteria.md).
-
-Usage: uv run check.py            (prints the tables and verdicts; exit 1 when R1 is broken on the plain reading)
-"""
 import csv
 import sys
 from collections import Counter
@@ -9,11 +5,9 @@ from pathlib import Path
 
 HERE = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent
 
-
 def rows(name):
     with open(HERE / name, encoding="utf-8-sig", newline="") as f:
         return [r for r in csv.DictReader(f) if r["id"].strip() and not r["id"].startswith("#")]
-
 
 def main():
     corpus = rows("corpus.csv")
@@ -45,7 +39,6 @@ def main():
     print("tests:", dict(c), f" regression share {share:.0%} of {counted}")
     print("B holds" if counted and share < 0.5 else "B not shown")
     return 1 if plain else 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

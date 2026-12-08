@@ -30,9 +30,6 @@ export function minimumReadableSourceTextPx(
   return minimumProjectedPx / Math.min(1, diagramWidth / viewBoxWidth);
 }
 
-// This is deliberately separate from the legacy 930px projection. Architecture
-// boundary convergence depends on that legacy default, while only a recognized
-// v2 wide Reader may use this declared-width proof.
 export function declaredWideReadabilityBudget({
   viewBoxWidth,
   viewBoxHeight,
@@ -81,17 +78,8 @@ export function declaredWideReadabilityBudget({
   };
 }
 
-// Vertical chrome that always stacks with the SVG at the 1440x900 desktop
-// viewport, measured from the delivered Viewer with the shortest one-line
-// header and no cards: body padding 12, header 39, diagram padding/border 75.
-// Cards are excluded so the prediction stays a lower bound.
 export const DESKTOP_FIXED_VERTICAL_CHROME_PX = Object.freeze({ body: 12, header: 39, diagram: 75 });
 
-// A canvas the Reader can neither narrow (viewBox ratio below the wide
-// threshold) nor scroll readably (no automatic Reader fit) renders at the full
-// reader width, so its page height is a function of the viewBox alone. Returns
-// null when the Reader has a way to fit the page; otherwise the certain
-// overflow at 1440x900 before any cards are counted.
 export function predictedFixedWidthOverflow({
   viewBoxWidth,
   viewBoxHeight,

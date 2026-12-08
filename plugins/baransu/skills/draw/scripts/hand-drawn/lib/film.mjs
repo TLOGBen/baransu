@@ -1,23 +1,9 @@
-// film.mjs — the harness. A film is a pure function frame(ctx, t, i) -> pixels; this file renders it,
-// previews it and checks it. Same command line for every film:
-//
-//   node film.mjs render                    stage -> encode -> publish out/<name>.mp4 (+ render.json)
-//   node film.mjs sheet 0,1.2,3.5           one tile per time            -> out/sheet.png
-//   node film.mjs strip 5.2 12              12 consecutive frames from 5.2s (fast actions, contacts)
-//   node film.mjs verify                    same frame rendered in and out of order must be identical
-//
-//   import { run, exposure } from "./lib/film.mjs";
-//   run({ name: "wm", W: 1080, H: 1080, fps: 24, dur: 10.5, setup(ctx) {...}, frame(ctx, t, i) {...} });
 import { createCanvas } from "./core.mjs";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 
-// Exposure: which moment the DRAWINGS show at time t. On ones = every frame, on twos = each drawing
-// held two frames (the classic hand-drawn cadence), hold = frozen. Camera and root motion can stay on
-// ones while the drawing steps on twos: pass exposure(t) only to the drawing code.
-//   const drawT = exposure(t, [{ at: 0, on: 2 }, { at: 4.5, on: 1 }, { at: 8, hold: true }], 24);
 export function exposure(t, track, fps) {
   let cur = track[0]; for (const e of track) if (t >= e.at) cur = e;
   if (cur.hold) return cur.at;
@@ -35,7 +21,6 @@ export async function run(F) {
   const draw = (t, i) => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
     if (!F.alpha) { ctx.fillStyle = F.background || "#F3EEDD"; ctx.fillRect(0, 0, W, H); } else ctx.clearRect(0, 0, W, H);
     F.frame(ctx, t, i, state); ctx.restore(); };
-  // motion blur by temporal supersampling, only where a film asks for it (fast flights)
   const acc = F.blur ? new Float64Array(W * H * 4) : null;
   const pixels = (i) => {
     const t = i / fps, S = F.blur ? F.blur(t) || 1 : 1;
@@ -65,7 +50,6 @@ export async function run(F) {
     if (bad.length) { console.error("NOT deterministic at frames", bad.join(", "), "- something depends on render order (state kept between frames, Math.random, Date)"); process.exit(1); }
     console.log("ok: frames", pick.join(", "), "identical in and out of order"); return; }
 
-  // render: stage, encode, then publish; a failed encode never replaces a good file
   const stage = path.join(out, ".staging"); fs.mkdirSync(stage, { recursive: true });
   const name = F.name || "film", t0 = Date.now();
   const base = ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${W}x${H}`, "-r", String(fps), "-i", "-"];

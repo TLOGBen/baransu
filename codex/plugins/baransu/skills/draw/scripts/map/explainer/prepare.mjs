@@ -47,7 +47,6 @@ export async function prepareExplainer(sourceText, options = {}) {
 }
 export function assertPreparedDependencies(bundle) {
   for (const dependency of bundle.dependencies || []) {
-    // Repository excerpts were read from the pinned Git object, never the mutable checkout.
     if (dependency.kind === 'repository' || dependency.inline || dependency.retained) {
       if (typeof dependency.contentBase64 === 'string') {
         const frozen = identity(Buffer.from(dependency.contentBase64, 'base64'));

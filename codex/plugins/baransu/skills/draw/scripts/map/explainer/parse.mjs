@@ -11,13 +11,8 @@ const rowLabel = value => {
   return match ? {label:match[1].trim(),id:match[2]} : {label:value};
 };
 
-/** Restricted author syntax; canonical JSON uses the same model and source locations.
- * Failures return document:null and repairable diagnostics; no partial document is delivered.
- * Source-map start/end values are offsets in the original JS string, not byte offsets.
- */
 export function parseExplainer(sourceText, { inputPath, output } = {}) {
   if (typeof sourceText !== 'string') throw new TypeError('Explainer input must be a string');
-  // The CLI owns the destination directory. Authored meta.output stays portable.
   if (typeof output === 'string') output = output.split(/[\\/]/u).at(-1);
   const sourceMap = Object.create(null);
   const diagnostics = [];
@@ -47,8 +42,6 @@ export function parseExplainer(sourceText, { inputPath, output } = {}) {
   if (format === 'json') {
     try {
       document = JSON.parse(sourceText);
-      // Scan the already parsed JSON to preserve exact nested value locations and detect
-      // duplicate keys, which JSON.parse silently overwrites. No eval or JSON rewriting.
       let pos = 0;
       const skip = () => { while (/\s/u.test(sourceText[pos] || '') && pos < sourceText.length) pos++; };
       const stringEnd = () => { const start = pos++; while (pos < sourceText.length) { const c = sourceText[pos++]; if (c === '\\') pos++; else if (c === '"') break; } return JSON.parse(sourceText.slice(start,pos)); };
@@ -90,8 +83,6 @@ export function parseExplainer(sourceText, { inputPath, output } = {}) {
     }
     function addBlock(block, at, until, rows = []) {
       if (!panel) { fail(at + 1,block.type,'Blocks must follow a question panel heading.','## What should I know?'); return; }
-      // A block named after its own panel points at the same place; keep both reachable instead of failing.
-      // Diagrams keep their ID because node and route links name it.
       if (block.id && block.id === panel.id && block.type !== 'diagram') block.id = `${panel.id}-${block.type}`;
       block.id ||= stable(block.type,`${panel.id}\0${JSON.stringify(block)}`);
       if (block.type === 'comparison') for (const row of block.rows) row.id ||= stable('row', `${block.id}\0${row.label}`);
@@ -163,9 +154,7 @@ export function parseExplainer(sourceText, { inputPath, output } = {}) {
         const end=starts[cursor] ?? sourceText.length;
         literal=sourceText.slice(starts[begin] ?? sourceText.length,end).replace(/\r?\n$/u,''); if (cursor<lines.length) cursor++;
       } else {
-        // A directive row never starts with an empty cell; "|| id |" is a line-number prefix copied from a file viewer.
         while (cursor<lines.length && lines[cursor].trim() && !/^(?:#{1,2}\s|@)/u.test(lines[cursor].trim())) { rows.push({cells:cells(lines[cursor].replace(/^(\s*)\|\|(?=\s)/u,'$1|'),cursor),line:cursor}); cursor++; }
-        // A callout with no rows takes the plain paragraph that follows it as its text.
         if (type==='callout' && !rows.length && a.text===undefined) {
           let next=cursor; while (next<lines.length && !lines[next].trim()) next++;
           const paragraph=[]; while (next<lines.length && lines[next].trim() && !/^(?:#{1,2}\s|@|\||[-*+]\s|\d+\.\s|```|~~~)/u.test(lines[next].trim())) { paragraph.push({cells:[lines[next].trim()],line:next}); next++; }
@@ -203,7 +192,6 @@ export function parseExplainer(sourceText, { inputPath, output } = {}) {
           if(a.source!==undefined)block.source=a.source;
           if(a.spec!==undefined) { try{block.spec=JSON.parse(a.spec);}catch{fail(at+1,type,'Inline diagram spec must be valid JSON.','@diagram sequence spec=\'{"schema_version":1,...}\'');} }
           if(rows.length&&(a.spec!==undefined||a.source!==undefined))fail(at+1,type,'Choose shorthand rows, spec or source, not several.','@diagram sequence source=cache.sequence.json');
-          // A "source:<id>" cell ties that row's node to a declared source; the reader shows it on hover.
           for(const r of rows){const index=r.cells.findIndex(cell=>/^source:[A-Za-z][\w-]*$/u.test(cell));if(index<0)continue;const node=r.cells[0].replace(/^(?:actor|entity)\s+/u,'').trim();if(index>0&&!r.cells[0].includes('>'))(block.nodeSources||={})[node]=r.cells[index].slice(7);r.cells=r.cells.filter((_,i)=>i!==index);}
           if(rows.length&&a.spec===undefined&&a.source===undefined)try{block.spec=compileExplainerDiagram(block.diagramType,rows.map(r=>({cells:r.cells,line:r.line+1})),{id:a.id||stable('diagram',`${panel?.id}\0${JSON.stringify(rows.map(r=>r.cells))}`),title:a.title||panel?.title||document.meta.title,line:at+1,quality:document.meta.quality_profile});}catch(error){const found=error.archifyDiagnostics||error.diagnostics;if(found?.length)diagnostics.push(...found);else fail(at+1,type,'The diagram shorthand could not compile.','@diagram sequence source=cache.sequence.json');}
           if(a.changes!==undefined)block.changes=csv(a.changes).map(value=>{const [target,change]=value.split(':');return{target,change};});break;
@@ -223,9 +211,7 @@ export function parseExplainer(sourceText, { inputPath, output } = {}) {
       }
     }
     function assessment(text) {
-      // Citations may follow the assessment; they stay with the cell text.
       const match = text.match(/^(.*?)\s*\{(good|caution|bad)(?::([^}]+))?\}((?:\s*\[[^\]]*\]\([^)\s]*\))*)\s*$/u);
-      // A cell holding only a badge ({bad:Drop}) shows the badge; its label doubles as the cell text.
       return match?{text:`${match[1].trim()}${match[4].trim()}`||match[3]?.trim()||'',assessment:match[2],...(match[3]?{verdict:match[3].trim()}:{})}:{text};
     }
     while(cursor<lines.length) {

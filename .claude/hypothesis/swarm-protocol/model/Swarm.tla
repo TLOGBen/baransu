@@ -1,38 +1,17 @@
 ------------------------------- MODULE Swarm -------------------------------
-(* The /swarm protocol: one lead (the queen), several workers (bees), the  *)
-(* user. Source: plugins/baransu/skills/swarm/SKILL.md (The board, The   *)
-(* loop, What a bee gets and gives back, When something goes wrong) and   *)
-(* the design decisions in ../README.md.                                  *)
-(*                                                                         *)
-(* Interaction mechanism modelled here:                                    *)
-(*  - A worker ends its turn with a durable report file (ev / noev /       *)
-(*    blockedLead / blockedUser / envFail) or vanishes with none; the host *)
-(*    tells the lead a background worker ended (wstate = "ended").         *)
-(*  - Only the lead moves board fields. The lead holds nothing in memory:  *)
-(*    every step reads the board, the report files and worker liveness,    *)
-(*    so a compaction (Compact) loses nothing.                             *)
-(*  - A question for the lead is answered and the same worker resumed; a   *)
-(*    question for the user is shown to the user, the task waits, the     *)
-(*    rest keep running; on the answer the worker is resumed.              *)
-(*  - An environment failure is fixed by the lead and written as a lint    *)
-(*    check, the worker resumed, no attempt spent; a second one on the     *)
-(*    same task counts as a failed attempt.                                *)
-(*  - A vanished worker is resumed once to report (reading A3); a second   *)
-(*    block in one attempt, or a second vanish, fails the attempt: the     *)
-(*    task goes to a fresh worker, at most MaxAttempt attempts, then gap.  *)
 EXTENDS SwarmRules
 
-CONSTANT LateTasks   \* tasks the user adds mid-run
-CONSTANT Variant     \* "none" for the protocol; any other value breaks one rule on purpose
+CONSTANT LateTasks
+CONSTANT Variant
 V(name) == Variant = name
 
 VARIABLES
-    answered,   \* task -> the user answered its question
-    resumed,    \* task -> the vanished worker was already resumed once (this attempt)
-    blocks,     \* task -> blocks raised in this attempt
-    envFixed,   \* task -> an environment failure was already fixed (lint check written)
-    jobUsed,    \* worker -> started its one background job in this run
-    compacted   \* number of lead compactions so far (bounded)
+    answered,
+    resumed,
+    blocks,
+    envFixed,
+    jobUsed,
+    compacted
 
 vars == <<board, attempt, awaiting, owner, report, jobsAt, wstate, asked, waitFor, who,
           answered, resumed, blocks, envFixed, jobUsed, compacted>>
@@ -61,7 +40,6 @@ Init ==
     /\ jobUsed = [w \in Workers |-> FALSE]
     /\ compacted = 0
 
-\* ---------------------------------------------------------------- lead ---
 FailAttempt(t) ==
     /\ board' = [board EXCEPT ![t] = IF attempt[t] < MaxAttempt \/ V("noCap") THEN "ready" ELSE "gap"]
     /\ owner' = [owner EXCEPT ![t] = None]
@@ -99,7 +77,6 @@ Start(t, w) ==
     /\ board[t] = "ready"
     /\ attempt[t] < MaxAttempt \/ V("noCap")
     /\ Free(w)
-    \* broken variant: start the next wave only once every seat is free
     /\ V("waves") => \A x \in Workers : Free(x)
     /\ PathsFree(t)
     /\ board' = [board EXCEPT ![t] = "running"]
@@ -115,8 +92,6 @@ Start(t, w) ==
     /\ who' = "lead"
     /\ UNCHANGED <<awaiting, asked, answered, envFixed, compacted>>
 
-\* A ready task that cannot start because a held task owns one of its paths
-\* is written on the board as waiting for that task.
 Holder(t) == CHOOSE u \in Tasks : Held(u) /\ PathsOf[t] \cap PathsOf[u] # {}
 MarkPathWait(t) ==
     /\ ~V("noPathWait")
@@ -128,7 +103,6 @@ MarkPathWait(t) ==
     /\ UNCHANGED <<board, attempt, awaiting, owner, report, jobsAt, wstate, asked,
                    answered, resumed, blocks, envFixed, jobUsed, compacted>>
 
-\* The lead takes a worker's end onto the board, from the report file.
 Take(t) ==
     /\ board[t] = "running"
     /\ owner[t] # None
@@ -181,8 +155,6 @@ Retry(t) ==
     /\ UNCHANGED <<waitFor, attempt, report, jobsAt, wstate, asked,
                    answered, resumed, blocks, envFixed, jobUsed, compacted>>
 
-\* A blocked task's worker has ended and holds no seat; resuming it takes a
-\* free seat w (the same agent, continued, in a seat that is free now).
 ResumeOn(t, w) ==
     /\ Free(w)
     /\ owner' = [owner EXCEPT ![t] = w]
@@ -222,20 +194,16 @@ ResumeAfterUser(t, w) ==
     /\ who' = "lead"
     /\ UNCHANGED <<waitFor, attempt, jobsAt, resumed, blocks, envFixed, compacted>>
 
-\* The lead's context is compacted; it keeps nothing outside the board,
-\* the report files and worker liveness, so nothing changes.
 Compact ==
     /\ compacted < 1
     /\ compacted' = compacted + 1
     /\ who' = "host"
-    \* broken variant: a report that lived only in the lead's context is gone
     /\ report' = IF V("volatileReport")
                  THEN [t \in Tasks |-> IF board[t] = "running" THEN "none" ELSE report[t]]
                  ELSE report
     /\ UNCHANGED <<waitFor, board, attempt, awaiting, owner, jobsAt, wstate, asked,
                    answered, resumed, blocks, envFixed, jobUsed>>
 
-\* -------------------------------------------------------------- workers ---
 TaskOf(w) == CHOOSE t \in Tasks : owner[t] = w /\ board[t] = "running"
 Busy(w) == \E t \in Tasks : owner[t] = w /\ board[t] = "running"
 
@@ -255,7 +223,6 @@ JobDone(w) ==
     /\ UNCHANGED <<waitFor, board, attempt, awaiting, owner, report, jobsAt, asked,
                    answered, resumed, blocks, envFixed, jobUsed, compacted>>
 
-\* A worker reports only when no job it started is still running.
 Report(w, r) ==
     /\ wstate[w] = "working" \/ (V("reportDuringJob") /\ wstate[w] = "jobs")
     /\ Busy(w)
@@ -263,13 +230,11 @@ Report(w, r) ==
     /\ jobsAt' = [jobsAt EXCEPT ![TaskOf(w)] = (wstate[w] = "jobs")]
     /\ wstate' = [wstate EXCEPT ![w] = "ended"]
     /\ who' = "worker"
-    \* broken variant: the worker moves its own task on the board
     /\ board' = IF V("workerWrites") /\ r \in {"ev", "noev"}
                 THEN [board EXCEPT ![TaskOf(w)] = "reported"] ELSE board
     /\ UNCHANGED <<waitFor, attempt, awaiting, owner, asked,
                    answered, resumed, blocks, envFixed, jobUsed, compacted>>
 
-\* A worker's turn ends with no report (stopped early, crashed).
 Vanish(w) ==
     /\ wstate[w] \in {"working", "jobs"}
     /\ Busy(w)
@@ -278,7 +243,6 @@ Vanish(w) ==
     /\ UNCHANGED <<waitFor, board, attempt, awaiting, owner, report, jobsAt, asked,
                    answered, resumed, blocks, envFixed, jobUsed, compacted>>
 
-\* ----------------------------------------------------------------- user ---
 Answer(t) ==
     /\ asked[t]
     /\ ~answered[t]
@@ -295,13 +259,10 @@ LeadStep(t) == \/ AddTask(t) \/ Promote(t) \/ Cascade(t) \/ Take(t) \/ Verify(t)
                \/ \E w \in Workers : Start(t, w)
 WorkerStep(w) == \/ StartJob(w) \/ JobDone(w) \/ Vanish(w) \/ \E r \in Reports : Report(w, r)
 
-\* The lead and the workers; the user is not part of it, nor is a compaction.
 SysNext == (\E t \in Tasks : LeadStep(t)) \/ (\E w \in Workers : WorkerStep(w))
 
 Done == Finished /\ UNCHANGED vars
 
-\* The queen ends her turn and waits for the next event (a bee ending, the
-\* user answering). She does so only when she has no step of her own.
 QueenWait ==
     /\ ~Finished
     /\ ~(\E t \in Tasks : ENABLED LeadStep(t))
@@ -311,8 +272,6 @@ QueenWait ==
 
 Next == SysNext \/ Compact \/ (\E t \in Tasks : Answer(t)) \/ QueenWait \/ Done
 
-\* AddTask is the user's request reaching the lead; it is fair only once the
-\* user made it, which the model treats as some time during the run.
 Fair == /\ \A t \in Tasks : WF_vars(LeadStep(t))
         /\ \A w \in Workers : WF_vars(WorkerStep(w))
 
@@ -321,5 +280,4 @@ SpecAnswer == Spec /\ \A t \in Tasks : WF_vars(Answer(t))
 
 R5 == R5Body(ENABLED SysNext)
 
-\* Liveness over a task's own progress: a working worker eventually ends.
 =============================================================================

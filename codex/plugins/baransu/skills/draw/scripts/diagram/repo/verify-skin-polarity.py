@@ -1,74 +1,4 @@
 #!/usr/bin/env python3
-"""Verify a legend's tone claim against the ramp the file actually draws.
-
-Tone in this system is an `ink` opacity ramp, and `ink` is a *role*, not a
-color: it resolves to #2d3142 on light paper and #f5f5f5 on dark. One ramp,
-painted from one set of opacities, therefore composites **darker** as it
-strengthens in the light skin and **lighter** in the dark one. A legend key that
-names the ramp by lightness is consequently true in one variant and a lie in its
-sibling - and both render perfectly, so nothing but a reader catches it.
-
-That is exactly how `Other continents - darker is larger` shipped on
-`example-treemap-dark.html`, whose ramp is white ink at 0.14 down to 0.04 over
-#2d3142 paper: larger cells are *lighter* there. `lint-skin.py` reads colors,
-`verify-geometry.py` reads coordinates, `verify-treemap.py` reads areas against
-labels. None of them reads a claim against a ramp.
-
-THE INVARIANT
-
-A visible string asserting a direction of tone must agree with the ramp it
-describes, measured on that file's own paper. Three steps:
-
-1. RAMP - translucent rgb()/rgba() or hex fills that share one ink triple and each
-   carry a rank attribute (`data-share` / `data-value` / `data-size`). Sorted by
-   rank, their opacities must move strictly one way. The accent cell drops out
-   for free: it is painted in a different ink triple, so it never joins the
-   group.
-2. POLARITY - each opacity is composited over the file's resolved paper and
-   measured twice, because a claim can be about either axis and only one of them
-   flips with the skin:
-     - LUMINANCE (`darker`, `paler`) - WCAG relative luminance of the composite.
-       Skin-dependent. This is the axis the shipped defect was on.
-     - CONTRAST (`stronger`, `fainter`) - contrast ratio of the composite
-       against the paper. Skin-invariant, because it measures ink against its
-       own ground rather than against absolute white.
-3. CLAIM - a tone word bound to a magnitude word (`darker is larger`, `paler
-   means smaller`) is read out of rendered copy and checked against the measured
-   direction on its own axis.
-
-WHY THE CONTRAST AXIS IS MEASURED TOO
-
-Inverting the word for the dark variant is the wrong fix: it swaps one
-skin-specific string for another and leaves the variants free to drift apart
-again. Naming the ramp by contrast (`stronger contrast is larger`) is checked
-against opacity, which does not flip when the skin does - so one sentence ships
-in all three variants and stays true. The gate verifies that phrasing rather
-than merely tolerating it.
-
-FAIL-CLOSED
-
-A file with no tone claim asserts nothing and passes. A file that *makes* a
-claim it cannot substantiate - no resolvable paper, fewer than three
-rank-bearing ramp members, a rank or opacity order that is not strictly
-monotonic, or an axis whose direction measures flat - is a finding, not a pass.
-An unverifiable claim is the state this defect shipped in.
-
-A claim the grammar cannot *parse* is unverifiable in exactly the same way, so
-it fails too. A tone word sitting within six words of a magnitude word is read
-as a directional claim; if no supported sentence form binds it, the file is
-reported rather than passed. Without that backstop the gate would be widest
-open precisely where an author phrased the claim in their own words - and the
-narrower the grammar, the quieter the hole. Widening the vocabulary alone
-cannot fix this: there is always one more phrasing, and every one of them would
-have been silently exempt.
-
-Usage:
-    python3 scripts/verify-skin-polarity.py --all
-    python3 scripts/verify-skin-polarity.py assets/diagram/example-treemap-dark.html
-
-Exit: 0 clean, 1 findings, 2 usage.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -78,12 +8,9 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSET_DIR = ROOT / "assets/diagram"
 
-# Rank sources, most specific first. A ramp member must carry one of these; the
-# legend swatch that repeats the top of the ramp carries none, which is what
-# keeps a 16x10 key out of a ramp measured over 250x250 cells.
 RANK_ATTRS = ("data-share", "data-value", "data-size")
 
 ELEMENT_RE = re.compile(
@@ -99,12 +26,7 @@ HEX_RE = re.compile(
 )
 PAPER_VAR_RE = re.compile(r"--color-paper\s*:\s*(?P<value>[^;}]+)", re.IGNORECASE)
 
-# Copy a reader - or a screen reader - actually receives as a statement: rendered
-# SVG strings, the accessible description, and the editorial prose the full
-# variant wraps around the chart.
 COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
-# A complete inline comment must stay indivisible: its archived closing tags
-# cannot terminate the surrounding visible copy element.
 COPY_RE = re.compile(
     r"<!--.*?-->|<(?P<tag>text|desc|p|h1|h2|h3|h4|li|figcaption)\b[^>]*>(?P<body>(?:<!--.*?-->|(?!<!--).)*?)</(?P=tag)>",
     re.IGNORECASE | re.DOTALL,
@@ -114,11 +36,6 @@ TAG_RE = re.compile(r"<[^>]+>")
 LUMINANCE = "luminance"
 CONTRAST = "contrast"
 
-# Tone vocabulary, split by the axis each word actually names. The split is the
-# whole point: `darker` is a statement about lightness and inverts with the skin,
-# while `stronger` is a statement about ink against its own paper and does not.
-# Multi-word contrast phrases are listed first so `higher contrast` is not
-# consumed as the bare magnitude word `higher`.
 TONE_TERMS = (
     (r"(?:more|higher|greater|stronger) contrast", CONTRAST, +1),
     (r"(?:less|lower|weaker) contrast", CONTRAST, -1),
@@ -143,9 +60,6 @@ MAGNITUDE_TERMS = (
 )
 MAGNITUDE_ALT = "|".join(term[0] for term in MAGNITUDE_TERMS)
 
-# `X is Y` and its mirror `Y is X` assert the same relation, so both are read.
-# The optional intervening words let `darker means a larger share` bind without
-# letting the two halves drift into separate sentences.
 CONNECTOR = (
     r"(?:is|are|was|were|means?|equals?|indicates?|shows?|represents?|denotes?|"
     r"marks?|signals?|reads as|maps to|stands for|=|->|→)"
@@ -161,13 +75,6 @@ MIRROR_RE = re.compile(
     re.IGNORECASE,
 )
 
-# The backstop. Deliberately loose where the grammars above are strict: any tone
-# word within six words of a magnitude word reads as a directional claim to a
-# human, whether or not a supported sentence form binds it. Six words spans the
-# natural constructions ("the larger the cell, the darker it is") without
-# reaching across a sentence boundary into unrelated copy. Measured across every
-# shipped asset it flags nothing the strict grammars already bind, so it costs no
-# false positives and converts the silent gap into a finding.
 LOOSE_GAP = r"(?:\W+\w+){0,6}?\W+"
 LOOSE_CLAIM_RE = re.compile(
     r"\b(?:" + TONE_ALT + r")\b" + LOOSE_GAP + r"(?:" + MAGNITUDE_ALT + r")\b"
@@ -177,8 +84,6 @@ LOOSE_CLAIM_RE = re.compile(
 
 EXCERPT_CHARS = 76
 MIN_RAMP_MEMBERS = 3
-# Two composites this close read as one step; treating them as ordered would let
-# a flat ramp certify a direction it does not actually draw.
 LUMINANCE_EPSILON = 1e-4
 CONTRAST_EPSILON = 1e-3
 
@@ -189,9 +94,7 @@ DRAWN_AS = {
     (CONTRAST, -1): "weaker",
 }
 
-
 class Member:
-    """One rank-bearing translucent fill on the ramp."""
 
     __slots__ = ("rank", "alpha", "ink", "offset")
 
@@ -201,9 +104,7 @@ class Member:
         self.ink = ink
         self.offset = offset
 
-
 class Claim:
-    """A directional tone assertion found in rendered copy."""
 
     __slots__ = (
         "axis", "tone_dir", "magnitude_dir", "phrase", "copy", "offset", "span"
@@ -216,43 +117,24 @@ class Claim:
         self.phrase = phrase
         self.copy = copy
         self.offset = offset
-        # Span within `copy`, so an unbound directional phrase elsewhere in the
-        # same sentence is not excused by this one having parsed.
         self.span = span
 
     @property
     def expected(self):
-        """Direction the claimed axis must move in as rank rises.
-
-        `darker is larger` is tone -1 with magnitude +1, so luminance must FALL
-        as rank rises. `paler is smaller` is +1 with -1 - luminance must fall
-        again, because the sentence states the same relation from the other end.
-        """
         return self.tone_dir * self.magnitude_dir
-
 
 def line_of(source, offset):
     return source.count("\n", 0, offset) + 1
 
-
 def plain(body):
-    """Text content of a copy element, child tags stripped and entities resolved.
-
-    Both steps matter: a `<tspan>` splitting a word, or an escaped character
-    inside it, would otherwise hide the claim from a substring search while a
-    reader still receives the whole sentence.
-    """
     return " ".join(html.unescape(TAG_RE.sub("", COMMENT_RE.sub("", body))).split())
-
 
 def excerpt(text):
     if len(text) <= EXCERPT_CHARS:
         return text
     return text[: EXCERPT_CHARS - 1] + "…"
 
-
 def parse_hex_fill(value):
-    """(ink triple, alpha) for CSS's 3/4/6/8-digit hex forms."""
     match = HEX_RE.match(value)
     if match is None:
         return None
@@ -262,7 +144,6 @@ def parse_hex_fill(value):
     channels = tuple(float(int(digits[index : index + 2], 16)) for index in (0, 2, 4))
     alpha = 1.0 if len(digits) == 6 else int(digits[6:8], 16) / 255.0
     return channels, alpha
-
 
 def parse_channel(token):
     token = token.strip()
@@ -275,7 +156,6 @@ def parse_channel(token):
         return None
     return value if 0.0 <= value <= 255.0 else None
 
-
 def parse_alpha(token):
     token = token.strip()
     try:
@@ -284,9 +164,7 @@ def parse_alpha(token):
         return None
     return value if 0.0 <= value <= 1.0 else None
 
-
 def parse_rgb(value):
-    """(ink triple, alpha) for legacy and CSS Color 4 rgb()/rgba()."""
     match = RGB_RE.match(value)
     if match is None:
         return None
@@ -296,8 +174,6 @@ def parse_rgb(value):
     color_part, separator, alpha_part = body.partition("/")
     if "," in color_part:
         parts = [part.strip() for part in color_part.split(",")]
-        # The legacy fourth comma component is alpha. Slash alpha cannot be
-        # mixed with legacy comma channels.
         if separator:
             return None
         elif len(parts) == 4:
@@ -317,24 +193,12 @@ def parse_rgb(value):
         return None
     return channels, alpha
 
-
 def parse_fill(value):
-    """(ink triple, alpha) for a solid or translucent fill, else None."""
     return parse_rgb(value) or parse_hex_fill(value)
 
-
-# A literal fill whose explicit opacity cannot be read. It is reported rather
-# than dropped, because dropping a ranked cell can hide a broken ramp.
 UNREADABLE = object()
 
-
 def painted_fill(attrs):
-    """Literal fill alpha after explicit SVG presentation opacity attributes.
-
-    CSS rules and inherited/group opacity remain outside this source checker.
-    Returns UNREADABLE when a literal fill carries an opacity that is not a
-    finite number.
-    """
     parsed = parse_fill(attrs.get("fill", ""))
     if parsed is None:
         return None
@@ -352,41 +216,26 @@ def painted_fill(attrs):
         alpha *= max(0.0, min(1.0, value))
     return ink, alpha
 
-
 def srgb_to_linear(channel):
     ratio = channel / 255.0
     return ratio / 12.92 if ratio <= 0.04045 else ((ratio + 0.055) / 1.055) ** 2.4
 
-
 def relative_luminance(rgb):
-    """WCAG 2.x relative luminance."""
     red, green, blue = (srgb_to_linear(channel) for channel in rgb)
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 
-
 def composite(ink, alpha, paper):
-    """Source-over of `ink` at `alpha` on opaque `paper`."""
     return tuple(ink[index] * alpha + paper[index] * (1.0 - alpha) for index in range(3))
-
 
 def contrast_ratio(first, second):
     return (max(first, second) + 0.05) / (min(first, second) + 0.05)
 
-
 def resolve_paper(source):
-    """The paper this file composites onto: the declared token, else the backdrop.
-
-    The token is preferred because the body background and the SVG backdrop are
-    both painted from it; the backdrop is the fallback for a bare SVG that ships
-    no stylesheet.
-    """
     match = PAPER_VAR_RE.search(source)
     if match is not None:
         parsed = parse_fill(match.group("value"))
         if parsed is not None and parsed[1] == 1.0:
             return parsed[0]
-    # The full-bleed backdrop is the fallback when no stylesheet token exists.
-    # Parse it through the same quote-neutral attribute reader as ramp members.
     for element in ELEMENT_RE.finditer(source):
         if element.group("tag").lower() != "rect":
             continue
@@ -401,23 +250,14 @@ def resolve_paper(source):
             return parsed[0]
     return None
 
-
 def collect_members(source, unreadable=None):
-    """Rank-bearing translucent fills, grouped by ink triple.
-
-    A cell is painted twice - a paper mask, then the body - and the rank
-    attribute may sit on either rect of the pair (`verify-treemap.py` tolerates
-    both). Attributes are therefore merged across elements sharing one geometry
-    signature before a member is built, so a rank declared on the mask still
-    reaches the ramp instead of silently shortening it.
-    """
     merged = []
     index_by_signature = {}
     for match in ELEMENT_RE.finditer(source):
         attrs = {}
         for attribute in ATTR_RE.finditer(match.group("attrs")):
             name = attribute.group("name")
-            if name not in attrs:  # browsers keep the first duplicate attribute
+            if name not in attrs:
                 attrs[name] = attribute.group("value")
         paint = painted_fill(attrs)
         signature = (
@@ -432,8 +272,6 @@ def collect_members(source, unreadable=None):
             attrs.get("d"),
             attrs.get("points"),
         )
-        # An element declaring no geometry at all cannot be twinned reliably;
-        # keep it distinct rather than merging every such element into one.
         twinnable = any(value is not None for value in signature[1:])
         position = index_by_signature.get(signature) if twinnable else None
         if position is None:
@@ -443,8 +281,6 @@ def collect_members(source, unreadable=None):
             continue
         existing = merged[position]
         for name, value in attrs.items():
-            # A translucent fill wins over the mask's opaque one, and a rank
-            # attribute is adopted from whichever twin declared it.
             parsed_fill = paint if name == "fill" else None
             if name not in existing[0] or (
                 name == "fill"
@@ -470,7 +306,6 @@ def collect_members(source, unreadable=None):
                 except ValueError:
                     rank = None
                 break
-        # NaN compares unequal to itself and would corrupt every ordering test.
         if rank is None or rank != rank:
             continue
         if parsed is UNREADABLE:
@@ -478,16 +313,12 @@ def collect_members(source, unreadable=None):
                 unreadable.append(offset)
             continue
         ink, alpha = parsed
-        # A zero-alpha ranked fill is still a point: it has paper contrast.
-        # A fully opaque fill is not a point on an opacity ramp.
         if not 0.0 <= alpha < 1.0:
             continue
         groups.setdefault(ink, []).append(Member(rank, alpha, ink, offset))
     return groups
 
-
 def direction(values, epsilon):
-    """+1 strictly rising, -1 strictly falling, 0 neither."""
     pairs = list(zip(values, values[1:]))
     if not pairs:
         return 0
@@ -497,13 +328,11 @@ def direction(values, epsilon):
         return -1
     return 0
 
-
 def classify_tone(word):
     for term, axis, sign in TONE_TERMS:
         if re.fullmatch(term, word, re.IGNORECASE):
             return axis, sign
     return None
-
 
 def classify_magnitude(word):
     for term, sign in MAGNITUDE_TERMS:
@@ -511,11 +340,10 @@ def classify_magnitude(word):
             return sign
     return None
 
-
 def parse_claims(source):
     claims = []
     for match in COPY_RE.finditer(source):
-        if match.group("body") is None:  # An HTML comment is not a copy element.
+        if match.group("body") is None:
             continue
         copy = plain(match.group("body"))
         if not copy:
@@ -529,8 +357,6 @@ def parse_claims(source):
                     continue
                 axis, tone_dir = tone
                 key = (axis, tone_dir, magnitude, hit.group("tone").lower())
-                # The two patterns overlap on symmetric phrasings; report the
-                # relation once rather than twice for one sentence.
                 if key in seen:
                     continue
                 seen.add(key)
@@ -542,20 +368,14 @@ def parse_claims(source):
                 )
     return claims
 
-
 def find_unparsed(source, claims):
-    """Directional wording no supported sentence form bound.
-
-    Overlap is judged per span, not per element: a sentence that binds one claim
-    must not excuse a second, differently-phrased one beside it.
-    """
     bound = {}
     for claim in claims:
         bound.setdefault(claim.offset, []).append(claim.span)
 
     unparsed = []
     for match in COPY_RE.finditer(source):
-        if match.group("body") is None:  # An HTML comment is not a copy element.
+        if match.group("body") is None:
             continue
         copy = plain(match.group("body"))
         if not copy:
@@ -568,14 +388,11 @@ def find_unparsed(source, claims):
             unparsed.append((hit.group(0), copy, match.start()))
     return unparsed
 
-
 def check(path):
-    """(findings, made_a_claim) for one file."""
     source = path.read_text(encoding="utf-8")
     claims = parse_claims(source)
     unparsed = find_unparsed(source, claims)
     if not claims and not unparsed:
-        # Nothing is asserted, so nothing can contradict the ramp.
         return [], False
 
     findings = []
@@ -703,12 +520,10 @@ def check(path):
         )
     return findings, True
 
-
 def targets(args):
     if args.all:
         return sorted(ASSET_DIR.glob("*.html"))
     return [Path(candidate) for candidate in args.paths]
-
 
 def main():
     parser = argparse.ArgumentParser(
@@ -757,14 +572,11 @@ def main():
             "\n{} skin-polarity finding(s) across {} file(s).".format(len(findings), checked)
         )
         return 1
-    # The claim count is reported so a run that checked nothing cannot be
-    # mistaken for a run that found nothing.
     print(
         "OK skin polarity: {} file(s), {} making a directional tone claim, "
         "every claim matches its composited ramp".format(checked, claiming)
     )
     return 0
-
 
 if __name__ == "__main__":
     for _stream in (sys.stdout, sys.stderr):

@@ -1,24 +1,4 @@
 #!/usr/bin/env python3
-"""Verify the Architecture containment HTML contract using only the stdlib.
-
-Checks unique IDs, resolving parents, no cycles, geometric containment,
-innermost-scope parents (only the outermost scope may omit data-parent),
-<rect> bounds, admin-band vs traffic-box shapes with supported literal
-stroke-dasharray declarations resolved by priority (unresolved computed values
-are findings), PaaS placement, endpoint targets, declared peerings, sibling axes
-(nested children perpendicular to their parent's), and the 4px grid. Geometry
-is read from raw x/y/width/height, so a transform, moving inline CSS, nested
-<svg> viewport, matching <style> rule, or geometry animation on a checked
-element or its ancestors is a finding. External stylesheets and script are not
-evaluated. Files without data-grammar="architecture-containment" are skipped.
-This verifies authored declarations, not whether they describe an external
-system.
-
-Usage: python3 scripts/verify-architecture-containment.py [--all | FILE ...]
-No arguments and --all check every shipped architecture-containment example.
-Exit: 0 clean, 1 contract findings, 2 unreadable input/usage.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -29,7 +9,9 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+DESCRIPTION = 'Verify the Architecture containment HTML contract using only the stdlib.\n\nChecks unique IDs, resolving parents, no cycles, geometric containment,\ninnermost-scope parents (only the outermost scope may omit data-parent),\n<rect> bounds, admin-band vs traffic-box shapes with supported literal\nstroke-dasharray declarations resolved by priority (unresolved computed values\nare findings), PaaS placement, endpoint targets, declared peerings, sibling axes\n(nested children perpendicular to their parent\'s), and the 4px grid. Geometry\nis read from raw x/y/width/height, so a transform, moving inline CSS, nested\n<svg> viewport, matching <style> rule, or geometry animation on a checked\nelement or its ancestors is a finding. External stylesheets and script are not\nevaluated. Files without data-grammar="architecture-containment" are skipped.\nThis verifies authored declarations, not whether they describe an external\nsystem.\n\nUsage: python3 scripts/verify-architecture-containment.py [--all | FILE ...]\nNo arguments and --all check every shipped architecture-containment example.\nExit: 0 clean, 1 contract findings, 2 unreadable input/usage.\n'
+
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSET_DIR = ROOT / "assets/diagram"
 NUMBER = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
 NUMBER_RE = re.compile(NUMBER)
@@ -47,7 +29,6 @@ MAX_ADMIN = 2
 MAX_TRAFFIC = 4
 MAX_NODES = 8
 
-
 @dataclass(eq=False)
 class Node:
     tag: str
@@ -64,9 +45,7 @@ class Node:
             yield parent
             parent = parent.parent
 
-
 class Scanner(HTMLParser):
-    """HTML parsing honors unquoted attrs, entities, comments and raw style text."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -115,7 +94,6 @@ class Scanner(HTMLParser):
         if any(node.tag == "svg" for node in self.stack):
             self.errors.append("unclosed SVG")
 
-
 @dataclass
 class Box:
     node: Node
@@ -138,7 +116,6 @@ class Box:
     def bottom(self) -> float:
         return self.y + self.h
 
-
 def number(raw: str) -> float:
     if not NUMBER_RE.fullmatch(raw.strip()):
         raise ValueError("missing, malformed or non-finite number")
@@ -147,32 +124,22 @@ def number(raw: str) -> float:
         raise ValueError("number must be finite and within 10,000,000 units")
     return value
 
-
 def on_grid(value: float) -> bool:
     ratio = value / GRID
     return math.isfinite(ratio) and abs(ratio - round(ratio)) <= EPS
-
 
 def within_box(inner: Box, outer: Box) -> bool:
     return (inner.x + EPS >= outer.x and inner.y + EPS >= outer.y
             and inner.right <= outer.right + EPS and inner.bottom <= outer.bottom + EPS)
 
-
 def overlaps(a: Box, b: Box) -> bool:
     return (a.x < b.right - EPS and a.right > b.x + EPS
             and a.y < b.bottom - EPS and a.bottom > b.y + EPS)
 
-
 def identity_ok(raw: str) -> bool:
     return bool(raw) and ID_RE.fullmatch(raw) is not None
 
-
 def css_without_comments(text: str, *, replacement: str = " ", mask: bool = False) -> str:
-    """Remove actual comments without joining tokens or touching strings.
-
-    A width-preserving mask lets the rule scanner find delimiters while keeping
-    indices into the original declaration body, where comment boundaries matter.
-    """
     output, quote, index = [], "", 0
     while index < len(text):
         char = text[index]
@@ -198,9 +165,7 @@ def css_without_comments(text: str, *, replacement: str = " ", mask: bool = Fals
         index += 1
     return "".join(output)
 
-
 def split_top(text: str, separators: str) -> list[str]:
-    """Split on separators outside quotes, brackets and parentheses."""
     parts, depth, quote, start = [], 0, "", 0
     escaped = False
     for index, char in enumerate(text):
@@ -225,18 +190,10 @@ def split_top(text: str, separators: str) -> list[str]:
     parts.append(text[start:])
     return parts
 
-
 DASH_KEYWORDS = {"none", "inherit", "initial", "unset", "revert", "revert-layer"}
 DASH_UNITS = {"", "px", "%", "em", "rem", "ex", "ch", "pt", "pc", "mm", "cm", "in", "vw", "vh"}
 
-
 def dash_declaration_valid(raw: str) -> bool | None:
-    """True for supported literals, False for invalid ones, None if unresolved.
-
-    A valid computed value (for example var() or calc()) must not be discarded
-    as though it were a syntactically invalid declaration. Keep it in the
-    cascade and report that the checker cannot resolve it if it wins.
-    """
     value = raw.strip().lower()
     if value in DASH_KEYWORDS:
         return True
@@ -256,9 +213,7 @@ def dash_declaration_valid(raw: str) -> bool | None:
             unresolved = True
     return None if unresolved else True
 
-
 def declarations(text: str) -> dict[str, str]:
-    """Resolve declarations by importance, then by their order in the block."""
     result = {}
     important = set()
     for part in split_top(css_without_comments(text), ";"):
@@ -267,8 +222,6 @@ def declarations(text: str) -> dict[str, str]:
         if colon and name and not name.startswith("--"):
             priority = re.search(r"!\s*important\s*$", value, flags=re.I)
             value = value[:priority.start()].strip() if priority else value.strip()
-            # Invalid declarations must not hide a later valid value or erase
-            # an earlier one merely because they carry !important.
             if (not value
                     or (name == "stroke-dasharray" and dash_declaration_valid(value) is False)
                     or (name in important and priority is None)):
@@ -278,13 +231,9 @@ def declarations(text: str) -> dict[str, str]:
                 important.add(name)
     return result
 
-
 GROUP_AT_RULES = {"media", "supports", "layer", "container", "scope", "document"}
 
-
 def css_rules(text: str) -> list[tuple[str, dict[str, str]]]:
-    """Return (selector list, declarations) for every style rule, recursing into
-    conditional group at-rules and skipping @keyframes, @font-face and the like."""
     original = text
     text = css_without_comments(text, mask=True)
     rules: list[tuple[str, dict[str, str]]] = []
@@ -331,19 +280,13 @@ def css_rules(text: str) -> list[tuple[str, dict[str, str]]]:
         index += 1
     return rules
 
-
-# Properties that can move or reshape rendered geometry away from the raw
-# x/y/width/height attributes this checker reads.
 MOVING_PROPERTIES = {"transform", "translate", "rotate", "scale", "offset", "zoom",
                      "x", "y", "width", "height", "rx", "ry", "animation", "animation-name"}
-# CSS box positioning does not move SVG graphics today, but it has no place on a
-# checked element either, so inline uses are rejected rather than trusted.
 BOX_PROPERTIES = {"position", "left", "top", "right", "bottom", "inset", "margin"}
 NEUTRAL_VALUES = {"none", "initial", "unset"}
 TRANSFORM_FAMILY = {"transform", "translate", "rotate", "scale", "offset-path"}
 MOVING_ANIMATION_ATTRS = {"x", "y", "width", "height", "rx", "ry", "transform", "style", "class", "stroke-dasharray"}
 MOVES = "moves checked bounds away from their declared x/y/width/height"
-
 
 def moving_property(name: str, value: str, inline: bool) -> bool:
     if name in TRANSFORM_FAMILY and value.strip().lower() in NEUTRAL_VALUES:
@@ -352,13 +295,10 @@ def moving_property(name: str, value: str, inline: bool) -> bool:
         return True
     return inline and (name in BOX_PROPERTIES or name.startswith(("margin-", "inset-")))
 
-
 LEGACY_PSEUDO_ELEMENTS = {"before", "after", "first-line", "first-letter"}
 ATTRIBUTE_RE = re.compile(r"""\[\s*([\w-]+)\s*(?:([~|^$*]?=)\s*("[^"]*"|'[^']*'|[^\s\]]+)\s*([iIsS])?\s*)?\]\Z""")
 
-
 def balanced_end(text: str, index: int, opening: str, closing: str) -> int:
-    """Index just past the bracket that closes text[index], honouring quotes."""
     depth, quote = 0, ""
     for position in range(index, len(text)):
         char = text[position]
@@ -375,10 +315,7 @@ def balanced_end(text: str, index: int, opening: str, closing: str) -> int:
                 return position + 1
     return len(text)
 
-
 def selector_parts(selector: str) -> list[tuple[str, str]] | None:
-    """Split one complex selector into (combinator, compound) pairs, left to
-    right; the first combinator is empty. None when it cannot be parsed."""
     parts: list[tuple[str, str]] = []
     combinator, current, index = "", "", 0
     text = selector.strip()
@@ -408,7 +345,6 @@ def selector_parts(selector: str) -> list[tuple[str, str]] | None:
     parts.append((combinator, current))
     return parts
 
-
 def match_attribute(token: str, node: Node) -> bool | None:
     match = ATTRIBUTE_RE.match(token)
     if not match:
@@ -434,10 +370,7 @@ def match_attribute(token: str, node: Node) -> bool | None:
         return bool(expected) and value.endswith(expected)
     return bool(expected) and expected in value
 
-
 def match_compound(compound: str, node: Node, parent_of) -> bool | None:
-    """True or False when every part can be evaluated; None (may match) when a
-    part such as :not() or :hover cannot. Any definite failure wins."""
     if "\\" in compound or "|" in compound.split("[")[0]:
         return None
     results: list[bool | None] = []
@@ -472,7 +405,7 @@ def match_compound(compound: str, node: Node, parent_of) -> bool | None:
             if index < len(compound) and compound[index] == "(":
                 index = balanced_end(compound, index, "(", ")")
             if element or label in LEGACY_PSEUDO_ELEMENTS:
-                results.append(False)  # pseudo-elements never box SVG graphics
+                results.append(False)
             elif label == "root":
                 results.append(node.tag == "html" and parent_of(node) is None)
             else:
@@ -483,11 +416,8 @@ def match_compound(compound: str, node: Node, parent_of) -> bool | None:
         return False
     return True if all(result is True for result in results) else None
 
-
 def selector_may_match(parts: list[tuple[str, str]], index: int, node: Node | None, element: Node,
                        parent_of) -> bool:
-    """Right-to-left match of parts[:index + 1] ending at node. node is None for
-    a sibling we do not evaluate; element then supplies the shared parent."""
     if node is not None and match_compound(parts[index][1], node, parent_of) is False:
         return False
     if index == 0:
@@ -495,8 +425,6 @@ def selector_may_match(parts: list[tuple[str, str]], index: int, node: Node | No
     combinator = parts[index][0]
     anchor = node if node is not None else element
     if combinator in "+~":
-        # Sibling selectors are honoured conservatively: the sibling compound
-        # is assumed to match and the rest is checked against the shared parent.
         return selector_may_match(parts, index - 1, None, anchor, parent_of)
     candidates: list[Node] = []
     current = parent_of(anchor)
@@ -507,14 +435,9 @@ def selector_may_match(parts: list[tuple[str, str]], index: int, node: Node | No
         current = parent_of(current)
     return any(selector_may_match(parts, index - 1, candidate, candidate, parent_of) for candidate in candidates)
 
-
 HEAD_TAGS = {"head", "title", "meta", "link", "style", "script", "base", "noscript", "template"}
 
-
 def ancestry(scanner: Scanner):
-    """Parent lookup that adds the <html> and <body> a browser implies when a
-    valid page omits those optional tags, so :root, html and body selectors
-    resolve the way they do in the rendered page."""
     real_html = next((node for node in scanner.nodes if node.tag == "html"), None)
     has_body = any(node.tag == "body" for node in scanner.nodes)
     implied_html = None if real_html else Node("html", {}, 0)
@@ -537,13 +460,8 @@ def ancestry(scanner: Scanner):
 
     return parent_of
 
-
 def in_svg(node: Node) -> bool:
-    """SVG nesting is checked for malformation, so a parent inside the SVG is
-    exact. HTML around it may rely on implied end tags, so a child combinator
-    that reaches outside the SVG is treated as a descendant combinator."""
     return node.tag == "svg" or any(item.tag == "svg" for item in node.ancestors())
-
 
 def rule_may_match(selector: str, node: Node, parent_of) -> bool:
     parts = selector_parts(selector)
@@ -551,9 +469,7 @@ def rule_may_match(selector: str, node: Node, parent_of) -> bool:
         return True
     return selector_may_match(parts, len(parts) - 1, node, node, parent_of)
 
-
 def dash_value(raw: str) -> bool | None:
-    """True dashed, False solid, None when unspecified, inherited or invalid."""
     value = raw.strip().lower()
     if value in ("", "inherit", "unset", "revert", "revert-layer"):
         return None
@@ -567,21 +483,14 @@ def dash_value(raw: str) -> bool | None:
         lengths.append(float(match.group(1)))
     return any(length > 0 for length in lengths)
 
-
 def is_dashed(node: Node, root: Node) -> bool:
-    """Resolve stroke-dasharray as rendered: inline style beats the attribute,
-    and the property inherits from ancestors up to the diagram SVG."""
     current: Node | None = node
     while current is not None:
         inline = declarations(current.attrs.get("style", "")).get("stroke-dasharray")
         keyword = inline.strip().lower() if inline is not None else ""
         if keyword in {"inherit", "unset", "revert"}:
-            # These inherit the parent's computed value rather than resurrect
-            # this element's lower-priority presentation attribute.
             values = ()
         elif keyword == "revert-layer":
-            # Matching stylesheet rules are refused below, so reverting the
-            # inline layer exposes the presentation attribute or inheritance.
             values = (current.attrs.get("stroke-dasharray"),)
         else:
             values = (inline, current.attrs.get("stroke-dasharray"))
@@ -597,7 +506,6 @@ def is_dashed(node: Node, root: Node) -> bool:
         current = current.parent
     return False
 
-
 def parse_box(node: Node, identity: str, kind: str, parent_id: str | None, target: str | None = None,
               root: Node | None = None) -> Box:
     attrs = node.attrs
@@ -612,13 +520,11 @@ def parse_box(node: Node, identity: str, kind: str, parent_id: str | None, targe
         raise ValueError("bounds width and height must be positive")
     return Box(node, identity, x, y, w, h, rx, dashed, kind, parent_id, target)
 
-
 def looks_like_containment(source: str) -> bool:
     scanner = Scanner()
     scanner.finish(source)
     return any(node.tag == "svg" and node.attrs.get("data-grammar") == GRAMMAR
                for node in scanner.nodes)
-
 
 def check_source(path: Path, source: str) -> list[str]:
     scanner = Scanner()
@@ -757,8 +663,6 @@ def check_source(path: Path, source: str) -> list[str]:
     known_scopes = set(scopes)
 
     def innermost_parent(box: Box, label: str) -> None:
-        """Only an unenclosed (outermost) box may omit data-parent, and a declared
-        parent that encloses the box must be the innermost scope that does."""
         enclosing = [scope for scope in scopes.values() if scope is not box and within_box(box, scope)]
         if not enclosing:
             return
@@ -833,8 +737,6 @@ def check_source(path: Path, source: str) -> list[str]:
         siblings.setdefault(box.parent_id, []).append(box)
 
     def row_axis(parent_id: str, seen: frozenset[str] = frozenset()) -> bool:
-        """True when children of parent_id form a row. The first traffic level
-        follows its parent's aspect; nested children take the perpendicular axis."""
         parent = scopes[parent_id]
         grandparent = parent.parent_id
         if parent.kind == "traffic" and grandparent in scopes and grandparent not in seen:
@@ -876,12 +778,7 @@ def check_source(path: Path, source: str) -> list[str]:
     check_moved_geometry(scanner, root, checked, fail)
     return findings
 
-
 def check_moved_geometry(scanner: Scanner, root: Node, checked: list[Node], fail) -> None:
-    """Containment is read from raw x/y/width/height, so nothing may move a
-    checked element or any ancestor inside the diagram SVG: no transform
-    attribute, no moving inline CSS, no nested viewport, no matching
-    stylesheet rule, and no geometry animation."""
     affected: list[Node] = []
     seen: set[int] = set()
     for node in checked:
@@ -930,9 +827,8 @@ def check_moved_geometry(scanner: Scanner, root: Node, checked: list[Node], fail
         if node.tag in {"animatetransform", "animatemotion"} or attribute in MOVING_ANIMATION_ATTRS:
             fail(node, f"<{node.tag}> on a checked element {MOVES}")
 
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("paths", nargs="*", help="HTML files to check")
     parser.add_argument("--all", action="store_true", help="check every shipped architecture containment example")
     args = parser.parse_args()
@@ -960,7 +856,6 @@ def main() -> int:
         return 1
     print(f"OK architecture containment: {checked} file(s); IDs, parents, geometry, PaaS placement and peerings agree.")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

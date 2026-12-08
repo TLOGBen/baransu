@@ -1,104 +1,4 @@
 #!/usr/bin/env python3
-"""Verify that a box plot's drawn marks match the five-number values they declare.
-
-A box plot makes one hard claim: every box, median, whisker and outlier sits
-EXACTLY at its value on one shared linear value axis. The perpendicular
-(category) axis is a label rail — it carries no value. Both halves can be
-broken without anything erroring: a box nudged along the value axis "to open
-up space" renders fine and reads as a different quartile, and an outlier
-drawn inside the whisker turns a genuine extreme into a point on the fence.
-
-`lint-skin.py` reads colors and fonts and `verify-geometry.py` reads label
-masks; neither compares a drawn coordinate against the five-number summary
-bound to it.
-
-Ten invariants:
-
-1. SHARED VALUE SCALE - every mark's position on the value axis must sit
-   where one linear scale puts its declared value. The scale is derived from
-   the distinct values (Theil-Sen, leave-one-out), so one dishonest mark
-   cannot drag the line it is measured against.
-
-2. FIVE-NUMBER ORDER - each series declares wlo ≤ q1 ≤ q2 ≤ q3 ≤ whi as
-   finite numbers. A median outside its box, or a whisker that grows inward,
-   is not a five-number summary.
-
-3. BOX GEOMETRY - the stroked box rect's left edge is q1 and its right edge
-   is q3 on that scale. Width is not decoration.
-
-4. MEDIAN GEOMETRY - the median is a vertical line at q2, both ends, running
-   from the box's top edge to its bottom edge.
-
-5. WHISKER GEOMETRY - whisker-lo runs from wlo to q1 and whisker-hi from q3
-   to whi, horizontal through the box's row centre.
-
-6. TUKEY FENCES - whiskers stay inside [q1 - 1.5 IQR, q3 + 1.5 IQR], and
-   every outlier sits strictly outside both the whiskers and those fences,
-   at its declared value. A circle with data-outlier must bind data-x and
-   must sit inside the series group that name points at. An inlier drawn
-   as a dot is a box plot wearing a beeswarm costume. A cap, when drawn,
-   sits on a whisker end and crosses the whisker's row. An unbound circle
-   inside a series is allowed only as a paper mask sharing an outlier's
-   centre, painted only with the paper colour.
-
-7. AT MOST ONE ACCENT SERIES - one focal claim per figure, on either skin.
-   Fill and stroke are read from the attribute, the inline style and
-   <style> rules, on the series group, any nested group, and every shape
-   inside it: underlay, box, median, whiskers, caps, outliers and any
-   path, and on any group, the <svg> or page element around the series,
-   since paint inherits. Hex may carry alpha; rgb() counts as rgba();
-   hsl()/hsla() is converted and held to the accent within whole-number
-   rounding; var() resolves through every custom property the document
-   declares, unscoped. A rule counts on an element its selector matches:
-   the subject by type, class, id and attribute, every other compound on
-   a strict ancestor, in order. A type-only rule reaches every element of
-   that type.
-
-8. BOUND LABELS - each series carries exactly one <text data-name> whose
-   data-name and printed text both match the series, on the series' row
-   and on the label rail left of the value axis. dx/dy, a positioned
-   <tspan>, and a hidden label are refused: display, visibility, opacity
-   or fill-opacity from an attribute, inline style or <style> rule on the
-   label, its <tspan>, a group around it or the page. There is no cascade, so a
-   label that restores its own visibility under a hiding group is still
-   refused.
-
-9. UNPOSITIONED GEOMETRY - every coordinate read here is a raw attribute.
-   A `transform` attribute, an inline `style`, or a rule in a <style> block
-   on a mark, a bound label or tick, or an ancestor is refused rather than
-   resolved, as in verify-beeswarm.py. CSS width/height on a box rect is
-   refused too (a <style> rule only when its selector can reach a box).
-   CSS comments are whitespace. A size rule whose subject has no type,
-   class, id or attribute reaches a box. Backslash escapes, stylesheet
-   links other than the font link, `<use>`, `<set>`/`<animate*>` and a
-   nested `<svg>` viewport are refused. A series inside `<defs>` is not
-   the series that gets drawn, and neither is a bound mark hidden by
-   display, visibility or opacity on itself, a group around it, the <svg>
-   or a page element around that. An attribute, an inline style and a
-   <style> rule all count; a rule's selector is held to the element it
-   names, and a type-only rule reaches every element of that type. Nor is a
-   bound box, median, whisker or cap whose own stated paint draws it nothing:
-   a colour of `none`, or a stroke-width, stroke-opacity or fill-opacity of 0,
-   leaves coordinates for a mark no reader sees. A channel the mark does not
-   state may be inherited, so it counts as drawn.
-
-10. FAIL CLOSED - a file that presents as a box plot but yields fewer than
-   three series on three distinct medians is a finding, never a pass. Three
-   because the scale test is leave-one-out and each fit needs two intervals.
-
-Vocabulary treaty: `data-q1` ON A <g> is the box-plot contract. Detection is
-deliberately element-scoped so a source-wide regex cannot claim a sibling.
-`data-value` on a <circle> is the beeswarm contract and is never bound here.
-`data-size` (bubble), `data-series` (slopegraph) and `data-ranks` (bump) are
-never bound here either.
-
-Usage:
-    python3 scripts/verify-box-plot.py --all
-    python3 scripts/verify-box-plot.py assets/diagram/example-box-plot.html
-
-Exit: 0 clean, 1 findings, 2 usage.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -109,15 +9,9 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSET_DIR = ROOT / "assets/diagram"
 
-# One unit of a tag's inside, read as the HTML tokenizer does: a separator
-# (ASCII whitespace or `/`), or one attribute. A name runs to whitespace, `/`,
-# `>` or `=`; a quoted value opens only right after `name=`, so a `>` in it
-# does not end the tag; an unquoted value runs to whitespace or `>`, quotes
-# and all. The lookaheads keep every name and value whole, so each input has
-# one parse and a tag with no end fails in linear time.
 TAG_BODY = (
     r"""(?:[\t\n\f\r /]|[^\t\n\f\r />][^\t\n\f\r />=]*(?![^\t\n\f\r />=])"""
     r"""(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"]*"|'[^']*'"""
@@ -147,14 +41,6 @@ CSS_MOVES_MARK_RE = re.compile(
     r"\s*:",
     re.IGNORECASE,
 )
-# SVG 2 makes width/height CSS geometry properties on a <rect>, so they can
-# resize a box the checked attributes never state. Every shipped page sizes
-# its <svg> and HTML chrome with them in the stylesheet, so a <style> rule
-# with one is only reported when its selector can reach a box rect, as in
-# verify-marimekko.py; an inline style on a rect is reported outright.
-# Comments are blanked first: a browser treats `/* */` as whitespace, so
-# `rect{/**/width:300px}` is a live size rule. A subject with no type, class,
-# id or attribute (`:nth-child`, `:not(...)`) can still be that rect.
 CSS_SIZE_PROPS = ("width", "height")
 FORBIDDEN_RE = re.compile(
     r"<(?P<tag>use|set|animate[\w-]*|foreignobject)\b",
@@ -187,12 +73,6 @@ NUMBER_RE = re.compile(
     r"[-+]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d+)?"
 )
 DIGIT_RE = re.compile(r"\d")
-# An attribute as the HTML tokenizer reads it: a quoted value, an unquoted
-# value (`display=none`), or no value at all (`<div hidden>`), which a
-# browser treats as present with an empty value. An unquoted value ends only
-# at whitespace or `>`, and a name at whitespace, `/`, `=` or `>` (a quote is
-# part of it), as in TAG_BODY. Whitespace is ASCII only, as in HTML: a
-# no-break space is a value character.
 ATTR_RE = re.compile(
     r"""(?P<name>[^\t\n\f\r />][^\t\n\f\r />=]*)(?:[\t\n\f\r ]*=[\t\n\f\r ]*"""
     r"""(?:(?P<quote>["'])(?P<value>.*?)(?P=quote)|(?P<bare>[^\t\n\f\r >]*)))?""",
@@ -212,8 +92,6 @@ HSL_RE = re.compile(
     re.IGNORECASE,
 )
 HUE_DEGREES = {"deg": 1.0, "grad": 0.9, "rad": 180 / math.pi, "turn": 360.0}
-# Every whole-number hsl() spelling of either accent (each part rounded up
-# or down) converts to within 4.1 of it on a 0-255 channel.
 HSL_TOLERANCE = 4.5
 VAR_REF_RE = re.compile(r"var\(\s*(--[\w-]+)", re.IGNORECASE)
 CUSTOM_PROP_RE = re.compile(r"(?<![\w-])(--[\w-]+)\s*:\s*([^;{}<>\"']*)")
@@ -231,7 +109,6 @@ SAME_ROW_TOLERANCE = 1.0
 MIN_SERIES, MAX_SERIES = 3, 8
 MAX_OUTLIERS = 8
 
-
 class Series:
     __slots__ = (
         "name", "q1", "q2", "q3", "wlo", "whi", "cy", "box_x", "box_w",
@@ -244,9 +121,7 @@ class Series:
         for key, value in kw.items():
             setattr(self, key, value)
 
-
 class GroupMatch:
-    """One <g> element with its full body, nested groups included."""
     __slots__ = ("_start", "_attrs", "_body", "_body_at")
 
     def __init__(self, start: int, attrs: str, body: str, body_at: int):
@@ -262,13 +137,7 @@ class GroupMatch:
     def group(self, key: str) -> str:
         return self._attrs if key == "attrs" else self._body
 
-
 def groups_of(source: str) -> list:
-    """Every <g> in document order, matched to its own closing tag.
-
-    A non-greedy `<g>.*?</g>` stops at the first close, so a plain wrapper
-    around the series would swallow the first series and hide it.
-    """
     events = []
     for match in G_OPEN_RE.finditer(source):
         events.append((match.start(), 0, match))
@@ -294,42 +163,15 @@ def groups_of(source: str) -> list:
     found.sort(key=lambda group: group.start())
     return found
 
-
 def line_of(source: str, offset: int) -> int:
     return source.count("\n", 0, offset) + 1
-
 
 def blank_comments(source: str) -> str:
     return COMMENT_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), source)
 
-
 def blank_css_comments(css: str) -> str:
-    """CSS with quoted data blanked and every comment replaced by whitespace a browser would see.
-
-    Newlines inside the comment are kept so a match still counts lines.
-    """
     return blank_comments_outside_strings(blank_css_strings(css))
 
-
-# Quoted CSS data is not a declaration: `--note: "a;transform:b"` moves nothing (#431).
-# A quote opens a string only where the browser tokenizes one, so a comment, an
-# unquoted url() (escapes included, so `url(a\)"b)` is one token; not a `url(` right
-# after a name character, `#`, `@` or a NUL (read as U+FFFD), as in `myurl(`, `#url(` or
-# `@url(`) and an escaped character are consumed first and kept as written. A string
-# that never closes on its line is kept as well - a line feed, carriage return or form
-# feed ends it - so the checker still fails closed on it, though its `/*` and `*/`
-# become spaces: they open and close no comment. Every other character of a string becomes a space and its newlines
-# stay, so each offset and line number still points into the CSS as written.
-# Only a string in a declaration is blanked. One the next `{` follows before any `;` or `}`
-# sits in a selector or an at-rule prelude, as does one in a statement that starts with
-# `@`; it is kept exactly as written, because selectors are matched against it. Inside
-# a url() every character but a name character becomes `_`. Comments are removed with
-# blank_comments_outside_strings, never a bare `/* ... */` regex, so a `/*` or `*/` in a
-# kept string opens and closes no comment.
-# CSS the browser may read differently comes back unblanked: a character reference
-# (decoded before CSS sees it inside <svg> and in every attribute value) or an escape
-# left outside a string (`u\72 l(` is `url(`). Its `/*` and `*/` become spaces, since
-# a string may hold them, so no comment remover can hide a declaration in it.
 CSS_STRING_RE = re.compile(
     r"""/\*.*?(?:\*/|\Z)|(?<![-#@\w\x00\x80-\U0010ffff])url\((?![ \t\n\r\f]*["'])(?:\\[\s\S]|[^)\\])*\)|\\[\s\S]"""
     r"""|(?P<string>"(?:\\[\s\S]|[^"\\\n\r\f])*"|'(?:\\[\s\S]|[^'\\\n\r\f])*')"""
@@ -337,19 +179,17 @@ CSS_STRING_RE = re.compile(
     re.DOTALL | re.IGNORECASE,
 )
 
-
 def blank_css_strings(css: str) -> str:
-    """CSS with the contents of every quoted string in a declaration blanked, same length and lines."""
     masked = CSS_STRING_RE.sub(lambda found: " " * len(found.group()), css)
 
     def blank(found):
         text = found.group()
         if text[0] in "/\\":
-            return text  # a comment or an escape
+            return text
         if found.group("bad") is not None:
             return text.replace("/*", "  ").replace("*/", "  ")
         if text[0] not in "\"'":
-            return text[:4] + re.sub(r"[^\w\n-]", "_", text[4:-1]) + ")"  # url()
+            return text[:4] + re.sub(r"[^\w\n-]", "_", text[4:-1]) + ")"
         after = re.compile(r"[{;}]").search(masked, found.end())
         start = max(masked.rfind(mark, 0, found.start()) for mark in "{;}") + 1
         if (after and after.group() == "{") or masked[start:found.start()].lstrip().startswith("@"):
@@ -361,17 +201,11 @@ def blank_css_strings(css: str) -> str:
         return css.replace("/*", "  ").replace("*/", "  ")
     return blanked
 
-
 def blank_comments_outside_strings(css: str) -> str:
-    """CSS with every comment the browser sees turned to spaces, newlines kept, same length.
-
-    A `/*` inside a string or a url() opens no comment, as in the CSS tokenizer.
-    """
     return CSS_STRING_RE.sub(
         lambda found: re.sub(r"[^\n]", " ", found.group()) if found.group().startswith("/*") else found.group(),
         css,
     )
-
 
 def attrs_of(raw: str) -> dict:
     found = {}
@@ -382,10 +216,8 @@ def attrs_of(raw: str) -> dict:
             found[name] = html.unescape(value or "")
     return found
 
-
 def plain(body: str) -> str:
     return html.unescape(TAG_RE.sub("", body)).strip()
-
 
 def number(value):
     if value is None:
@@ -395,7 +227,6 @@ def number(value):
     except (TypeError, ValueError):
         return None
     return parsed if math.isfinite(parsed) else None
-
 
 def printed_number(body: str):
     match = NUMBER_RE.search(body)
@@ -409,14 +240,12 @@ def printed_number(body: str):
         return None, "prints a number this checker cannot read"
     return value, None
 
-
 def median(values: list) -> float:
     ordered = sorted(values)
     middle = len(ordered) // 2
     if len(ordered) % 2:
         return ordered[middle]
     return (ordered[middle - 1] + ordered[middle]) / 2.0
-
 
 def fit(points: list) -> tuple:
     slopes = [
@@ -430,18 +259,10 @@ def fit(points: list) -> tuple:
     slope = median(slopes)
     return slope, median([c - slope * v for v, c in points])
 
-
 def named_text(source: str) -> str:
     return " ".join(plain(m.group("body")) for m in NAMED_RE.finditer(source)).casefold()
 
-
 def looks_like_box_plot(path: Path, source: str) -> bool:
-    """Does this file present itself as a box plot?
-
-    Filename, accessible name, or a <g> that binds data-q1. The group
-    restriction is the treaty line — a source-wide data-q1 search is fine
-    here because no sibling binds that attribute.
-    """
     if path.name.startswith("example-box-plot"):
         return True
     if DECLARES_Q1_RE.search(source):
@@ -450,7 +271,6 @@ def looks_like_box_plot(path: Path, source: str) -> bool:
                 return True
     text = named_text(source)
     return "box plot" in text or "boxplot" in text.replace("-", " ")
-
 
 def transform_carrier(attrs: dict, sizes: bool = False):
     if "transform" in attrs:
@@ -468,16 +288,7 @@ def transform_carrier(attrs: dict, sizes: bool = False):
         return "style=%r (the %s property)" % (style, prop)
     return None
 
-
 def selector_reaches_box(selector: str, boxes: list) -> bool:
-    """Could this selector's subject be a box rect? Coarse on purpose.
-
-    A `rect` type selector or a `*` claims it; a subject naming any other
-    element cannot be a rect; a subject of classes, ids and attributes alone
-    reaches a box when some box rect carries one of them. A subject with
-    none of those (`:nth-child`, a bare `:not(...)`) can still be a rect, so
-    it reaches one too. Misreads err towards a finding.
-    """
     for alternative in selector.split(","):
         if "\\" in alternative or re.search(r"\brect\b|\*", alternative, re.IGNORECASE):
             return True
@@ -499,10 +310,8 @@ def selector_reaches_box(selector: str, boxes: list) -> bool:
                 return True
     return False
 
-
 def selector_has_escape(css: str) -> bool:
     return any("\\" in chunk.group(1) for chunk in re.finditer(r"([^{}]+)\{", css))
-
 
 def css_moves_mark(css: str, boxes: list):
     css = blank_css_comments(css)
@@ -516,7 +325,6 @@ def css_moves_mark(css: str, boxes: list):
         if selector_reaches_box(css[previous + 1:opened], boxes):
             return found
     return None
-
 
 def transformed_spans(source: str) -> list:
     events = []
@@ -545,7 +353,6 @@ def transformed_spans(source: str) -> list:
         if was_transformed:
             spans.append((start, len(source), was_transformed))
     return spans
-
 
 def check_transforms(source: str, findings: list, name: str) -> None:
     boxes = [attrs for attrs in (attrs_of(m.group("attrs"))
@@ -594,14 +401,12 @@ def check_transforms(source: str, findings: list, name: str) -> None:
                 )
                 break
 
-
 def first_rect(body: str, role: str):
     for match in RECT_RE.finditer(body):
         attrs = attrs_of(match.group("attrs"))
         if attrs.get("data-role") == role and "stroke" in attrs:
             return attrs, match.start()
     return None, None
-
 
 def lines_with_role(body: str, role: str) -> list:
     found = []
@@ -611,30 +416,15 @@ def lines_with_role(body: str, role: str) -> list:
             found.append(attrs)
     return found
 
-
-# A bound mark is read from its coordinates, so a mark whose own paint draws
-# nothing is a summary a reader never sees. These helpers read only what the
-# element states for itself, from its attributes and inline style; a rule in a
-# <style> block, an inherited channel, and a colour hidden by its alpha rather
-# than spelled `none` are all held to paint.
 STROKED_MARKS = {"line", "path", "polygon", "polyline"}
 PAINTED_MARKS = STROKED_MARKS | {"rect"}
 NO_COLOUR = {"none", "transparent"}
 CHANNEL_PROPS = {
-    # Channel -> the colour that fills it, then the sizes that stop it at 0.
     "fill": ("fill", ("fill-opacity",)),
     "stroke": ("stroke", ("stroke-width", "stroke-opacity")),
 }
 
-
 def stated_value(attrs: dict, prop: str):
-    """The value this element states for one paint property, inline style last.
-
-    An inline style overrides the presentation attribute, so the style's last
-    declaration wins, unless an earlier declaration is `!important`: then only
-    a later `!important` can take the property from it. With no style
-    declaration the attribute stands.
-    """
     value, important = attrs.get(prop), False
     for match in re.finditer(r"(?:^|[{;])\s*%s\s*:\s*([^;{}]+)" % re.escape(prop),
                              blank_css_comments(attrs.get("style", "")), re.IGNORECASE):
@@ -645,14 +435,7 @@ def stated_value(attrs: dict, prop: str):
         value, important = declared.split("!")[0], priority is not None
     return value.strip().lower() if value is not None else None
 
-
 def channel_paints(attrs: dict, channel: str) -> bool:
-    """Does this element state paint that draws one channel of itself?
-
-    A channel it does not state may be inherited, so it counts as drawing. A
-    colour of `none` or `transparent` paints nothing, a zero width or opacity
-    paints nothing, and a size this checker cannot read is held to paint.
-    """
     colour, sizes = CHANNEL_PROPS[channel]
     if stated_value(attrs, colour) in NO_COLOUR:
         return False
@@ -662,31 +445,21 @@ def channel_paints(attrs: dict, channel: str) -> bool:
             return False
     return True
 
-
 def bound_mark_draws(tag: str, attrs: dict) -> bool:
-    """Does a bound mark state paint that draws it?
-
-    A rect draws through either channel — a hollow box with no stroke is still
-    a box. A stroked shape draws only through its stroke.
-    """
     if tag == "rect":
         return channel_paints(attrs, "fill") or channel_paints(attrs, "stroke")
     if tag in STROKED_MARKS:
         return channel_paints(attrs, "stroke")
     return True
 
-
 def declared_paints(style: str) -> list:
     return [match.group(1).strip()
             for match in PAINT_DECL_RE.finditer(blank_css_comments(style))]
 
-
 NEGATION_RE = re.compile(r":not\([^()]*\)", re.IGNORECASE)
 FUNCTIONAL_PSEUDO_RE = re.compile(r":[\w-]+\(")
 
-
 def literal_accent(value: str) -> bool:
-    """Does this paint spell the accent as hex, rgb() or hsl()?"""
     if ACCENT_RE.search(value):
         return True
     for found in HSL_RE.finditer(value):
@@ -701,15 +474,7 @@ def literal_accent(value: str) -> bool:
             return True
     return False
 
-
 def accent_properties(source: str) -> set:
-    """Custom properties whose value is, or refers on to, the accent.
-
-    Declarations are read from the whole document, stylesheet and inline
-    style alike, with no scoping: a name set to the accent anywhere counts
-    everywhere it is used. A var() fallback is part of the value, so it is
-    read too.
-    """
     accent, used_by = set(), {}
     for found in CUSTOM_PROP_RE.finditer(source):
         name, value = found.group(1), found.group(2)
@@ -725,28 +490,13 @@ def accent_properties(source: str) -> set:
                 queue.append(name)
     return accent
 
-
 def is_accent(value: str, accent_vars: set) -> bool:
     return literal_accent(value) or any(
         name in accent_vars for name in VAR_REF_RE.findall(value))
 
-
 def compound_requirement(compound: str):
-    """What an element must carry for one compound selector to match it.
-
-    Classes stay bare names; `#id` and `[attr]` / `[attr=value]` become
-    tokens that element_tokens() produces. Ids and values compare lowercased
-    and any operator other than `=` reads as presence, so a misread only
-    widens the match. None: the compound names nothing an element carries
-    (a type, `*`, a pseudo-class). frozenset(): not modelled, so it matches
-    every element.
-    """
-    # A negation never adds a requirement, so dropping it can only widen
-    # what the rule paints.
     positive = NEGATION_RE.sub("", compound)
     if FUNCTIONAL_PSEUDO_RE.search(positive):
-        # :is(), :where(), :has() and the like are not modelled. Fail
-        # closed: the paint reaches every element.
         return frozenset()
     bare = re.sub(r"\[[^\]]*\]", " ", positive)
     tokens = set(re.findall(r"\.([\w-]+)", bare))
@@ -763,7 +513,6 @@ def compound_requirement(compound: str):
             tokens.add("[%s]" % name)
     return frozenset(tokens) if tokens else None
 
-
 def element_tokens(attrs: dict) -> set:
     tokens = set(attrs.get("class", "").split())
     if "id" in attrs:
@@ -772,16 +521,7 @@ def element_tokens(attrs: dict) -> set:
         tokens.update(("[%s]" % name, "[%s=%s]" % (name, value.lower())))
     return tokens
 
-
 def class_paints(source: str, accent_vars: set) -> dict:
-    """Required tokens -> fill/stroke values from a rule that names them.
-
-    Read for paper masks; the accent check uses selector_rules(). Each key
-    is the frozenset of classes, ids and attributes one compound selector
-    requires, so `.series.focal rect` paints only under an element
-    carrying both classes and `[data-name="Auth"] rect` only under Auth.
-    `("stroke", <tokens>)` keys hold the stroke values alone.
-    """
     found = {}
     for match in STYLE_RE.finditer(source):
         css = blank_css_comments(match.group("body"))
@@ -797,17 +537,11 @@ def class_paints(source: str, accent_vars: set) -> dict:
                 typed = re.match(r"([A-Za-z][\w-]*)", subject)
                 if typed and typed.group(1).lower() in NON_MARK_TAGS:
                     continue
-                # `.hot rect` paints the rects under whatever carries
-                # .hot, so an ancestor compound counts as well as the
-                # subject's. A compound such as `.series.focal` only matches
-                # an element that carries every class it names.
                 fills = paints
                 strokes = [value.strip() for value in STROKE_DECL_RE.findall(rule.group(2))]
                 required_sets = [required for required in map(compound_requirement, compounds)
                                  if required is not None]
                 if not required_sets:
-                    # Only types, `*` and pseudo-classes: an accent it sets
-                    # may reach any paper mask.
                     required_sets = [frozenset()]
                     fills = [value for value in fills if is_accent(value, accent_vars)]
                     strokes = [value for value in strokes if is_accent(value, accent_vars)]
@@ -816,25 +550,10 @@ def class_paints(source: str, accent_vars: set) -> dict:
                     found.setdefault(("stroke", required), []).extend(strokes)
     return found
 
-
-# Shapes that never hold another element, so a rule painting one of them
-# can't reach a paper-mask circle or pass a stroke down to it.
 LEAF_TAGS = {"rect", "line", "path", "text", "tspan", "polygon", "polyline",
              "ellipse", "image", "use"}
 
-
 def class_stroke_rules(source: str) -> list:
-    """Stroke rules a paper mask's ancestors may pass down.
-
-    One (required classes, on_subject, reaches_mask, strokes) entry per
-    class-bearing compound. `on_subject` marks the compound the rule paints
-    (`.outer{stroke:...}` paints the group itself, so it inherits and can be
-    overridden further down). A non-subject compound (`.hot rect`) paints
-    descendants; `reaches_mask` says whether its subject can be the mask
-    or a group between it and the ancestor (anything but a leaf shape).
-    A descendant rule on a group (`.outer g`) is kept as reaching the mask
-    without working out which group it lands on, so it fails closed.
-    """
     rules = []
     for match in STYLE_RE.finditer(source):
         css = blank_css_comments(match.group("body"))
@@ -853,8 +572,6 @@ def class_stroke_rules(source: str) -> list:
                 for index, compound in enumerate(compounds):
                     positive = NEGATION_RE.sub("", compound)
                     if FUNCTIONAL_PSEUDO_RE.search(positive):
-                        # Not modelled: fail closed, the stroke reaches the
-                        # mask and nothing overrides it.
                         rules.append((frozenset(), False, True, strokes))
                         continue
                     required = frozenset(re.findall(r"\.([\w-]+)", positive))
@@ -862,7 +579,6 @@ def class_stroke_rules(source: str) -> list:
                         rules.append((required, index == len(compounds) - 1,
                                       reaches_mask, strokes))
     return rules
-
 
 def matching_class_paints(attrs: dict, paints: dict, stroke: bool) -> list:
     tokens = element_tokens(attrs)
@@ -875,31 +591,24 @@ def matching_class_paints(attrs: dict, paints: dict, stroke: bool) -> list:
             values.extend(found)
     return values
 
-
 def element_paints(attrs: dict, paints: dict) -> list:
     values = [attrs[key] for key in ("fill", "stroke") if key in attrs]
     values.extend(declared_paints(attrs.get("style", "")))
     values.extend(matching_class_paints(attrs, paints, stroke=False))
     return values
 
-
 def stroke_paints(attrs: dict, paints: dict) -> list:
-    """Stroke values an element states itself (attribute, style, class)."""
     values = [attrs["stroke"]] if "stroke" in attrs else []
     values.extend(value.strip() for value in
                   STROKE_DECL_RE.findall(blank_css_comments(attrs.get("style", ""))))
     values.extend(matching_class_paints(attrs, paints, stroke=True))
     return values
 
-
 def wears_accent(tag: str, attrs: dict, chain: list, accent_vars: set, rules: list) -> bool:
-    """Accent from the element's own attribute or inline style, or a <style> rule selecting it."""
     return any(is_accent(value, accent_vars) for value in element_paints(attrs, {})) \
         or css_matches(tag, element_tokens(attrs), chain, rules)
 
-
 def figure_paper(source: str):
-    """Fill of the full-bleed paper rect, if this figure states one."""
     for match in RECT_RE.finditer(source):
         attrs = attrs_of(match.group("attrs"))
         if attrs.get("width", "").strip() != "100%":
@@ -908,7 +617,6 @@ def figure_paper(source: str):
         if fill.startswith("#"):
             return fill
     return None
-
 
 def hides(attrs: dict, opacities=("opacity", "fill-opacity", "stroke-opacity")) -> bool:
     if "hidden" in attrs:
@@ -926,9 +634,7 @@ def hides(attrs: dict, opacities=("opacity", "fill-opacity", "stroke-opacity")) 
             return True
     return declares_hidden(blank_css_comments(attrs.get("style", "")), opacities)
 
-
 def declares_hidden(css: str, opacities) -> bool:
-    """Does this declaration block set display:none, visibility:hidden or an opacity of 0?"""
     for match in HIDE_DECL_RE.finditer(css):
         prop = match.group(1).lower()
         raw = match.group(2).split("!")[0].strip().lower()
@@ -942,15 +648,12 @@ def declares_hidden(css: str, opacities) -> bool:
                 return True
     return False
 
-
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link",
              "meta", "source", "track", "wbr"}
 ANY_TAG_RE = re.compile(
     r"<(?P<close>/?)(?P<tag>[A-Za-z][\w:-]*)\b(?P<attrs>" + TAG_BODY + r"*?)(?P<selfclose>/?)>")
 
-
 def svg_ancestors(source: str) -> list:
-    """(tag, attrs) for the first <svg> and every element open around it."""
     found = re.search(r"<svg\b", source, re.IGNORECASE)
     if found is None:
         return []
@@ -966,24 +669,12 @@ def svg_ancestors(source: str) -> list:
     svg = ANY_TAG_RE.match(source, found.start())
     return stack + [("svg", attrs_of(svg.group("attrs")) if svg else {})]
 
-
 def compound_kind(compound: str) -> tuple:
-    """(type or None, required tokens) for one compound selector."""
     typed = re.match(r"[A-Za-z][\w-]*", compound)
     return (typed.group().lower() if typed else None,
             compound_requirement(compound) or frozenset())
 
-
 def selector_rules(source: str, wanted) -> list:
-    """(type, subject tokens, ancestors) for each selector of a rule `wanted` accepts.
-
-    The subject compound must match the element itself, by type when it
-    names one. `ancestors` holds (type, tokens) for every other compound,
-    outermost first, and they must match the element's strict ancestors in
-    that order. `>` reads as any ancestor and a sibling combinator drops
-    them; both only widen the match. A subject naming only a type, `*` or
-    pseudo-classes matches every element of that type.
-    """
     rules = []
     for match in STYLE_RE.finditer(source):
         css = blank_css_comments(match.group("body"))
@@ -1000,14 +691,10 @@ def selector_rules(source: str, wanted) -> list:
                 rules.append(kinds[-1] + (ancestors,))
     return rules
 
-
 def css_matches(tag: str, tokens: set, chain: list, rules: list) -> bool:
-    """Does a rule select this element? `chain`: (tag, tokens) of its strict ancestors, outermost first."""
     for kind, subject, ancestors in rules:
         if kind not in (None, tag) or not subject <= tokens:
             continue
-        # Nearest matching ancestor first, walking outwards, which finds a
-        # match for a chain of descendant combinators whenever one exists.
         index = len(chain)
         for need_kind, need in reversed(ancestors):
             while index:
@@ -1020,12 +707,9 @@ def css_matches(tag: str, tokens: set, chain: list, rules: list) -> bool:
             return True
     return False
 
-
 TSPAN_TAG_RE = re.compile(r"<(?P<close>/?)tspan\b(?P<attrs>" + TAG_BODY + r"*?)(?P<selfclose>/?)>", re.IGNORECASE)
 
-
 def tspan_chains(body: str, chain: list) -> list:
-    """(tokens, strict ancestors) for every <tspan> in a label, nested ones included."""
     found, stack = [], []
     for tag in TSPAN_TAG_RE.finditer(body):
         if tag.group("close"):
@@ -1038,7 +722,6 @@ def tspan_chains(body: str, chain: list) -> list:
             stack.append(("tspan", tokens))
     return found
 
-
 def positioned_tspan(body: str) -> bool:
     for match in TSPAN_RE.finditer(body):
         attrs = attrs_of(match.group("attrs"))
@@ -1046,10 +729,8 @@ def positioned_tspan(body: str) -> bool:
             return True
     return False
 
-
 def font_stylesheet(href: str) -> bool:
     return href.startswith("https://fonts.googleapis.com/")
-
 
 def nonrendering_spans(source: str) -> list:
     events = [(m.start(), 0, m.group("tag").lower())
@@ -1068,7 +749,6 @@ def nonrendering_spans(source: str) -> list:
             stack.pop()
     return spans
 
-
 def axis_left(items: list, source: str) -> float:
     lefts = []
     for item in items:
@@ -1082,7 +762,6 @@ def axis_left(items: list, source: str) -> float:
             lefts.append(tick_x)
     return min(lefts) if lefts else 0.0
 
-
 def view_x_span(source: str) -> tuple:
     match = re.search(r"<svg\b(?P<attrs>[^>]*)>", source, re.IGNORECASE)
     raw = "0 0 1000 500"
@@ -1093,7 +772,6 @@ def view_x_span(source: str) -> tuple:
         return parts[0], parts[0] + parts[2]
     return 0.0, 1000.0
 
-
 def parse_series(source: str, findings: list, name: str) -> list:
     accent_vars = accent_properties(source)
     paints = class_paints(source, accent_vars)
@@ -1102,7 +780,6 @@ def parse_series(source: str, findings: list, name: str) -> list:
     hidden = nonrendering_spans(source)
     series = []
     groups = groups_of(source)
-    # fail closed: no cascade, so a later rule that restores visibility does not clear a hide
     hide_rules = selector_rules(source, lambda css: declares_hidden(css, ("opacity",)))
     label_hide_rules = selector_rules(
         source, lambda css: declares_hidden(css, ("opacity", "fill-opacity")))
@@ -1110,16 +787,11 @@ def parse_series(source: str, findings: list, name: str) -> list:
         is_accent(value, accent_vars) for value in declared_paints(css)))
     page = svg_ancestors(source)
     outer = [(tag, element_tokens(attrs)) for tag, attrs in page]
-    # Hiding or painting the <svg> or a page element around it reaches every
-    # series. Only whole-element opacity counts: a box with fill-opacity 0
-    # still draws its stroke.
     page_hidden = any(hides(attrs, ("opacity",))
                       or css_matches(tag, outer[index][1], outer[:index], hide_rules)
                       for index, (tag, attrs) in enumerate(page))
     page_accent = any(wears_accent(tag, attrs, outer[:index], accent_vars, accent_rules)
                       for index, (tag, attrs) in enumerate(page))
-    # Each group's strict ancestors, outermost first, and whether it or one
-    # of them wears the accent, which every series inside inherits.
     around, accented, stack = {}, {}, []
     for group in groups:
         while stack and stack[-1][0] <= group.start():
@@ -1130,14 +802,11 @@ def parse_series(source: str, findings: list, name: str) -> list:
             "g", gattrs, around[group.start()], accent_vars, accent_rules)
         stack.append((group.body_at() + len(group.group("body")),
                       ("g", element_tokens(gattrs)), accented[group.start()]))
-    # Groups that stop everything inside them drawing.
     hiding = [(group.body_at(), group.body_at() + len(group.group("body")))
               for group in groups
               if hides(attrs_of(group.group("attrs")), ("opacity",))
               or css_matches("g", element_tokens(attrs_of(group.group("attrs"))),
                              around[group.start()], hide_rules)]
-    # A label is drawn by its fill, so fill-opacity 0 on it or anything
-    # around it hides it too, though a box with fill-opacity 0 still draws.
     text_opacities = ("opacity", "fill-opacity")
     page_hides_labels = any(hides(attrs, text_opacities)
                             or css_matches(tag, outer[index][1], outer[:index], label_hide_rules)
@@ -1193,8 +862,6 @@ def parse_series(source: str, findings: list, name: str) -> list:
                 % (where, attrs["data-name"])
             )
             continue
-        # A mark that paints nothing still passes the geometry below: it is a
-        # five-number summary no reader sees.
         for mark in OPEN_TAG_RE.finditer(body):
             mattrs = attrs_of(mark.group("attrs"))
             role = mattrs.get("data-role", "").strip().lower()
@@ -1230,14 +897,12 @@ def parse_series(source: str, findings: list, name: str) -> list:
                  for group in groups if body_at <= group.start() < body_end]
 
         def chain_at(offset: int) -> list:
-            """Strict ancestors of the element starting at `offset`, outermost first."""
             return series_chain + [entry for start, end, entry in inner if start <= offset < end]
 
         for mark in OPEN_TAG_RE.finditer(body):
             mattrs = attrs_of(mark.group("attrs"))
             if not ({"data-role", "data-outlier", "data-name"} & set(mattrs)):
                 continue
-            # check_structure reports a series whose own group is hidden.
             if inside_span(body_at + mark.start(), hidden) \
                     and not inside_span(match.start(), hidden):
                 findings.append(
@@ -1246,7 +911,6 @@ def parse_series(source: str, findings: list, name: str) -> list:
                     % (name, line_of(source, body_at + mark.start()),
                        attrs["data-name"], mark.group("tag").lower())
                 )
-            # The series group's own span is in `hiding` when it hides itself.
             at = body_at + mark.start()
             if drawn and {"data-role", "data-outlier"} & set(mattrs) and (
                     page_hidden or hides(mattrs, ("opacity",))
@@ -1291,9 +955,6 @@ def parse_series(source: str, findings: list, name: str) -> list:
                 continue
             caps.append(tuple(cap_xs))
         cy = box_nums[1] + box_nums[3] / 2.0
-        # Paint inherits, so the series <g> itself, any group or page element
-        # around it and any nested group count, and so does any shape the
-        # series draws, not only the rect/line/circle marks bound above.
         accent = accented[match.start()] or any(
             wears_accent(mark.group("tag").lower(), attrs_of(mark.group("attrs")),
                          chain_at(body_at + mark.start()), accent_vars, accent_rules)
@@ -1333,16 +994,6 @@ def parse_series(source: str, findings: list, name: str) -> list:
                 )
                 continue
             outliers.append((value, cx, ccy))
-        # Paint inherits: a mask that states no stroke of its own takes the
-        # stroke of the nearest ancestor that sets one (the <svg> itself, a
-        # wrapper, the series group, a group inside it), so an inner
-        # stroke="none" overrides an outer stroke. Only the circle's own
-        # ancestors count: a sibling group's stroke never reaches it.
-        # A class rule counts as the ancestor's own stroke only when the
-        # ancestor is the rule's subject (`.outer{stroke:...}`). A rule that
-        # paints descendants (`.hot circle`, `.hot g`) is treated as reaching
-        # the mask directly, so no inner group overrides it; one whose subject
-        # is a leaf shape (`.hot rect`) never reaches the mask at all.
         for cattrs, at in unbound:
             ancestors = [attrs_of(g.group("attrs")) for g in groups
                          if g.body_at() <= at < g.body_at() + len(g.group("body"))]
@@ -1401,7 +1052,6 @@ def parse_series(source: str, findings: list, name: str) -> list:
                 )
             at = body_at + text.start()
             text_chain = chain_at(at) + [("text", element_tokens(tattrs))]
-            # A series already reported never drawn takes its label with it.
             if hides(tattrs) or any(
                     hides(attrs_of(tspan.group("attrs")))
                     for tspan in TSPAN_RE.finditer(text.group("body"))) or (
@@ -1443,7 +1093,6 @@ def parse_series(source: str, findings: list, name: str) -> list:
         ))
     return series
 
-
 def check_scale(items: list, findings: list, source: str, name: str):
     points = []
     for item in items:
@@ -1470,8 +1119,6 @@ def check_scale(items: list, findings: list, source: str, name: str):
             % name
         )
         return None
-    # Leave-one-out: dropping any one point must still recover this slope
-    # within 5%, so one dishonest mark cannot set the line it is judged on.
     if len(distinct) >= 3:
         for skip in distinct:
             rest = [point for point in distinct if point != skip]
@@ -1561,7 +1208,6 @@ def check_scale(items: list, findings: list, source: str, name: str):
                 )
     return (slope, intercept, at)
 
-
 def check_focal(items: list, findings: list, name: str) -> None:
     accents = [item for item in items if item.accent]
     if len(accents) > 1:
@@ -1571,9 +1217,7 @@ def check_focal(items: list, findings: list, name: str) -> None:
             "one focal series" % (name, len(accents))
         )
 
-
 def check_shapes(items: list, findings: list, source: str, name: str) -> None:
-    """The perpendicular half of the geometry: the scale test reads only x."""
     for item in items:
         where = "%s:%d" % (name, line_of(source, item.offset))
         top, bottom = item.box_y, item.box_y + item.box_h
@@ -1620,7 +1264,6 @@ def check_shapes(items: list, findings: list, source: str, name: str) -> None:
                                  fence_lo, fence_hi)
             )
 
-
 def check_labels(items: list, findings: list, source: str, name: str) -> None:
     left = axis_left(items, source)
     view_lo, view_hi = view_x_span(source)
@@ -1660,7 +1303,6 @@ def check_labels(items: list, findings: list, source: str, name: str) -> None:
                 % (where, item.name, "?" if x is None else "%g" % x, left)
             )
 
-
 def check_names(items: list, findings: list, name: str) -> None:
     seen = {}
     for item in items:
@@ -1683,7 +1325,6 @@ def check_names(items: list, findings: list, name: str) -> None:
             "%s: %d outliers against a budget of %d — past that the tail is "
             "a list, not a story" % (name, total_outliers, MAX_OUTLIERS)
         )
-
 
 def check_ticks(scale, source: str, findings: list, name: str) -> None:
     if scale is None:
@@ -1737,13 +1378,10 @@ def check_ticks(scale, source: str, findings: list, name: str) -> None:
             "scale and the drawn boxes cannot drift apart" % name
         )
 
-
 def inside_span(offset: int, spans: list) -> bool:
     return any(start <= offset < end for start, end in spans)
 
-
 def check_structure(source: str, items: list, findings: list, name: str) -> None:
-    """Carriers that move or hide a series without touching a checked attribute."""
     for match in FORBIDDEN_RE.finditer(source):
         tag = match.group("tag").lower()
         findings.append(
@@ -1807,7 +1445,6 @@ def check_structure(source: str, items: list, findings: list, name: str) -> None
                 % (name, line_of(source, match.start()), role)
             )
 
-
 def check_source(path: Path, raw: str) -> list:
     source = blank_comments(raw)
     findings: list = []
@@ -1849,13 +1486,11 @@ def check_source(path: Path, raw: str) -> list:
         check_transforms(source, findings, name)
     return findings
 
-
 def check(path: Path) -> list:
     raw = path.read_text(encoding="utf-8")
     if not looks_like_box_plot(path, raw):
         return []
     return check_source(path, raw)
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(
@@ -1910,7 +1545,6 @@ def main() -> int:
           "summaries, at most one accent series, and every bound tick agreeing "
           "with the mark it names%s" % (checked, tail))
     return 0
-
 
 if __name__ == "__main__":
     for _stream in (sys.stdout, sys.stderr):

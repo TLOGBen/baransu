@@ -1,14 +1,3 @@
-"""Run every TLC check of the swarm-protocol hypothesis.
-
-Each entry answers one question of the README ledger: the protocol against
-the rules in a scope, or one broken variant that must be caught. Every run
-gets its own scratch directory, a time limit and a JVM heap limit; a list
-whose limits add up past the budget is refused.
-
-    python check.py              # every entry
-    python check.py quick        # the protocol's safety runs only
-    python check.py safety1 v-noAsk
-"""
 import os
 import re
 import shutil
@@ -27,19 +16,13 @@ SAFETY_PROPS = ["R2", "R10", "R12"]
 
 ALL = '{"t1", "t2", "t3"}'
 
-# scope -> (module, tasks, workers, late tasks, attempts per task)
 SCOPES = {
-    "s1": ("MC.tla", ALL, "{w1, w2}", '{"t3"}', 2),  # shared path, dependency, late task
-    # three independent tasks, two seats: only asks whether questions can use up
-    # every seat, which needs no second attempt (with two it passed 600 s, 11M states)
+    "s1": ("MC.tla", ALL, "{w1, w2}", '{"t3"}', 2),
     "s2": ("MC2.tla", ALL, "{w1, w2}", "{}", 1),
-    # liveness needs the smallest case of each rule: with three tasks it passed
-    # 600 s (0.6M-0.8M states) because a lasso search cannot drop the step label
-    "ld": ("MC.tla", '{"t1", "t3"}', "{w1}", '{"t3"}', 2),  # t3 depends on t1, added late
-    "li": ("MC2.tla", '{"t1", "t2"}', "{w1}", "{}", 2),     # two independent tasks
+    "ld": ("MC.tla", '{"t1", "t3"}', "{w1}", '{"t3"}', 2),
+    "li": ("MC2.tla", '{"t1", "t2"}', "{w1}", "{}", 2),
 }
 
-# name: (scope, spec, invariants, properties, variant, expected exit, seconds, question)
 RUNS = {
     "safety1": ("s1", "Spec", SAFETY, SAFETY_PROPS, "none", 0, 600, "Q1 safety, scope 1"),
     "safety2": ("s2", "Spec", SAFETY, SAFETY_PROPS, "none", 0, 600, "Q1 safety, scope 2 (seats)"),
@@ -47,7 +30,6 @@ RUNS = {
     "live-silent-dep": ("ld", "Spec", [], ["R4live", "R7", "R8"], "none", 0, 600, "Q2 liveness, user silent, dependency"),
     "live-answer-ind": ("li", "SpecAnswer", [], ["R4live", "R6"], "none", 0, 600, "Q2 liveness, user answers, independent"),
     "live-silent-ind": ("li", "Spec", [], ["R4live", "R8"], "none", 0, 600, "Q2 liveness, user silent, independent"),
-    # each broken variant must be caught (12 = invariant, 13 = temporal or action property)
     "v-verifyNoEv": ("s2", "Spec", ["R1"], [], "verifyNoEv", 12, 120, "R1 can say no"),
     "v-workerWrites": ("s2", "Spec", [], ["R2"], "workerWrites", 13, 120, "R2 can say no"),
     "v-noPathCheck": ("s1", "Spec", ["R3"], [], "noPathCheck", 12, 120, "R3 can say no"),
@@ -63,7 +45,6 @@ RUNS = {
     "v-unboundedBlocks": ("li", "SpecAnswer", [], ["R6"], "unboundedBlocks", 13, 300, "R6 can say no"),
 }
 QUICK = ["safety1", "safety2"]
-
 
 def config(scope, spec, invariants, properties, variant):
     _, tasks, workers, late, attempts = SCOPES[scope]
@@ -84,7 +65,6 @@ def config(scope, spec, invariants, properties, variant):
         lines += ["VIEW StateView", "SYMMETRY WorkerSym"]
     return "\n".join(lines) + "\n"
 
-
 def run(name):
     scope, spec, invariants, properties, variant, expect, limit, question = RUNS[name]
     module = SCOPES[scope][0]
@@ -102,7 +82,6 @@ def run(name):
     try:
         code = p.wait(timeout=limit)
     except subprocess.TimeoutExpired:
-        # the tlc shim starts java as a child: end the whole tree, not only the shim
         if os.name == "nt":
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
         else:
@@ -121,7 +100,6 @@ def run(name):
           f"{'  ' + ','.join(b for b in broke if b) if broke else ''}  ({work / 'tlc.out'})", flush=True)
     return ok
 
-
 def main():
     args = sys.argv[1:]
     names = QUICK if args == ["quick"] else (args or list(RUNS))
@@ -130,7 +108,6 @@ def main():
         sys.exit(f"refused: the limits add up to {total}s, over the {BUDGET_SECONDS}s budget")
     results = [run(n) for n in names]
     sys.exit(0 if all(results) else 1)
-
 
 if __name__ == "__main__":
     main()

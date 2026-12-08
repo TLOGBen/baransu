@@ -27,10 +27,6 @@ function entryType(metadata) {
   return 'other';
 }
 
-// Windows lstat can fall back to directory enumeration when a file handle
-// cannot be opened, and that fallback reports a synthetic link count of one.
-// Treat handle-backed fstat as authoritative and fail closed when it cannot be
-// reconciled with the no-follow path snapshots on either side of the open.
 function captureRegularFileHandle(filePath, initial, subject) {
   const pathKey = subject === 'target'
     ? 'commitPath'
@@ -108,9 +104,6 @@ export function removeEmptyDirectoryWithRetry(directory, { retry = true } = {}) 
       return;
     } catch (error) {
       failure = error;
-      // SMB can acknowledge unlink before a following directory removal sees
-      // the deleted entry disappear. Retrying rmdir is claimant-safe: a real
-      // entry keeps the directory non-empty and is never removed recursively.
       if (error?.code !== 'ENOTEMPTY' || attempt === attempts - 1) break;
       Atomics.wait(
         removalCleanupSignal,
@@ -293,12 +286,6 @@ function closeCapturedDescriptor(descriptor, subject, filePath) {
   }
 }
 
-/**
- * Capture a regular file through an open descriptor. The opaque binding keeps
- * the descriptor alive so callers can prove that the same inode, mode and
- * bytes are still named by either the original path or a deliberate hard-link
- * publication path. Callers must release every successfully captured binding.
- */
 export function captureRegularFileBinding(filePath, {
   subject = 'file',
   expectedSha256,
@@ -420,7 +407,6 @@ export function captureRegularFileBinding(filePath, {
   };
 }
 
-/** Verify a captured descriptor against its original or an alternate linked path. */
 export function verifyRegularFileBinding(binding, { filePath, expectedLinks } = {}) {
   const captured = regularFileBindings.get(binding);
   if (!captured) return relation('unknown', 'regular-file-binding-unavailable');
@@ -462,7 +448,6 @@ export function verifyRegularFileBinding(binding, { filePath, expectedLinks } = 
   });
 }
 
-/** Close and invalidate a captured regular-file binding. */
 export function releaseRegularFileBinding(binding) {
   const captured = regularFileBindings.get(binding);
   if (!captured) return relation('unknown', 'regular-file-binding-unavailable');
@@ -477,9 +462,6 @@ export function releaseRegularFileBinding(binding) {
   let cleanupFailure;
   if (cleanupGroup.bindings === 0) {
     regularFileBindingGroups.delete(cleanupGroup.identityKey);
-    // A staging registry and its publication transaction can bind the same
-    // inode independently. SMB may keep a retired name visible until every
-    // descriptor closes, so cleanup belongs to the inode's last binding.
     for (const directory of cleanupGroup.deferredCleanupDirectories) {
       const cleanup = removeEmptyQuarantine(directory, { retry: true });
       cleanupFailure ||= cleanup;
@@ -673,8 +655,6 @@ function createPublicationRecoveryRecord(directory, snapshot, previous) {
       recoveryFile: recordPath,
     });
   }
-  // POSIX requires the parent directory entry to be synced separately. Do not
-  // claim a kill-recovery record is durable where the platform cannot do that.
   if (process.platform !== 'win32') {
     let directoryDescriptor;
     let directoryFailure;
@@ -703,8 +683,6 @@ function createPublicationRecoveryRecord(directory, snapshot, previous) {
     subject: 'publication-recovery-record',
     expectedSha256: createHash('sha256').update(bytes).digest('hex'),
     expectedBytes: bytes.byteLength,
-    // Windows reports a synthetic POSIX mode whose read bits cannot represent
-    // the private ACL established by the exclusive create above.
     expectedMode: process.platform === 'win32' ? undefined : 0o600,
     expectedLinks: 1,
   });
@@ -744,14 +722,6 @@ function releasePublicationRecoveryRecord(record) {
   return released.status === 'released' ? null : released;
 }
 
-/**
- * Remove a public regular-file name without a verify-to-unlink race. The
- * public entry is first moved into an unpredictable private directory and is
- * deleted only after the caller's still-open binding proves that the moved
- * inode, mode and bytes are the owned entry. If the move captured a successor,
- * restore it with a no-clobber hard link or retain it as recovery material.
- * The caller retains ownership of `binding` and must release it separately.
- */
 export function quarantineRemoveRegularFileBinding(binding, filePath, {
   subject = 'public-entry',
   expectedLinks = 1,
@@ -903,11 +873,6 @@ export function quarantineRemoveRegularFileBinding(binding, filePath, {
   });
 }
 
-/**
- * Create a no-clobber hard-link backup of a bound public file, then remove the
- * public name through the quarantine protocol above. The backup is reported as
- * verified only after both names have been reconciled with the open binding.
- */
 export function backupPublicRegularFileBinding(binding, filePath, backupPath, {
   subject = 'public-entry',
 } = {}) {
@@ -999,12 +964,6 @@ export function backupPublicRegularFileBinding(binding, filePath, backupPath, {
   };
 }
 
-/**
- * Remove a hard-link name that this process just introduced while preserving
- * the source claimant. This is the rollback path when a staged pathname was
- * swapped after its expected binding was verified but before `linkSync` used
- * that pathname.
- */
 export function quarantineRemoveLinkedRegularFileAlias(sourcePath, aliasPath, {
   subject = 'linked-claimant',
 } = {}) {
@@ -1104,19 +1063,6 @@ function restorePublicationBackup(binding, backupPath, commitPath, subject) {
   });
 }
 
-/**
- * Publish a captured candidate without ever replacing an unverified public
- * entry. Existing output is retained through a bound private backup; the new
- * name is created with a no-clobber hard link while the candidate descriptor
- * remains open. Both the staged and public names are then verified through
- * that descriptor before the staged name is retired via quarantine.
- * Replacing an existing entry is recoverable but not crash-atomic: the public
- * name is absent between retiring the verified previous name and linking the
- * candidate. Portable Node.js exposes no replacement compare-and-swap that
- * also preserves a late claimant.
- *
- * The caller owns `binding` and must release it after this function returns.
- */
 export function publishRegularFileBinding(binding, candidatePath, snapshot, {
   subject = 'candidate',
 } = {}) {
@@ -1328,7 +1274,6 @@ export function publishRegularFileBinding(binding, candidatePath, snapshot, {
   };
 }
 
-/** Remove only the directory entry that still names a caller-owned inode. */
 export function removeOwnedRegularFile(filePath, identity, { subject = 'candidate' } = {}) {
   const resolvedPath = path.resolve(filePath);
   let expectedLinks = 1;
@@ -1426,8 +1371,6 @@ function captureWriteSlot(requestedPath) {
 function captureTarget(commitPath) {
   let metadata;
   try {
-    // The canonical commit path names the directory entry that rename will
-    // replace. Never follow a link introduced after canonicalization.
     metadata = fs.lstatSync(commitPath, { bigint: true });
   } catch (error) {
     if (error.code === 'ENOENT') {
@@ -1489,10 +1432,6 @@ function captureRequestedEntry(requestedPath, policy) {
       entryType: type,
       device: metadata.dev,
       inode: metadata.ino,
-      // An unlinked symlink's inode can be reused immediately. Its target can
-      // stay the same while the requested directory entry is a new object.
-      // Reading the link only changes atime, so these no-follow timestamps
-      // distinguish that replacement without tracking target-file writes.
       ...(type === 'symbolic-link' ? {
         changedAtNs: metadata.ctimeNs,
         createdAtNs: metadata.birthtimeNs,
@@ -1512,13 +1451,6 @@ function requestedEntryMatches(left, right) {
           && left.createdAtNs === right.createdAtNs)));
 }
 
-/**
- * Capture the physical directory-entry slot and target identity used by a
- * verified publication. Hard links are intentionally unsupported: replacing
- * one name cannot safely update its unknown sibling names.
- * `regular-or-absent` additionally rejects requested-entry symlinks and special
- * nodes for sidecars whose public name itself must never be followed.
- */
 export function captureAtomicOutput(outputPath, { requestedEntryPolicy = 'followable-alias' } = {}) {
   if (!['followable-alias', 'regular-or-absent'].includes(requestedEntryPolicy)) {
     return relation('unknown', 'invalid-requested-entry-policy', { requestedEntryPolicy });
@@ -1549,7 +1481,6 @@ export function captureAtomicOutput(outputPath, { requestedEntryPolicy = 'follow
   };
 }
 
-/** Re-resolve and verify the exact write slot plus its absent/file identity. */
 export function verifyAtomicOutput(snapshot) {
   const currentRequestedEntry = captureRequestedEntry(
     snapshot.requestedPath,
@@ -1645,9 +1576,7 @@ function parsePublicationRecoveryRecord(buffer) {
     && validEntry
     && typeof target.commitPath === 'string' && path.isAbsolute(target.commitPath)
     && typeof target.parentPath === 'string' && path.isAbsolute(target.parentPath)
-    // path-contract-allow: lexical-capability -- A record must exactly decompose the captured canonical target spelling.
     && typeof target.name === 'string' && target.name === path.basename(target.commitPath)
-    // path-contract-allow: lexical-capability -- A record must exactly decompose the captured canonical target spelling.
     && target.parentPath === path.dirname(target.commitPath)
     && parseDecimal(target.parentDevice) !== null && parseDecimal(target.parentInode) !== null;
   if (!valid) return relation('unknown', 'publication-recovery-record-invalid');
@@ -1691,7 +1620,6 @@ function verifyPublicationRecoveryDirectory(directory, metadata, record) {
       recoveryDirectory: directory,
     });
   }
-  // path-contract-allow: lexical-capability -- The generated private-directory component is an exact record-bound capability.
   if (path.basename(directory) !== record.recovery.name
     || !parentMetadata.isDirectory()
     || parentMetadata.dev !== record.target.parentDevice
@@ -1715,9 +1643,7 @@ function verifyRetiredPublicationSlot(record) {
   const { target } = record;
   const slot = captureWriteSlot(target.requestedPath);
   if (slot.status !== 'captured') return slot;
-  // path-contract-allow: lexical-capability -- The recaptured canonical commit spelling must exactly match the recorded capability.
   const commitPathChanged = slot.slot.commitPath !== target.commitPath;
-  // path-contract-allow: lexical-capability -- The recaptured canonical parent spelling must exactly match the recorded capability.
   const parentPathChanged = slot.slot.parentPath !== target.parentPath;
   if (commitPathChanged
     || parentPathChanged
@@ -1790,14 +1716,6 @@ function releaseRecoveryBindings(result, recordBinding, backupBinding) {
   };
 }
 
-/**
- * Explicitly restore one retired output after a process crash. This is not a
- * directory scanner: callers must name the private recovery directory they
- * intend to recover. A record is only a claim; the restored byte stream must
- * still match its recorded inode, mode, SHA-256 and size, the original parent
- * slot and aliases must still resolve identically, and the public name must be
- * absent. `linkSync` is deliberately no-clobber, so a later claimant wins.
- */
 export function recoverRetiredPublication(recoveryDirectory) {
   const directory = path.resolve(recoveryDirectory);
   let directoryMetadata;
@@ -1888,9 +1806,6 @@ export function recoverRetiredPublication(recoveryDirectory) {
       recoveryFile: backupPath,
     }, capturedRecord.binding);
   }
-  // This second check narrows the remaining path-based link window. It cannot
-  // make `linkSync` descriptor-bound, but it avoids linking after an ordinary
-  // observed parent, alias, target, or backup change.
   const beforeLinkSlot = verifyRetiredPublicationSlot(parsed.record);
   const beforeLinkBackup = verifyRegularFileBinding(capturedBackup.binding, {
     filePath: backupPath,
@@ -1933,9 +1848,6 @@ export function recoverRetiredPublication(recoveryDirectory) {
     expectedLinks: 2,
   });
   if (publicState.status !== 'match' || backupState.status !== 'match') {
-    // We may have introduced an alias to a pathname that was swapped after the
-    // pre-link checks. Remove only that alias when it is still a verified
-    // two-link pair; otherwise preserve every uncertain name for inspection.
     const linkedAliasCleanup = quarantineRemoveLinkedRegularFileAlias(
       backupPath,
       parsed.record.target.commitPath,

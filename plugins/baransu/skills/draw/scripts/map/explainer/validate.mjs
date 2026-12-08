@@ -11,9 +11,6 @@ const NODE_KEYS = {architecture:'components',sequence:'participants',lifecycle:'
 const EDGE_KEYS = {architecture:'connections',sequence:'messages',lifecycle:'transitions',erd:'relationships',class:'relationships',workflow:'edges',dataflow:'edges'};
 const at = (document,pointer) => pointer.split('/').slice(1).reduce((value,key)=>value?.[key.replaceAll('~1','/').replaceAll('~0','~')],document);
 
-/** Structural and semantic author validation; resource preparation owns byte and Git verification.
- * Deferred references into external native files are checked after prepareExplainerDiagrams.
- */
 export function validateExplainer(document, {sourceMap = {}, inputPath, writingMode = 'warn'} = {}) {
   const diagnostics = [], entries = [];
   function location(pointer,component,panelId) {

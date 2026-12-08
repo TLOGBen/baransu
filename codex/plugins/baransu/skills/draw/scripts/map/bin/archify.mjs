@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -134,10 +133,6 @@ function legacyDeliveryLockPaths(artifactPaths) {
 }
 
 function deliveryLockPath(artifactPath) {
-  // A directory-wide mutex is deliberately conservative. Future 8.3, case,
-  // and Unicode aliases cannot be assigned a sound canonical filename before
-  // the artifact exists, so a per-artifact lock can split one delivery into
-  // multiple owners. Provenance and pending journals remain artifact-specific.
   const artifact = path.resolve(artifactPath);
   let directory;
   try {
@@ -550,9 +545,6 @@ function acquireDeliveryLock(
     try {
       return lockPathsAlias(comparableLeft, comparableRight);
     } catch {
-      // An indeterminate future-name relation is not evidence of aliasing.
-      // Keep both candidates; an EEXIST below is accepted only when dev/ino
-      // proves that it names a lock already created by this attempt.
       return false;
     }
   };
@@ -610,7 +602,6 @@ function acquireDeliveryLock(
               return undefined;
             }
           } catch {
-            // Preserve the original EEXIST classification below.
           }
         }
         if (error.code === 'EEXIST') collisionPath = ownedLockPath;
@@ -621,16 +612,9 @@ function acquireDeliveryLock(
       try {
         handleIdentity = fs.fstatSync(descriptor, { bigint: true });
       } catch (error) {
-        // A transient first inspection failure must not strand the public
-        // lock. Bind ownership from the still-open handle before cleanup.
         try {
           handleIdentity = fs.fstatSync(descriptor, { bigint: true });
         } catch {
-          // Both handle metadata reads failed. Stamp the still-open inode with
-          // this attempt's unpredictable receipt before consulting the public
-          // path. A replacement claimant cannot be mistaken for our empty
-          // lock, while a successful content-bound capture gives cleanup the
-          // identity it needs after the original descriptor is closed.
           const recoveryReceipt = `${JSON.stringify({ schemaVersion: 1, receiptId, pid: process.pid })}\n`;
           const recoveryContent = artifactIdentity(Buffer.from(recoveryReceipt));
           let captured;
@@ -822,9 +806,6 @@ function cleanupOwnedStagingDirectory(directory, identity, registry, fileBinding
         subject: entry.subject,
         expectedLinks: entry.expectedLinks,
       });
-      // A missing path means the transaction already moved or finalized this
-      // owned inode. Every other non-removal result is deliberately preserved:
-      // it may be a concurrent claimant rather than an entry we created.
       if (removed.status !== 'removed'
         && !['ENOENT', 'ENOTDIR'].includes(removed.reason?.systemCode)) {
         failures.push(`${entry.filePath}: ${removed.reason?.code || removed.status}`);
@@ -850,9 +831,6 @@ function cleanupOwnedStagingDirectory(directory, identity, registry, fileBinding
 }
 
 function createOwnedEmptyStagingDirectory(prefix) {
-  // Node's Windows mkdtemp binding does not consistently promote an ordinary
-  // UNC prefix past MAX_PATH. Use the equivalent namespaced spelling for the
-  // syscall while preserving the same physical directory identity.
   const directory = fs.mkdtempSync(path.toNamespacedPath(prefix));
   const metadata = fs.lstatSync(directory, { bigint: true });
   if (!metadata.isDirectory() || metadata.isSymbolicLink() || metadata.ino === 0n) {
@@ -888,9 +866,6 @@ function removeEmptyStagingDirectoryWithRetry(directory) {
       return;
     } catch (error) {
       failure = error;
-      // SMB can acknowledge the last file removal before the directory view
-      // catches up. Retrying an empty-directory removal is claimant-safe: any
-      // real entry keeps returning ENOTEMPTY and is never removed recursively.
       if (error?.code !== 'ENOTEMPTY' || attempt === stagingRemovalAttempts - 1) break;
       Atomics.wait(
         stagingRemovalSignal,
@@ -955,13 +930,9 @@ function removeOwnedEmptyStagingDirectory(directory, identity, { throwOnFailure 
     || moved.ino === 0n
     || moved.dev !== identity.device
     || moved.ino !== identity.inode) {
-    // A claimant won the public move boundary. Preserve it under the private
-    // quarantine name; directories have no portable no-clobber restore link.
     return false;
   }
   try {
-    // The unpredictable 0700 quarantine closes the public replacement race.
-    // Never recurse: unexpected contents remain available for recovery.
     removeEmptyStagingDirectoryWithRetry(movedPath);
     removeEmptyStagingDirectoryWithRetry(quarantine);
     return true;
@@ -1670,8 +1641,6 @@ function recordDeliveryFailure(options) {
     }
   }
   const stableOutput = state?.output || canonicalExistingDeliveryOutput(output);
-  // Keep independent evidence even when the artifact is unreadable or the
-  // provenance target is locked, aliases the input, or cannot be replaced.
   let journalError;
   if (!recorded && !state?.pendingIdentity) {
     try {
@@ -1711,8 +1680,6 @@ function recordDeliveryFailure(options) {
         } else if (['ENOENT', 'ENOTDIR'].includes(artifactCapture.reason?.systemCode)) {
           recorded = { ok: true, status: 'absent' };
         }
-        // A failed marker does not need an artifact hash to invalidate old
-        // evidence. Non-regular or changing paths are never followed.
       }
       if (!recorded) {
       const provenancePath = state?.provenancePath || deliveryProvenancePath(stableOutput);
@@ -1871,9 +1838,6 @@ function recordDeliveryFailure(options) {
   return recorded;
 }
 
-// Locale warnings for a successfully rendered candidate. Diagnostic renderers
-// record them without printing text; validate/deliver disclose them before
-// checking the artifact and reuse the same diagnostics in successful receipts.
 async function specificationLocaleDiagnostics(type, specification) {
   let meta;
   try {
@@ -2252,8 +2216,6 @@ function rendererPath(type) {
   return path.join(skillRoot, 'renderers', type, `render-${type}.mjs`);
 }
 
-// Default capture ceiling for piped child output. spawnSync's own default
-// is 1 MiB, which is below what a dense diagram's checker receipt reaches.
 const DEFAULT_MAX_BUFFER = 64 * 1024 * 1024;
 
 function runNode(args, options = {}) {
@@ -2264,8 +2226,6 @@ function runNode(args, options = {}) {
     maxBuffer: options.maxBuffer ?? DEFAULT_MAX_BUFFER,
     env: options.env ? { ...process.env, ...options.env } : process.env,
   });
-  // spawnSync can report a system failure after a child has exited zero. A
-  // truncated renderer or checker result is never a successful invocation.
   if (result.error && result.status === 0) {
     result.archifyRawStatus = result.status;
     result.status = 1;
@@ -2273,11 +2233,6 @@ function runNode(args, options = {}) {
   return result;
 }
 
-// The artifact checker prints its whole receipt on stdout; a dense,
-// warning-heavy diagram can grow that receipt past spawnSync's 1 MiB
-// default, which kills the child before it reports a verdict. Deliver,
-// validate, migrate, compare, and check share this explicit limit so one
-// environment knob moves them together.
 function artifactCheckMaxBuffer() {
   const raw = process.env.ARCHIFY_CHECK_MAX_BUFFER;
   if (raw === undefined || raw === '') return DEFAULT_MAX_BUFFER;
@@ -2285,8 +2240,6 @@ function artifactCheckMaxBuffer() {
   return Number.isFinite(parsed) && Math.floor(parsed) >= 1 ? Math.floor(parsed) : DEFAULT_MAX_BUFFER;
 }
 
-// A checker terminated while streaming its output never judged the
-// artifact; its truncated stdout must not be reinterpreted as a verdict.
 function checkerOutputLimitDiagnostics(check, limitBytes) {
   if (check.error?.code !== 'ENOBUFS') return null;
   const receivedBytes = Buffer.byteLength(check.stdout || '', 'utf8');
@@ -2681,8 +2634,6 @@ function rendererFailure(result) {
       };
     }
   } catch {
-    // The diagnostic boundary is intentionally fail-closed. Never copy a raw
-    // Node stack into a machine receipt when a renderer exits unexpectedly.
   }
   return {
     error: 'Renderer failed before emitting a structured diagnostic.',
@@ -2951,9 +2902,6 @@ function commitComparePair({
         reason: { code: 'atomic-output-runtime-unavailable' },
       });
     }
-    // Re-resolve and bind both requested write slots and candidate inodes
-    // before moving either target. The held handles keep bytes, mode and
-    // identity authoritative across every publish/finalize transition.
     for (const item of targets) {
       const verification = verifyAtomicOutput(item.capture.snapshot);
       if (verification.status !== 'match') throw targetChanged(item, verification);
@@ -3008,9 +2956,6 @@ function commitComparePair({
       });
       if (candidate.status !== 'match') throw targetChanged(item, candidate);
       try {
-        // linkSync is the no-clobber publish primitive: unlike renameSync, it
-        // fails with EEXIST if another writer claims an absent slot after the
-        // final snapshot verification.
         fs.linkSync(item.candidate, item.capture.commitPath);
       } catch (error) {
         if (error?.code === 'EEXIST') {
@@ -3036,9 +2981,6 @@ function commitComparePair({
       });
       if (current.status !== 'match') throw targetChanged(item, current);
     }
-    // The target remains the durable link. Removing the staging links inside
-    // the transaction keeps successful outputs at nlink=1 even if the outer
-    // best-effort staging-directory cleanup later fails.
     for (const item of committed) {
       const staged = verifyRegularFileBinding(item.candidateBinding, {
         filePath: item.candidate,
@@ -3144,9 +3086,6 @@ function commitComparePair({
           item.backupVerified = false;
           throw new Error('the recoverable backup was replaced before rollback');
         }
-        // Publish the previous file without clobbering a claimant that appears
-        // after the absence check. The backup remains the recovery source until
-        // the restored hard link has been identity-verified.
         fs.linkSync(item.backup, item.capture.commitPath);
         for (const restoredPath of [item.capture.commitPath, item.backup]) {
           const restored = verifyRegularFileBinding(item.previousBinding, {
@@ -3175,8 +3114,6 @@ function commitComparePair({
         }
       } catch (error) {
         rollbackErrors.push(`${item.label}: restore failed (${error.message})`);
-        // Track failed restoration rather than probing existence: a permission
-        // error must not make cleanup discard a potentially recoverable backup.
         if (item.backupPresent !== false) {
           recoveryFiles.push({
             backup: item.backup,
@@ -3420,8 +3357,6 @@ function commitDeliveryPair({
         throw deliveryTargetStateError(item.capture.requestedPath, item.label, finalized);
       }
     }
-    // Finalization is part of the commit: keep the old files recoverable until
-    // the journal has been removed and checkers can accept the new artifact.
     assertDeliveryOwnership(ownership, 'finalize the delivery journal', { pending: 'owned' });
     quarantineRemoveOwnedDeliveryEntry(state, {
       filePath: state.pendingPath,
@@ -3566,8 +3501,6 @@ function commitDeliveryPair({
         } catch (error) {
           if (error.deliveryOwnershipCode === 'delivery/ownership-lost') throw error;
           rollbackErrors.push(`${item.label}: restore failed (${error.message})`);
-          // A failed restoration leaves this exact backup at its source path.
-          // Record it without probing the failing recovery path again.
           if (item.backupPresent !== false) {
             recoverableBackups.push({
               label: item.backupVerified === true
@@ -3730,9 +3663,6 @@ async function commandCompare(args) {
   const explicitReceiptTarget = options.receipt ? path.resolve(options.receipt) : undefined;
   const rawOutputTarget = requestedOutput || 'architecture-delta.html';
   const rawOutputExtension = path.extname(rawOutputTarget);
-  // Preserve the established alias-first diagnostic for an already-invalid
-  // CLI extension without letting this legacy spelling select the real
-  // sidecar namespace for any valid compare output.
   const invalidOutputAliasPreflight = !explicitReceiptTarget
     && rawOutputExtension.toLowerCase() !== '.html'
     ? path.resolve(rawOutputExtension
@@ -4096,9 +4026,6 @@ async function commandCompare(args) {
       return;
     }
 
-    // Validation must see the exact authored inputs. Only after both sides
-    // pass do we canonicalize their collection order for deterministic SVG
-    // geometry and stable artifact bytes.
     const canonicalBase = canonicalArchitecture(base);
     const canonicalHead = canonicalArchitecture(head);
     canonicalBase.meta.output = base.meta.output;
@@ -4148,9 +4075,6 @@ async function commandCompare(args) {
     const baseSvg = annotateArchitectureSideSvg(baseSourceSvg, compareIr, 'base');
     const headSvg = annotateArchitectureSideSvg(headSourceSvg, compareIr, 'head');
     const deltaSvg = buildDeltaSvg(baseSourceSvg, headSourceSvg, compareIr);
-    // Raw input hashes and byte counts belong in the sidecar receipt, not the
-    // artifact. Keeping them out makes formatting-only input rewrites produce
-    // the exact same canonical review HTML and artifact hash.
     const artifactIr = {
       ...compareIr,
       base: Object.fromEntries(Object.entries(compareIr.base).filter(([key]) => !['rawSha256', 'bytes'].includes(key))),
@@ -4271,11 +4195,6 @@ async function commandCompare(args) {
 function commandRender(args) {
   const qualityArgs = extractQualityArgs(args);
   const repoArgs = extractRepoRootArgs(qualityArgs.rest);
-  // render takes no options of its own once --quality and --repo-root are
-  // stripped, so anything left starting with -- is a typo. Without this a
-  // mistyped flag was taken as the output path: `render architecture spec.json
-  // --json out.html` wrote a file literally named `--json` and never wrote
-  // out.html, exiting 0. Every sibling subcommand already guards this.
   const unknown = repoArgs.rest.filter((arg) => arg.startsWith('--'));
   if (unknown.length) fail(`Unknown render option "${unknown[0]}".`);
   const [type, input, output] = repoArgs.rest;
@@ -4511,9 +4430,6 @@ async function commandDeliver(args) {
       inputPaths: [inputPath],
     }));
     deliveryAliasOutput = outputPath;
-    // Redelivery through a case, normalization, 8.3, or file-symlink alias
-    // must replace the existing physical artifact without changing its stored
-    // spelling. That keeps its realpath-derived sidecars discoverable.
     outputPath = canonicalFuturePath(outputPath);
   } catch (error) {
     const attemptedOutput = path.resolve(
@@ -4566,13 +4482,6 @@ async function commandDeliver(args) {
     return;
   }
 
-  // Name semantics such as NTFS per-directory case sensitivity cannot be
-  // projected through an unmaterialized directory. Creating the requested
-  // physical parent is directory preparation, not artifact/sidecar
-  // publication; all input, portable-path and native-resolution contracts
-  // above have already passed. Only now may sidecar naming probe the actual
-  // directory. A later target snapshot still rejects any authored alias that
-  // was retargeted across this boundary.
   try {
     const defaultProvenancePath = deliveryProvenancePath(outputPath);
     ({ outputPath: provenancePath } = resolveOutputPath({
@@ -4658,9 +4567,6 @@ async function commandDeliver(args) {
     return;
   }
 
-  // Keep the candidate beside the target so the final rename is one
-  // same-filesystem commit. A render or artifact-check failure never touches
-  // an existing trusted output.
   try {
     const staging = createOwnedEmptyStagingDirectory(
       path.join(outputDirectory, '.archify-delivery-'),
@@ -4787,8 +4693,6 @@ async function commandDeliver(args) {
       });
     } catch (error) {
       if (error.deliveryJournalRecovery?.recoveryRequired) {
-        // The lock is the remaining fail-closed barrier. Do not write failure
-        // provenance or release it after journal rollback itself became unsafe.
         deliveryOwnership = undefined;
         await reportPreparedArtifactFailure({
           command: 'deliver', json, stage: 'prepare', type, input: inputPath, output: outputPath, receiptId,
@@ -4869,7 +4773,6 @@ async function commandDeliver(args) {
     }
     const render = runNode([renderer, specificationSnapshotPath, candidatePath], {
       stdio: 'pipe',
-      // The page is rendered in staging; paths inside it are written relative to where it is delivered.
       env: { ...rendererEnv(qualityArgs.quality, repoArgs.repoRoot, true), ...(preparedBundlePath ? { ARCHIFY_EXPLAINER_PREPARED: preparedBundlePath, ARCHIFY_EXPLAINER_SNAPSHOT_INPUT: inputPath, ARCHIFY_EXPLAINER_PAGE_DIR: path.dirname(outputPath) } : {}) },
     });
     if (render.status !== 0) {
@@ -4896,8 +4799,6 @@ async function commandDeliver(args) {
       }
       captureDeliveryStagingFile(candidatePath, artifactIdentity(renderedCandidate));
     } catch {
-      // The commit path performs the authoritative candidate classification.
-      // Leave an unbound entry untouched during private-directory cleanup.
     }
 
     const checkMaxBuffer = artifactCheckMaxBuffer();
@@ -5059,8 +4960,6 @@ async function commandDeliver(args) {
           artifactIdentity(provenanceBytes),
         );
       } catch {
-        // commitDeliveryPair classifies this path against the expected bytes;
-        // cleanup must not claim a candidate that could not be bound here.
       }
     } catch (error) {
       await reportDeliveryFailure({
@@ -5144,9 +5043,6 @@ async function commandDeliver(args) {
       recoveryRequired = error.deliveryCommitDetails?.recoveryRequired === true;
       const message = `Could not commit verified delivery "${outputPath}": ${error.message}`;
       if (recoveryRequired) {
-        // The owned lock and pending journal are the remaining fail-closed
-        // barrier around retained backups and any claimant we did not create.
-        // Do not write failure provenance or release ownership here.
         deliveryOwnership = undefined;
         await reportPreparedArtifactFailure({
           command: 'deliver', json, stage: 'commit', type, input: inputPath, output: outputPath, receiptId,
@@ -5367,9 +5263,6 @@ async function commandPreview(args) {
     const { validateAuthoredOutputPath } = await import('../renderers/shared/output-path.mjs');
     validateAuthoredOutputPath(source?.meta?.output);
   } catch (error) {
-    // Preserve live repair for unreadable or malformed JSON. A parsed document,
-    // however, must already carry the durable output contract before preview
-    // allocates a server, watcher, or staging directory.
     if (error?.archifyDiagnostics) fail(`Could not start live preview: ${error.message}`, 1);
   }
 
@@ -6490,9 +6383,6 @@ async function commandMigrate(args) {
     verifyAtomicOutput,
     verifyRegularFileBinding,
   } = await import('../renderers/shared/atomic-output.mjs');
-  // `--output` repairs only the durable output field in the migration
-  // candidate. It never writes the source and deliberately leaves every
-  // other schema and compiler failure visible to the normal migration path.
   let migrationSourceDocument = sourceDocument;
   if (options.output !== undefined) {
     try {
@@ -6520,9 +6410,6 @@ async function commandMigrate(args) {
       return;
     }
   }
-  // Unlike render/validate, migrate has no --quality override. Pin every stage
-  // to the document's durable policy and scrub any ambient profile from the
-  // staged renderer by passing this value explicitly.
   const activeQualityProfile = migrationSourceDocument?.meta?.quality_profile || 'standard';
 
   let sourceDestinationAlias;
@@ -6958,8 +6845,6 @@ async function commandMigrate(args) {
   }
 }
 
-// `inspect` delegates here in layout-JSON mode, so argument failures must be
-// attributed to the command the caller actually invoked.
 async function commandValidate(args, invocation = {}) {
   const invokingCommand = invocation.command || 'validate';
   const reportFailure = (options) => reportArtifactFailure({ ...options, command: invokingCommand });
@@ -7023,7 +6908,6 @@ async function commandValidate(args, invocation = {}) {
   }
 
   if (layoutJson) {
-    // Layout mode emits JSON without writing HTML; keep its unused target typed.
     const layoutOutput = path.join(os.tmpdir(), `archify-layout-${process.pid}-${type}.html`);
     const result = runNode([renderer, input, layoutOutput, '--layout-json'], {
       stdio: 'pipe',
@@ -7039,8 +6923,6 @@ async function commandValidate(args, invocation = {}) {
             return;
           }
         } catch {
-          // Fall through to the renderer failure contract when no compiler
-          // receipt was produced (for example, input JSON could not be read).
         }
       }
       const failure = rendererFailure(result);
@@ -7205,8 +7087,6 @@ async function commandValidate(args, invocation = {}) {
 }
 
 const [command, ...args] = process.argv.slice(2);
-// Reuse the canonical help metadata rather than a separate help registry.
-// Only the sole --help form bypasses command argument parsing and operations.
 const soleCommandHelp = args.length === 1 && args[0] === '--help'
   && Object.hasOwn(COMMAND_USAGE, command);
 

@@ -82,16 +82,10 @@ const layout = {
 };
 
 const KEY_ACCENT = { pk: 't-database', fk: 't-messagebus', uk: 't-muted' };
-// Each key role is a tinted badge; the badge carries the role so the stylesheet
-// tints it in the role's own family and the legend hover can find it.
 const KEY_BADGE_W = 22;
 const KEY_BADGE_GAP = 3;
 const KEY_BADGE_INSET = 2;
 
-// A column can carry more than one key role: a junction table's tenant_id is
-// both part of the primary key and a foreign key to tenant.id, and stating only
-// one of the two roles would claim less than the schema does. `key` is a role or
-// a list of roles, and a role named twice still draws once.
 const KEY_ROLE_GAP = 5;
 
 function keyRoles(attribute) {
@@ -100,24 +94,17 @@ function keyRoles(attribute) {
   return [...new Set(roles)];
 }
 
-// The run of badges one row's roles occupy past the column's start (the first
-// badge sits a small inset to the left of it), so the column can be sized from it.
 function keyGlyphWidth(roles) {
   if (!roles.length) return 0;
   return roles.length * KEY_BADGE_W + (roles.length - 1) * KEY_BADGE_GAP - KEY_BADGE_INSET;
 }
 
-// One key column per table, floored at the shared width so a table that states a
-// single role keeps the alignment every earlier diagram already has.
 function keyColumnWidth(entity) {
   const widest = asArray(entity?.attributes)
     .reduce((max, attribute) => Math.max(max, keyGlyphWidth(keyRoles(attribute))), 0);
-  // The trailing gap is the porch between the last marker and the field name.
   return Math.max(layout.keyWidth, widest ? widest + KEY_ROLE_GAP : 0);
 }
 
-// One glyph per role, each in its legend's own ink so a composite key reads as
-// two known markers rather than one unfamiliar token.
 function renderKeyBadge(role, x, baseline) {
   return `<rect x="${x}" y="${baseline - 10}" width="${KEY_BADGE_W}" height="13" rx="3" class="er-key-badge" data-er-badge="${esc(role)}"/><text data-detail="context" x="${x + KEY_BADGE_W / 2}" y="${baseline}" class="${KEY_ACCENT[role] || 't-muted'}" font-size="${layout.keyFont}" font-weight="600">${esc(role.toUpperCase())}</text>`;
 }
@@ -128,13 +115,8 @@ function renderKeyGlyphs(attribute, x0, baseline) {
     .join('');
 }
 
-// ---- Measure entities from the banded grid -----------------------------------
-// Header and row metrics live in the grid contract so the banded layout and the
-// renderer can never disagree about a box's height.
 const metrics = grid ?? DEFAULT_ER_GRID;
 
-// Width resolution lives in the grid module so placement and measurement cannot
-// disagree about an entity that omits `width`.
 const entityWidth = (entity) => resolvedEntityWidth(entity, grid);
 
 const measuredEntities = asArray(er.entities).map((entity) => {
@@ -148,24 +130,10 @@ const measuredEntities = asArray(er.entities).map((entity) => {
   };
 });
 
-// A relationship label is semantic data and the smallest text the diagram
-// carries: at the shared 8-unit default it projects to ~7.0px on a tall canvas,
-// under the 7.5px the canvas declares.
 const RELATIONSHIP_LABEL_FONT = 9;
-// The label's advance is measured from that size, not from a literal: the mask
-// the renderer draws, the rect the layout checks measure, and the obstacle the
-// legend measures must be the same rectangle, or a label can sit on a table edge
-// with no diagnostic (the checks would be measuring a narrower box than the ink).
 const RELATIONSHIP_LABEL_ADVANCE = 0.62;
 const relationshipLabelWidth = (label) => Math.max(30, textUnits(label) * RELATIONSHIP_LABEL_FONT * RELATIONSHIP_LABEL_ADVANCE + 10);
 
-// A label between two neighbouring columns is drawn in the gap between them:
-// on the straight line of a same-row relationship, or across the channel of a
-// bent one. The fixed gap was narrower than an ordinary two-word label plus the
-// cardinality glyph at each table edge, so most first drafts failed with a
-// label drawn over a table. When the grid owns every coordinate (no pinned
-// position, route, channel, or label point refers to absolute geometry), each
-// such gap widens just enough for its widest label to clear both glyphs.
 const LABEL_GLYPH_CLEARANCE = 24 + 4;
 function labelColumnGaps() {
   if (!grid || Array.isArray(er.meta?.viewBox)) return null;
@@ -199,23 +167,10 @@ const entities = new Map(measuredEntities.map((entity) => {
 
 const relationships = asArray(er.relationships);
 
-// ---- Domain bands ------------------------------------------------------------
-// A `tag` names a domain, and a domain has to read as one block. The band is
-// measured from the placed boxes of the entities that carry the tag, so it
-// follows the authored grid instead of introducing a second layout pass. Only a
-// block the members actually fill earns a band: a tag whose members are spread
-// across the canvas is a grouping the author did not actually make, and drawing
-// a band around the gap would claim a structure the table placement contradicts.
-// Since the band is the only place a domain name is drawn, an unbandable tag is
-// refused rather than published unnamed; see `erd/domain-not-drawn`.
 const DOMAIN_PAD_X = 12;
 const DOMAIN_PAD_TOP = 18;
 const DOMAIN_PAD_BOTTOM = 8;
 
-// A domain is drawn as a band when its members fill a solid rectangle of grid
-// cells: every cell of the bounding box holds one of them, so the band encloses
-// no cell the domain does not own. A single row or column, the common case, is
-// that same claim with one dimension of one; an L or diagonal is not contiguous.
 function gridRunIsContiguous(members) {
   const cols = members.map((entity) => entity.col);
   const rows = members.map((entity) => entity.row);
@@ -225,10 +180,6 @@ function gridRunIsContiguous(members) {
   return cells.size === box;
 }
 
-// A band is measured from grid cells, so it can only follow a table that is
-// placed by them. A table that also declares `pos` is drawn at that point
-// whatever its cells say, and banding it would wrap a box the domain does not
-// own around wherever the author put it.
 function placedByGrid(entity) {
   return Number.isInteger(entity.row) && Number.isInteger(entity.col)
     && !(Array.isArray(entity.pos) && entity.pos.length === 2);
@@ -250,10 +201,6 @@ const domainGroups = (() => {
   return groups;
 })();
 
-// A band is the only place a domain name is drawn, because the header carries
-// the table title alone. A tag whose members cannot form one therefore loses its
-// name from the canvas while the tables look complete, so the render refuses the
-// document instead of drawing a domain the reader cannot name.
 const unlabelableDomains = (() => {
   const banded = new Set(domainGroups.map((group) => group.tag));
   const byTag = new Map();
@@ -264,8 +211,6 @@ const unlabelableDomains = (() => {
   }
   return [...byTag.entries()].map(([tag, members]) => {
     const gridPlaced = members.every(placedByGrid);
-    // Two members can share a cell, which the grid placement check already
-    // reports with the pair that has to move; do not also blame the block.
     const sharedCell = gridPlaced
       && new Set(members.map((entity) => `${entity.row}:${entity.col}`)).size !== members.length;
     return {
@@ -277,8 +222,6 @@ const unlabelableDomains = (() => {
   });
 })();
 
-// The band box and the caption the band draws, measured once so the drawing and
-// the capacity check cannot disagree about where the domain name lands.
 function domainBandBox(members) {
   const minX = Math.min(...members.map((entity) => entity.x));
   const minY = Math.min(...members.map((entity) => entity.y));
@@ -296,9 +239,6 @@ function domainBandCaption(box) {
   return { x: box.x + 10, y: box.y + 13 };
 }
 
-// Each domain owns one hue that its band and its tables share, so a table's
-// domain reads from its header before the band caption is found. Untagged
-// tables keep the schema's database hue.
 const DOMAIN_HUES = ['database', 'frontend', 'backend', 'cloud', 'messagebus', 'security'];
 const domainHue = new Map();
 for (const entity of entities.values()) {
@@ -330,11 +270,6 @@ for (const [index, entity] of asArray(er.entities).entries()) {
   if (!entitySteps.has(entity.id)) entitySteps.set(entity.id, index);
 }
 
-// ---- Cardinality -------------------------------------------------------------
-// A relationship reads `from` -> `to` and both ends declare their own maximum.
-// The schema requires each one, so an unstated maximum fails validation before
-// rendering instead of reading as a fact the author never asserted; this
-// fallback only keeps an already-invalid diagram from crashing the renderer.
 function cardinalityOf(relationship, endpoint) {
   const value = endpoint === 'from' ? relationship.fromCardinality : relationship.toCardinality;
   if (value === 'one' || value === 'many') return value;
@@ -345,11 +280,6 @@ function optionalOf(relationship, endpoint) {
   return (endpoint === 'from' ? relationship.fromOptional : relationship.toOptional) === true;
 }
 
-// `identifying: false` is a fact about the key and the dashed line is how this
-// renderer draws that fact, so the flag owns the dash. The schema rejects a
-// `variant` that would contradict it; this precedence keeps a document that
-// reached the renderer without passing the schema from drawing the
-// relationship solid.
 function markerStyleOf(relationship) {
   if (relationship.identifying === false) return 'dashed';
   return relationship.variant ?? 'default';
@@ -361,29 +291,11 @@ function cardinalityMarkerId(relationship, endpoint) {
   return `er-${cardinality}${optional}-${endpoint === 'from' ? 'start' : 'end'}`;
 }
 
-// Crow's foot notation: the foot opens toward the entity whose cardinality it
-// describes. The toes touch that entity at the path endpoint and the apex sits
-// one foot back along the relationship, so the glyph reads as "many rows here"
-// rather than as an arrowhead pointing away from the table it describes.
-// `start` markers are mirrored because an oriented marker's +x axis points
-// along the path direction, which leaves the from-endpoint heading outward.
-// The glyph is drawn in the muted text ink rather than the shared arrow token:
-// at the light theme's arrow colour a crow's foot over a table fill sits near
-// 2:1 contrast and reads as a smudge.
-//
-// The optionality ring sits past the apex rather than inside the toes. Both
-// facts are about the same end, so a ring centred on the foot would be
-// bisected by its middle toe and read as one muddy shape instead of
-// "zero or many".
 const MARKER_GLYPH_WIDTH = 24;
 const MARKER_TOE_X = 22;
 const MARKER_APEX_X = 8;
 const MARKER_CIRCLE_X = 3.5;
-// The glyph spans y 1..15, so two ports closer than this draw overlapping
-// symbols and the side reads as one lattice instead of N cardinalities.
 const MARKER_HEIGHT = 14;
-// One glyph source for the relationship markers and the legend swatches, so the
-// legend can never teach a different symbol than the lines draw.
 function cardinalityGlyphParts({ cardinality, optional, mirror = false }) {
   const flip = (x) => (mirror ? MARKER_TOE_X - x : x);
   const parts = [];
@@ -393,9 +305,6 @@ function cardinalityGlyphParts({ cardinality, optional, mirror = false }) {
     parts.push(`<path d="M ${flip(17)} 1 L ${flip(17)} 15"/>`);
   }
   if (optional) {
-    // The ring sits on the relationship line, so the line has to be masked
-    // under it: a stroked circle alone leaves the dashes running through the
-    // middle and the symbol reads as a crossed-out dot.
     parts.push(`<circle cx="${flip(MARKER_CIRCLE_X)}" cy="8" r="2.6" class="c-mask"/>`);
     parts.push(`<circle cx="${flip(MARKER_CIRCLE_X)}" cy="8" r="2.6"/>`);
   }
@@ -429,16 +338,10 @@ function renderCardinalityDefs() {
   return `\n          <!-- Cardinality symbols -->\n${markup.join('\n')}`;
 }
 
-// ---- Legend ------------------------------------------------------------------
-// The ERD kinds are column keys and relationship ends, not `data-node-kind`
-// values, so the Viewer's counted node lens would mark every entry as zero.
-// The entries stay static and highlight their matches in the SVG on hover.
 const LEGEND_CATALOG = ['pk', 'fk', 'uk', 'one', 'many', 'optional']
   .map((kind) => ({ kind, label: i18nText(er.meta.locale, `legend.erd.${kind}`), interactive: false }));
 const KEY_KINDS = new Set(['pk', 'fk', 'uk']);
 
-// The kinds one relationship shows at its two ends; the legend hover matches
-// a route and its label by this list.
 function relationshipEnds(relationship) {
   const ends = new Set([cardinalityOf(relationship, 'from'), cardinalityOf(relationship, 'to')]);
   if (optionalOf(relationship, 'from') || optionalOf(relationship, 'to')) ends.add('optional');
@@ -455,19 +358,12 @@ for (const relationship of relationships) {
   for (const kind of relationshipEnds(relationship)) presentKinds.add(kind);
 }
 
-// The reserved legend band: its baseline sits this far above the canvas bottom,
-// and its labels are set at this size. Both are part of the band's footprint.
 const LEGEND_BASELINE_GAP = 16;
 const LEGEND_FONT_SIZE = 10;
 const LEGEND_KEY_SWATCH = 22;
 const LEGEND_END_SWATCH = 30;
-// Extra space before the first relationship entry that follows a key entry, so
-// the divider between the column and relationship groups has room on both sides.
 const LEGEND_GROUP_LEAD = 10;
 
-// The shared renderer sets labels two units above the measured font size, so
-// each entry reserves that difference and the hover pill never overlaps its
-// neighbour. Computed from the resolved label, so an authored label is measured.
 const erLegendEntries = resolveLegend(er.meta?.legend, LEGEND_CATALOG, presentKinds).map((entry, index, all) => {
   const isKey = KEY_KINDS.has(entry.kind);
   const lead = !isKey && index > 0 && KEY_KINDS.has(all[index - 1].kind) ? LEGEND_GROUP_LEAD : 0;
@@ -479,9 +375,6 @@ const erLegendEntries = resolveLegend(er.meta?.legend, LEGEND_CATALOG, presentKi
   };
 });
 
-// One layout object for the reserved legend band, shared by the sizing probe
-// and the render call so the drawing area is never sized against a different
-// strip than the one the legend is placed into.
 function legendLayout(width, height, { obstacles = [], unfit = 'error' } = {}) {
   const contentBottom = Math.max(0, ...[...entities.values()].map((entity) => entity.y + entity.height));
   return {
@@ -496,10 +389,6 @@ function legendLayout(width, height, { obstacles = [], unfit = 'error' } = {}) {
   };
 }
 
-// The default legend is part of the generated content, so the drawing area is
-// sized to hold it: a reserved strip that is a few units short grows the
-// canvas instead of dropping the key. An authored `meta.viewBox` is a fixed
-// area, and there the same measurement raises the capacity diagnostic.
 function autoViewBox() {
   const maxX = Math.max(0, ...[...entities.values()].map((entity) => entity.x + entity.width));
   const maxY = Math.max(0, ...[...entities.values()].map((entity) => entity.y + entity.height));
@@ -510,8 +399,6 @@ function autoViewBox() {
     footprint = legendFootprint(erLegendEntries, { width: width - layout.margin * 2 });
   }
   let height = Math.ceil(maxY + layout.margin + layout.legendH + footprint.extraHeight);
-  // The shared measurement decides whether the strip fits; each attempt adds a
-  // whole band, so the loop ends after at most a few rounds.
   for (let attempt = 0; attempt < 4; attempt += 1) {
     if (measureLegend(erLegendEntries, legendLayout(width, height, { unfit: 'hide' }))) break;
     height += layout.legendH;
@@ -519,17 +406,8 @@ function autoViewBox() {
   return [width, height];
 }
 
-// The legends are measured before routing exists (this runs at module load), so
-// the probe covers the sizing failure modes — label width and band height. A
-// route or label that later collides with the placed band is a real capacity
-// failure and keeps its diagnostic.
 const viewBox = Array.isArray(er.meta?.viewBox) ? er.meta.viewBox : autoViewBox();
 
-// ---- Routing -----------------------------------------------------------------
-// Relationships that would share one corridor get a deterministic lane each, so
-// two routes never sit on the identical channel line. The lane is only a
-// preference: a lane that breaks the endpoint contract or hits an entity is
-// skipped and the shared candidate families run unchanged.
 const LANE_STEP = 12;
 
 function relationshipLabelBox(relationship) {
@@ -538,9 +416,6 @@ function relationshipLabelBox(relationship) {
   return { x: lx - width / 2, y: ly - 10, width, height: 14 };
 }
 
-// A cardinality glyph is 14 units tall, so two relationships leaving the same
-// table side must sit at least this far apart: the shared 14px spread put them
-// close enough to read as one shape. The trunk bridge below is derived from it.
 const ERD_PORT_SPACING = 24;
 
 const bandKey = (entity) => (
@@ -550,12 +425,6 @@ const bandKey = (entity) => (
 );
 
 const { ports, pathFor, inferredSides, connectionEndpointSide } = createRouter(entities, relationships, {
-  // Horizontal-first, like every other non-architecture type: a relationship
-  // leaves and enters on the left/right when the tables sit side by side and
-  // only falls back to a top/bottom port when they share a column. The shared
-  // router defaults to architecture's dominant-axis inference, which would flip
-  // the side of a relationship whose targets happen to sit further apart
-  // vertically, splitting one fan-in into two groups nobody authored.
   sideFor: (relationship, endpoint) => {
     const from = entities.get(relationship.from);
     const to = entities.get(relationship.to);
@@ -563,28 +432,11 @@ const { ports, pathFor, inferredSides, connectionEndpointSide } = createRouter(e
     return endpoint === 'source' ? legacyDefaultFromSide(from, to) : legacyDefaultToSide(from, to);
   },
   preferredCandidates: (context) => [...trunkCandidates(context), ...laneCandidates(context)],
-  // A bundled trunk is drawn as one bus path and the trunk stretch is removed
-  // from each branch's drawn route, so the router's rhythm floors — which
-  // describe a route drawn exactly as planned — do not describe what this
-  // renderer draws. The composition gate still measures the drawn result.
   compositionFloors: false,
-  // A cardinality glyph is 14 units tall, so ports must clear it (see
-  // ERD_PORT_SPACING, which the trunk bridge is derived from).
   maxPortSpacing: ERD_PORT_SPACING,
-  // Greedy planning routes each relationship against only the earlier ones, so
-  // a later route could cross an earlier corridor while an empty side of the
-  // table was free. Architecture's bounded readability sweep re-plans one
-  // route at a time against the complete scene and keeps a change only when it
-  // removes crossings or bends at bounded extra length.
   preferReadableRoutes: true,
-  // A proper crossing fails the showcase gate, so a relationship that needs
-  // the obstacle search first looks for a detour that crosses nothing.
   crossingFreeGridFirst: true,
-  // A detour keeps a readable gap from every table it only passes instead of
-  // running along its border at the grid's 2-unit clearance.
   componentGapPx: 10,
-  // Corners are drawn with a 6-unit radius; an end segment shorter than the
-  // radius plus the 8-unit micro-segment floor fails the drawn-route gate.
   minimumTerminalSegmentPx: 14,
 });
 
@@ -625,18 +477,8 @@ const laneOffsets = new Map();
   }
 }
 
-// ---- Bundled fan-in / fan-out trunks ------------------------------------------
-// Relationships that share one entity side read better as a single trunk with
-// short branches than as a sheaf of parallel lines (bus-style fan-in). A trunk
-// group shares the resolved side, the marker style, and automatic routing;
-// anything authored (route/via/labelAt) keeps its own line. The trunk is only
-// a preferred candidate: a route that would break the endpoint contract or
-// clip an entity falls back to the ordinary families and stays unbundled.
 const TRUNK_OFFSETS = [16, 22, 12, 28];
 const TRUNK_SNAP = LANE_STEP;
-// One port step of uncovered bus is a bus with a gap in it: the branches were
-// spread by ERD_PORT_SPACING, so the gap they leave is exactly that wide. Two
-// steps means the runs belong to different groups and stay separate lines.
 const TRUNK_BRIDGE = ERD_PORT_SPACING + 8;
 const TRUNK_CAP = 10;
 const TRUNK_LEG = 12;
@@ -710,9 +552,6 @@ const trunkAssignments = new Map();
   buildGroups(fanIn, 'in');
   buildGroups(fanOut, 'out');
 
-  // One trunk coordinate per group, just outside the shared side. A coordinate
-  // close to an already chosen trunk snaps onto it, so fan-in and fan-out
-  // groups sharing one channel read as a single bus with drops on both sides.
   const chosenLines = [];
   for (const group of trunkGroups) {
     group.axis = isHorizontalSide(group.side) ? 0 : 1;
@@ -739,12 +578,7 @@ const trunkAssignments = new Map();
       const near = chosenLines.find((line) => line.axis === group.axis
         && line.styleKey === group.styleKey
         && Math.abs(line.coordinate - candidate) < TRUNK_SNAP);
-      // A snapped coordinate serves another group's span; it must clear this
-      // one too, otherwise the next offset is tried.
       if (near && !clearsSpan(near.coordinate)) continue;
-      // A differently styled trunk never shares a coordinate: the bus would
-      // have to render in one group's dash language, so the next offset is
-      // tried until the two lines are a lane apart.
       const clashing = chosenLines.some((line) => line.axis === group.axis
         && line.styleKey !== group.styleKey
         && Math.abs(line.coordinate - candidate) < TRUNK_SNAP);
@@ -798,18 +632,12 @@ function trunkCandidateShape({ conn, start, end, fromSide, toSide }) {
   return null;
 }
 
-// The rendered `d` skips each trunk stretch — one shared trunk path carries it
-// — while the logical points keep it, so every gate, label, and legend check
-// still reasons about the full route.
 const trunkRunCache = new Map();
 function relationshipTrunkRuns(relationship) {
   const assignment = trunkAssignments.get(relationship);
   if (!assignment) return [];
   if (trunkRunCache.has(relationship)) return trunkRunCache.get(relationship);
   const { axis, coordinate, role, side } = assignment.group;
-  // The readability sweep may move a member to another table side after the
-  // groups were formed. Such a route no longer leaves through the shared side,
-  // so it is drawn whole instead of losing a coincidental stretch to the bus.
   if (connectionEndpointSide(relationship, role === 'in' ? 'target' : 'source') !== side) {
     trunkRunCache.set(relationship, []);
     return [];
@@ -865,8 +693,6 @@ function bundledTrunkPaths() {
     if (!runs.length) continue;
     const { axis, coordinate } = trunkAssignments.get(relationship).group;
     const styleKey = markerStyleOf(relationship);
-    // Style is part of the cluster key so differently styled groups can never
-    // share one trunk path even if their coordinates ever coincide.
     const key = `${axis}:${coordinate}:${styleKey}`;
     const list = clusters.get(key) || [];
     for (const run of runs) {
@@ -888,9 +714,6 @@ function bundledTrunkPaths() {
       if (last && run.low <= last.high + 0.5) last.high = Math.max(last.high, run.high);
       else merged.push({ ...run });
     }
-    // Branches that interleave leave short uncovered stretches on an otherwise
-    // continuous bus. Bridge them when the bridged line stays clear of every
-    // entity; anything wider stays separate so no phantom corridor is drawn.
     const segments = [];
     for (const segment of merged) {
       const last = segments[segments.length - 1];
@@ -899,13 +722,10 @@ function bundledTrunkPaths() {
         const probe = axis === 0
           ? { start: [coordinate, last.high], end: [coordinate, segment.low] }
           : { start: [last.high, coordinate], end: [segment.low, coordinate] };
-        // 桥接不在任何逻辑关系中，必须检查它实际增加的墨迹。同簇成员可以共享总线；
-        // 无关路线和已补出的其他桥接一旦交叉、相接或重叠，就保留两段独立主干。
         const box = {
           x: probe.start[0], y: probe.start[1],
           width: probe.end[0] - probe.start[0], height: probe.end[1] - probe.start[1],
         };
-        // 两条线的半宽之和才是描边的接触边界，显式加粗关系也使用实际绘制宽度。
         const conflicts = routed.some(({ relationship, points, width }) => !members.has(relationship)
           && points.slice(1).some((end, index) => segmentIntersectsRect(
             { start: points[index], end }, box, (DEFAULT_RELATIONSHIP_STROKE_WIDTH + width) / 2,
@@ -930,8 +750,6 @@ function bundledTrunkPaths() {
   return paths.join('\n');
 }
 
-// Bundled labels default to the source-side stub so they never sit on the
-// shared trunk, where they would read as annotating every branch at once.
 function defaultErLabelPoint(relationship) {
   const points = pathFor(relationship).points;
   if (!trunkAssignments.get(relationship)) return labelPoint(relationship, points);
@@ -943,18 +761,6 @@ function erLabelPoint(relationship) {
   return resolvedLabelPoints.get(relationship) ?? defaultErLabelPoint(relationship);
 }
 
-// ---- Automatic label placement ----------------------------------------------
-// The default point is the midpoint of one segment, which knows nothing about
-// the tables, glyphs, or other routes around it: a vertical relationship put
-// its label on the source table's cardinality glyph, and a label in a busy gap
-// sat over a neighbouring table or channel. The shared bounded placer (the one
-// architecture and dataflow use) keeps every clear default and moves only a
-// colliding unpinned label to the nearest clear spot beside its own route.
-// Each relationship end reserves its cardinality glyph, and a bundled member's
-// shared trunk counts as another route, so a moved label never annotates the
-// bus or covers a crow's foot.
-// Half the glyph's 16-unit height plus the 2-unit overlap the shared placer
-// tolerates before it moves a label, so even a default spot keeps clear ink.
 const GLYPH_HALF_HEIGHT = 10;
 function cardinalityGlyphBox(point, side) {
   const [x, y] = point;
@@ -1041,7 +847,6 @@ function laneCandidates(context) {
   return [channel.toPoints(base + lane * LANE_STEP)];
 }
 
-// ---- Validation --------------------------------------------------------------
 function renderableRelationship(relationship) {
   return entities.has(relationship.from) && entities.has(relationship.to);
 }
@@ -1052,19 +857,12 @@ function rowTextWidths(attribute) {
   return { name, type };
 }
 
-// The header carries one string: the table title. A domain that earns a band is
-// named by the band, and a tagged table the renderer cannot band is refused
-// outright, so nothing depends on the header to carry a name.
 function entityHeader(entity) {
   const titleInset = 30;
   const titleWidth = entity.width - titleInset - layout.padX;
   const labelFont = fittedNodeFontSize(entity.label, titleWidth + nodeTextFit.horizontalPadding, layout.headerFont, layout.headerFontMinimum);
   const labelWidth = textUnits(entity.label) * labelFont * nodeTextFit.widthFactor;
   if (labelWidth > titleWidth) return { problem: true, titleWidth };
-  // The title is centered on the table's own center line. It is measured against
-  // a narrower interval than the box — the sigil porch on the left, the padding
-  // on the right — so a title that nearly fills that interval is held inside it
-  // rather than left to reach either edge.
   const leftEdge = entity.x + titleInset;
   const rightEdge = leftEdge + titleWidth;
   const labelX = Math.round(Math.min(Math.max(entity.x + entity.width / 2, leftEdge + labelWidth / 2), rightEdge - labelWidth / 2) * 10) / 10;
@@ -1073,8 +871,6 @@ function entityHeader(entity) {
 
 function validateEr() {
   const problems = [];
-  // A self-relationship is reported once below; route checks skip it so they
-  // do not suggest side or route repairs for a line that is never drawn.
   const routableRelationships = relationships.map((relationship) => (
     relationship.from === relationship.to ? null : relationship));
   const headerDetails = [];
@@ -1093,9 +889,6 @@ function validateEr() {
     });
   }
   for (const domain of unlabelableDomains) {
-    // A shared cell is already reported by the grid placement check, with the
-    // pair that has to move; blaming the block as well would give the author two
-    // fixes for one mistake.
     if (domain.reason === 'shared-cell') continue;
     const members = domain.members.map((entity) => entity.id);
     const listed = members.map((id) => `"${id}"`).join(', ');
@@ -1113,9 +906,6 @@ function validateEr() {
         : ['Give the domain members one solid rectangle of grid cells (a row, a column, or a filled block — not an L).', 'Split the tag so each domain can be drawn as a band.', 'Drop the tag to group nothing.'],
     });
   }
-  // The band draws the domain name, so a band the canvas cannot show would put
-  // the domain back to unnamed. The caption is what has to land inside; it sits
-  // a few units into the band from its top-left corner.
   for (const { tag, members } of domainGroups) {
     const caption = domainBandCaption(domainBandBox(members));
     if (caption.x >= 4 && caption.y >= 4 && caption.y <= viewBox[1] - 4 && caption.x <= viewBox[0] - 4) continue;
@@ -1129,9 +919,6 @@ function validateEr() {
       supportedFixes: ['Move the domain clear of the canvas edge.', 'Drop the tag to group nothing.'],
     });
   }
-  // A band claims the box it covers. With gaps smaller than the band padding the
-  // box reaches a table the domain does not own, which is the same false claim as
-  // a band drawn across a gap.
   for (const { tag, members } of domainGroups) {
     const memberIds = new Set(members.map((entity) => entity.id));
     const box = domainBandBox(members);
@@ -1165,9 +952,6 @@ function validateEr() {
       }
       seenColumns.add(attribute.name);
       const { name: nameUnits, type: typeUnits } = rowTextWidths(attribute);
-      // entity.width is optional; validateEr sees the authored object, so the
-      // overflow check must use the resolved width or an omitted width turns the
-      // available space into NaN and silently skips the diagnostic.
       const available = entityWidth(entity) - layout.padX * 2 - keyColumnWidth(entity);
       const needed = nameUnits * layout.rowFont + (typeUnits ? typeUnits * layout.typeFont + 8 : 0);
       if (needed > available) {
@@ -1235,11 +1019,6 @@ function validateEr() {
     }
   }
 
-  // A busy fan-in can leave less room than a glyph is tall. The marker spread
-  // is a cap, not a floor: `automaticPortSpread` spaces a side by
-  // `min(maxSpacing, (extent - 2 x gutter) / (n - 1))`, so a short table with
-  // several relationships draws overlapping feet and bars. The gate cannot see
-  // that (the routes are legal), so the renderer names it here.
   const portSpacingDetails = [];
   for (const [entityId, entity] of entities) {
     const sides = new Map();
@@ -1372,16 +1151,11 @@ function buildLayoutReport() {
   };
 }
 
-// ---- Rendering ---------------------------------------------------------------
 function renderEntityColumnRows(entity) {
   const keyColumn = keyColumnWidth(entity);
   return entity.attributes.map((attribute, index) => {
     const rowTop = entity.y + metrics.headerH + index * metrics.rowH;
     const baseline = rowTop + metrics.rowH - 5;
-    // The row carries `data-detail="context"` as a group, and each text repeats
-    // it: the Viewer's reader sizes the diagram from the texts that declare the
-    // level themselves, so a field that is only context inside a group would be
-    // shrunk past the readable floor on a tall schema.
     const keyGlyph = renderKeyGlyphs(attribute, entity.x + layout.padX, baseline);
     const nameX = entity.x + layout.padX + keyColumn;
     const typeSpace = attribute.type ? Math.min(96, textUnits(attribute.type) * layout.typeFont * nodeTextFit.widthFactor) : 0;
@@ -1450,9 +1224,6 @@ function renderRelationshipLabel(relationship, index) {
         </g>`;
 }
 
-// A key swatch is the badge a field row draws. A relationship swatch is a short
-// route meeting a table edge, carrying the marker's own glyph, ink, and weight,
-// so the legend shows the symbol in the context the diagram draws it.
 function legendSwatch(entry) {
   const x = entry.x + entry.lead;
   const centerY = entry.baseline - 4;
@@ -1471,14 +1242,11 @@ function legendSwatch(entry) {
   return `${divider}${hit}<line x1="${x}" y1="${centerY}" x2="${edgeX}" y2="${centerY}" class="er-legend-route" stroke-width="1.5"/><line x1="${edgeX}" y1="${centerY - 7}" x2="${edgeX}" y2="${centerY + 7}" class="er-legend-edge" stroke-width="2"/><g class="er-legend-glyph" transform="translate(${edgeX - MARKER_TOE_X} ${centerY - 8})" style="stroke: var(--text-muted)" stroke-width="1.75" fill="none">${glyph.join('')}</g>`;
 }
 
-// The ring a highlighted badge takes, in the ink of the role's own text.
 const KEY_RING = { pk: 'var(--database-stroke)', fk: 'var(--messagebus-stroke)', uk: 'var(--text-muted)' };
 
 const LEGEND_HOVER_RULES = [
   ...Object.entries(KEY_RING).map(([kind, ring]) => `          svg[data-erd-ui="cards"]:has([data-legend-semantic-kind="${kind}"]:is(:hover, :focus-within)) [data-er-row]:not(:has([data-er-badge="${kind}"])) { opacity: .22; }
           svg[data-erd-ui="cards"]:has([data-legend-semantic-kind="${kind}"]:is(:hover, :focus-within)) [data-er-row] [data-er-badge="${kind}"] { stroke: ${ring}; stroke-width: 1.25; }`),
-  // Most schemas carry one and many on every route, so dimming alone would show
-  // nothing: the matching glyph itself takes the accent ink wherever it is drawn.
   ...Object.entries({ one: '[id^="er-one"]', many: '[id^="er-many"]', optional: '[id*="-optional"]' }).map(([kind, marker]) => `          svg[data-erd-ui="cards"]:has([data-legend-semantic-kind="${kind}"]:is(:hover, :focus-within)) [data-er-ends]:not([data-er-ends~="${kind}"]) { opacity: .12; }
           svg[data-erd-ui="cards"]:has([data-legend-semantic-kind="${kind}"]:is(:hover, :focus-within)) marker${marker} { stroke: var(--database-stroke) !important; stroke-width: 2.25; }`),
 ].join('\n');
@@ -1503,11 +1271,6 @@ function renderLegend() {
 }
 
 function renderSvg() {
-  // A schema with more tables than one screen holds is a normal ERD, and the
-  // reader asked for readable fields over a squeezed canvas: an automatic
-  // canvas declares its height as intrinsic so the desktop reader scrolls
-  // instead of shrinking the tables. An authored meta.viewBox stays
-  // authoritative and keeps the established Viewer contract.
   const readerFit = er.meta?.viewBox ? '' : ' data-reader-fit="intrinsic-height"';
   const readerMinimumText = er.meta?.viewBox ? '' : ' data-reader-min-text="7.5"';
   return `      <svg viewBox="0 0 ${viewBox[0]} ${viewBox[1]}" ${svgRootAttrs(er.meta)} data-erd-ui="cards"${readerFit}${readerMinimumText}>

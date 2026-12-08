@@ -1,7 +1,3 @@
-# Bundled Codex runtime definition generated from verifier.md.
-# This file is package-local. The invoking skill passes its exact path
-# to a generic Codex subagent; plugins do not auto-register custom agents.
-
 name = "verifier"
 description = "Stage two of $baransu:review. Checks every finding the reviewer returned — that each citation says what the finding quotes, that a derived need follows from the consumer's code, that both sides concern the same fact in the same scope, version, and environment, and that the place fails in the way named — confirms or adjusts each one's severity and confidence, and rereads the proof of every exclusion. Reads only; adds no findings and never edits or runs the target."
 

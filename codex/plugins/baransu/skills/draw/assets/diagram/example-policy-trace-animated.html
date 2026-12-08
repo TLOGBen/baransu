@@ -118,7 +118,6 @@
       font: 500 10px/1.4 var(--mono);
     }
 
-    /* The source frame is complete. Hiding begins only after user activation. */
     .motion-ready [data-motion-item] {
       opacity: .12;
       transform: translateY(8px);
@@ -177,7 +176,6 @@
   </style>
 </head>
 <body>
-  <!-- Use ?motion=static for deterministic screenshots and export. -->
   <main data-motion-root data-motion-mode="step" data-step-count="5" data-step-current="5"
         data-frame="static" data-static-frame="complete" tabindex="-1">
     <header class="page-header">
@@ -196,11 +194,9 @@
         <desc id="policy-trace-animated-desc">Two requests pass identity and audience checks. At the data-class rule, the read-only request passes while the sensitive-write request fails; later rules are skipped or not reached, producing permitted and denied outcomes.</desc>
         <rect width="1200" height="660" fill="#f5f5f5"/>
 
-        <!-- Persistent trace paths are meaningful in every frame. -->
         <line x1="620" y1="104" x2="620" y2="576" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
         <line data-trace-connector="trace-b" x1="936" y1="104" x2="936" y2="336" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
 
-        <!-- Shared rule column and trace headers. -->
         <text x="72" y="76" fill="#4f5d75" font-family="'Geist Mono', monospace" font-size="12" letter-spacing="1.6">ORDERED POLICY</text>
         <rect x="500" y="44" width="240" height="60" rx="6" fill="#ffffff" stroke="#2d3142"/>
         <text x="620" y="72" text-anchor="middle" fill="#2d3142" font-family="'Geist', sans-serif" font-size="12" font-weight="600">Trace A · read-only</text>

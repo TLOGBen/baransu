@@ -10,8 +10,6 @@ export function flowLabelSize(flow, lines = [flow.label]) {
   };
 }
 
-// A last capacity repair after routing: two complete text rows can fit beside
-// a short arrow where one wide row cannot. Never move a route or a valid label.
 export function wrapBlockedFlowLabels({ labels, routes, components, titles, viewBox, placementBottom }) {
   const placed = [...labels];
   const segments = routes.flatMap(route => route.points.slice(1).map((end, index) => ({

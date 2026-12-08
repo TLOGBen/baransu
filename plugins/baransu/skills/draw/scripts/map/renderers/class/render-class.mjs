@@ -56,9 +56,6 @@ const { diagram: cd, template, outPath, sourceEvidence } = loadDiagram({
 });
 const locale = cd.meta.locale;
 
-// The grid is always on: a type without `pos` is placed by its row/col cell.
-// Gaps are wider than the ERD's because a relationship here carries a marker
-// at one end and usually a label, and both need a corridor to sit in.
 const grid = {
   origin: [32, 40],
   gapX: 128,
@@ -82,10 +79,6 @@ const layout = {
   minRelationshipLength: 28,
 };
 
-// ---- Type kinds --------------------------------------------------------------
-// The kind owns the box's colour family and its header keyword. A plain class
-// carries no keyword, which is the UML default; every other kind states it, so
-// an interface can never be read as a class that merely has no fields.
 const KIND_TONE = {
   class: 'backend',
   abstract: 'backend',
@@ -114,19 +107,13 @@ function methodText(method) {
   return `${visibilityPrefix(method)}${method.name}(${method.parameters ?? ''})${method.returns ? `: ${method.returns}` : ''}`;
 }
 
-// Member rows are set in a monospace face, whose ASCII advance is the shared
-// 0.6em estimate; wide glyphs count as two units, so the measurement never
-// under-reserves space and a member is never clipped by its own box.
 const MEMBER_ADVANCE = layout.memberFont * nodeTextFit.widthFactor;
 const CONTINUATION_INDENT = 2;
-// The visibility chip is wider than the two-character `+ ` prefix the member
-// text is measured with; every box reserves the difference.
 const VIS_CHIP = 14;
 const VIS_GAP = 6;
 const VIS_EXTRA = Math.ceil(VIS_CHIP + VIS_GAP - 2 * MEMBER_ADVANCE);
 
 function nameWidth(type) {
-  // Bold display text runs wider than the regular estimate.
   return textUnits(type.label) * layout.nameFont * nodeTextFit.widthFactor * 1.08;
 }
 
@@ -137,13 +124,6 @@ function memberRows(type) {
   ].filter((compartment) => compartment.rows.length);
 }
 
-// A member longer than its box wraps instead of being cut: breaks fall after
-// an opening parenthesis or a parameter comma, or before the return type, and
-// continuation lines are indented so they read as one signature. A method
-// that wraps is set the way a formatter sets it: the open parenthesis ends the
-// first line, parameters hang one step deeper, and `): Return` closes it, so
-// every wrapped signature in a diagram has the same shape. A single token
-// longer than a whole line is split by character, never dropped.
 const PARAMETER_INDENT = 4;
 
 function fillLines(pieces, limit, firstIndent, indent) {
@@ -191,7 +171,6 @@ function headerHeight(type) {
   return STEREOTYPE[type.kind] ? layout.headerH : layout.headerPlainH;
 }
 
-// Header badge (a lettered kind marker) reserves room on the left of the name.
 const BADGE_SIZE = 16;
 const BADGE_PORCH = BADGE_SIZE + 8;
 
@@ -202,9 +181,6 @@ function headerWidth(type) {
   ));
 }
 
-// An authored width is authoritative. An omitted one grows to the widest
-// member up to `layout.typeMaxW`; past that, members wrap. The title never
-// wraps, so a box is always at least as wide as its header needs.
 function resolvedWidth(type) {
   if (Number.isFinite(type.width)) return type.width;
   const members = memberRows(type).flatMap((compartment) => compartment.rows)
@@ -232,16 +208,12 @@ const measuredTypes = asArray(cd.types).map((type) => {
   return { ...type, width, height: typeHeight({ ...type, width }) };
 });
 const bands = bandedLayout(measuredTypes, { ...grid, entityW: grid.typeW });
-// Types are centred in their row band, so a relationship between two types of
-// one row runs straight across instead of jogging between their centres.
 const types = new Map(measuredTypes.map((type) => {
   const [x, top] = resolveEntityPos(type, { ...grid, entityW: grid.typeW }, bands);
   const y = placedByGrid(type) ? top + ((bands.heights.get(type.row) ?? type.height) - type.height) / 2 : top;
   return [type.id, { ...type, x, y, cx: x + type.width / 2, cy: y + type.height / 2 }];
 }));
 
-// Routing runs at module load, so a type without a position is reported before
-// any geometry is computed from it.
 {
   const unplaced = [...types.values()].filter((type) => !Number.isFinite(type.x) || !Number.isFinite(type.y));
   if (unplaced.length) {
@@ -253,7 +225,6 @@ const types = new Map(measuredTypes.map((type) => {
 
 const relationships = asArray(cd.relationships).map((relationship) => {
   if (!Array.isArray(relationship.via) || relationship.via.length) return relationship;
-  // 空路径与省略字段等价，统一主干和普通路由的判断，同时保留作者原始文档。
   const automatic = { ...relationship };
   delete automatic.via;
   return automatic;
@@ -268,17 +239,6 @@ for (const [index, type] of asArray(cd.types).entries()) {
   if (!typeSteps.has(type.id)) typeSteps.set(type.id, index);
 }
 
-// ---- Relationship notation -----------------------------------------------------
-// One notation table owns the line dash, the marker at each end, and the legend
-// swatch, so the legend can never teach a different symbol than the lines draw.
-//
-// Every relationship reads `from` -> `to`:
-// - dependency:  `from` uses `to`            dashed, open arrow at `to`
-// - association: `from` holds a `to`         solid,  open arrow at `to`
-// - inheritance: `from` extends `to`         solid,  hollow triangle at `to`
-// - realization: `from` implements `to`      dashed, hollow triangle at `to`
-// - composition: `from` owns `to` (lifetime) solid,  filled diamond at `from`
-// - aggregation: `from` groups `to`          solid,  hollow diamond at `from`
 const NOTATION = {
   dependency: { dashed: true, end: 'open' },
   association: { dashed: false, end: 'open' },
@@ -290,19 +250,13 @@ const NOTATION = {
 const RELATIONSHIP_KINDS = Object.keys(NOTATION);
 const GENERALIZATION = new Set(['inheritance', 'realization']);
 
-// Marker glyphs, in marker space. The path end sits on the type border at refX,
-// so a triangle's tip and a diamond's point touch the type they describe.
 const GLYPH = {
   open: { width: 12, height: 12, refX: 11, refY: 6, body: '<path d="M 1 1 L 11 6 L 1 11" fill="none"/>' },
   triangle: { width: 16, height: 16, refX: 15, refY: 8, body: '<path d="M 1 1.5 L 15 8 L 1 14.5 Z" class="cl-marker-hollow"/>' },
   'diamond-filled': { width: 20, height: 12, refX: 1, refY: 6, body: '<path d="M 1 6 L 10 1 L 19 6 L 10 11 Z" class="cl-marker-filled"/>' },
   'diamond-hollow': { width: 20, height: 12, refX: 1, refY: 6, body: '<path d="M 1 6 L 10 1 L 19 6 L 10 11 Z" class="cl-marker-hollow"/>' },
 };
-// A hierarchy bus is drawn from the supertype outward (see renderRelationshipPath),
-// so its triangle is a start marker turned back toward the supertype.
 GLYPH['triangle-start'] = { ...GLYPH.triangle, orient: 'auto-start-reverse' };
-// The tallest glyph; ports on one side closer than this would draw overlapping
-// markers that read as one shape.
 const MARKER_HEIGHT = 16;
 const PORT_SPACING = 26;
 
@@ -321,7 +275,6 @@ function renderMarkerDefs() {
   return markup.length ? `\n          <!-- UML relationship markers -->\n${markup.join('\n')}` : '';
 }
 
-// ---- Layout --------------------------------------------------------------------
 function placedByGrid(type) {
   return !(Array.isArray(type.pos) && type.pos.length === 2);
 }
@@ -374,11 +327,6 @@ function autoViewBox() {
 
 const viewBox = Array.isArray(cd.meta?.viewBox) ? cd.meta.viewBox : autoViewBox();
 
-// ---- Routing -------------------------------------------------------------------
-// A generalization is drawn vertically whenever the two types are not side by
-// side: the supertype above, its subtypes below, which is how a reader expects
-// a hierarchy to stand. Other relationships keep the shared horizontal-first
-// inference, and stacked types always use their facing top/bottom sides.
 function sideFor(relationship, endpoint) {
   const from = types.get(relationship.from);
   const to = types.get(relationship.to);
@@ -398,13 +346,6 @@ function renderableRelationship(relationship) {
 
 const routable = relationships.filter(renderableRelationship);
 
-// ---- Hierarchy bus -------------------------------------------------------------
-// Two or more automatic generalizations of one kind into one supertype, all
-// from subtypes placed below it, draw as one tree: a single triangle and trunk
-// under the supertype, a horizontal bus, and a drop to each subtype. That is
-// the conventional UML shape, and it reads as "these all implement X" instead
-// of as N unrelated arrows. A bus that would cross another type is not drawn;
-// its members fall back to ordinary routes.
 const BUS_MIN_GAP = 40;
 
 function autoRouted(relationship) {
@@ -436,8 +377,6 @@ const busGroups = new Map();
         ? [[source.cx, source.y], [target.cx, bottom]]
         : [[source.cx, source.y], [source.cx, busY], [target.cx, busY], [target.cx, bottom]];
     });
-    // Each drop may touch only its own subtype and the supertype; a deeper
-    // subtype's drop must not run through a sibling placed above it.
     const clear = paths.every((points, member) => {
       const others = [...types.values()].filter((type) => type !== target && type !== sources[member]);
       return points.slice(1).every((point, index) => others
@@ -457,14 +396,8 @@ function ordinaryRouter() {
     sideFor,
     maxPortSpacing: PORT_SPACING,
     distinctAutomaticPorts: separateFallbackRoutes,
-    // As for the ERD: re-plan a route against the complete scene when it crosses
-    // or bends needlessly, and look for a detour that crosses nothing before the
-    // obstacle search that may cross earlier routes. The showcase gate rejects
-    // any proper crossing, so the shorter crossing route only buys a repair.
     preferReadableRoutes: true,
     crossingFreeGridFirst: true,
-    // A detour keeps a readable gap from every type it only passes instead of
-    // running along its border at the grid's 2-unit clearance.
     componentGapPx: 10,
   });
 }
@@ -500,7 +433,6 @@ for (;;) {
     for (let rightIndex = leftIndex + 1; rightIndex < routes.length; rightIndex += 1) {
       const right = routes[rightIndex];
       const rightGroup = busGroups.get(right.relation);
-      // 只有同一主干组可以共享端口和线段；其他路线仍保留各自的关系符号。
       if ((!leftGroup && !rightGroup) || leftGroup === rightGroup) continue;
       if (!busRouteConflict(left, right)) continue;
       if (leftGroup) rejected.add(leftGroup);
@@ -508,9 +440,7 @@ for (;;) {
     }
   }
   if (!rejected.size) break;
-  // 回退后的独立关系即使共享目标，也不能重新合并成没有语义归属的走廊。
   separateFallbackRoutes = true;
-  // 整组回退后重新规划，避免新路线撞到剩余主干；每轮只删除组，次数有界。
   for (const group of rejected) {
     for (const relationship of group) {
       busPaths.delete(relationship);
@@ -522,8 +452,6 @@ function pathFor(relationship) {
   const points = busPaths.get(relationship);
   return points ? { points, d: roundedPath(points, 8) } : router.pathFor(relationship);
 }
-// A bus drop leaves the subtype's top and the trunk enters the supertype's
-// bottom; every other relationship keeps the router's resolved sides.
 function connectionEndpointSide(relationship, endpoint) {
   if (busPaths.has(relationship)) return endpoint === 'source' ? 'top' : 'bottom';
   return router.connectionEndpointSide(relationship, endpoint);
@@ -538,9 +466,6 @@ const RELATIONSHIP_LABEL_ADVANCE = 0.62;
 function relationshipLabelWidth(relationship) {
   return Math.max(30, textUnits(relationship.label) * RELATIONSHIP_LABEL_FONT * RELATIONSHIP_LABEL_ADVANCE + 10);
 }
-// A label sits on the segment with the most room unless the author picks one:
-// above a horizontal run, beside a vertical one, so it never covers its own
-// line or lands on the box the relationship leaves.
 const resolvedLabelPoints = new Map();
 function relationshipLabelPoint(relationship) {
   return resolvedLabelPoints.get(relationship) ?? defaultRelationshipLabelPoint(relationship);
@@ -569,13 +494,7 @@ function relationshipLabelBox(relationship) {
   return { x: lx - width / 2, y: ly - 10, width, height: 14 };
 }
 
-// The default point picks the roomiest segment but knows nothing about other
-// routes, markers, or types near it. A colliding unpinned label goes through the
-// shared bounded placer (architecture, dataflow, and erd use it too), with
-// every end marker reserved, so it moves beside its own route instead of
-// failing the gate; a clear default is kept as it is.
 const MARKER_REACH = 20;
-// Half the tallest marker plus the 2-unit overlap the placer tolerates.
 const MARKER_HALF = 10;
 function markerBox([x, y], side) {
   if (side === 'left') return { x: x - MARKER_REACH, y: y - MARKER_HALF, width: MARKER_REACH, height: MARKER_HALF * 2 };
@@ -615,7 +534,6 @@ function markerBox([x, y], side) {
   }
 }
 
-// ---- Validation ----------------------------------------------------------------
 function detail(code, message, subject, evidence, supportedFixes) {
   return { code, severity: 'error', message, subject: { diagramType: 'class', ...subject }, evidence, supportedFixes };
 }
@@ -666,7 +584,6 @@ function validateClassDiagram() {
       if (!Number.isInteger(type.row) || !Number.isInteger(type.col * 2)) {
         problems.push(`Type "${type.id}" needs grid row/col (col may be a half step, e.g. 1.5) or an absolute pos [x,y].`);
       } else {
-        // A half column straddles the two columns beside it.
         for (const col of new Set([Math.floor(type.col), Math.ceil(type.col)])) {
           const key = `${type.row},${col}`;
           if (cells.has(key)) problems.push(`Types "${cells.get(key)}" and "${type.id}" share grid cell row ${type.row} col ${col}.`);
@@ -679,7 +596,6 @@ function validateClassDiagram() {
       if (attributeNames.has(attribute.name)) problems.push(`Type "${type.id}" declares attribute "${attribute.name}" twice.`);
       attributeNames.add(attribute.name);
     }
-    // Members wrap, but the title is one line: a box must be wide enough for it.
     const placed = types.get(type.id);
     const needed = headerWidth(type);
     if (placed && needed > placed.width) {
@@ -710,8 +626,6 @@ function validateClassDiagram() {
       problems.push(`Relationship ${index}${id} connects type "${relationship.from}" to itself — describe the self-reference as a member type or in a card.`);
       continue;
     }
-    // The hollow triangle claims a supertype; the claim has to agree with the
-    // kinds, or the diagram states an impossible hierarchy.
     if (relationship.kind === 'realization' && (to.kind !== 'interface' || from.kind === 'interface')) {
       fail(detail('class/realization-target',
         `Relationship ${index}${id} "${relationship.from}" realizes "${relationship.to}", but realization runs from a non-interface type to an interface (here ${from.kind} -> ${to.kind}). Use inheritance for class-to-class or interface-to-interface extension.`,
@@ -743,11 +657,8 @@ function validateClassDiagram() {
       ['Remove or reverse one inheritance relationship in the cycle.']));
   }
 
-  // Busy sides can leave less room than a marker is tall: the router spreads
-  // ports by min(PORT_SPACING, available / (n - 1)).
   for (const [typeId, type] of types) {
     const sides = new Map();
-    // A bus enters its supertype through one shared trunk, which is one port.
     for (const relationship of routable.filter((candidate) => !busPaths.has(candidate))) {
       const { fromSide, toSide } = inferredSides(relationship);
       if (relationship.from === typeId) sides.set(fromSide, (sides.get(fromSide) || 0) + 1);
@@ -840,10 +751,6 @@ function buildLayoutReport() {
   };
 }
 
-// ---- Rendering -----------------------------------------------------------------
-// A member reads like a signature in an editor: the visibility glyph and every
-// type annotation are quiet, so the names carry the row. Wrapping never splits
-// an annotation, so each line is coloured on its own.
 const VISIBILITY_CLASS = { '+': 'public', '#': 'protected', '~': 'package', '-': 'private' };
 
 function punctuated(text) {
@@ -853,8 +760,6 @@ function punctuated(text) {
 function memberSpans(text, first) {
   let out = '';
   let rest = text;
-  // A continuation line with no annotation of its own is the rest of a type
-  // (`PaymentProcessor>`), so it is set like the start of that type.
   if (!first && !rest.includes(':') && !rest.startsWith(')')) return `<tspan class="t-muted cl-type-ref">${esc(rest)}</tspan>`;
   const glyph = first ? rest.match(/^([+#~-]) /) : null;
   if (glyph) {
@@ -870,9 +775,6 @@ function memberSpans(text, first) {
   return out + punctuated(rest.slice(last));
 }
 
-// The visibility glyph is set as a chip in its own column, like a key badge in
-// an ERD; a one-line member puts its type in a right-aligned column so the
-// names and the types each read down one edge.
 function visibilityChip(glyph, x, baseline) {
   const kind = VISIBILITY_CLASS[glyph];
   return `<rect x="${x}" y="${baseline - 10.5}" width="${VIS_CHIP}" height="${VIS_CHIP}" rx="4" class="cl-vis-chip cl-vis-${kind}"/><text x="${x + VIS_CHIP / 2}" y="${baseline}" class="t-muted cl-vis cl-vis-${kind}" font-size="${layout.memberFont}" text-anchor="middle">${esc(glyph)}</text>`;
@@ -977,9 +879,6 @@ function relationshipClass(kind) {
   return `a-default cl-relationship${NOTATION[kind].dashed ? ' cl-dashed' : ''}`;
 }
 
-// Bus members share their trunk and bus, so each is drawn starting at the
-// supertype: the overlapping stretches then begin at one point and their dash
-// patterns coincide instead of beating into a smeared line.
 function renderRelationshipPath(relationship, index) {
   const routed = pathFor(relationship);
   const reversed = busPaths.has(relationship);
@@ -998,8 +897,6 @@ function renderRelationshipLabel(relationship, index) {
         </g>`;
 }
 
-// A swatch is a short relationship drawn in the same notation: dash, line, and
-// the marker at the end it belongs to.
 function legendSwatch(entry) {
   const notation = NOTATION[entry.kind];
   const y = entry.baseline - 4;
@@ -1025,8 +922,6 @@ function renderLegend() {
 }
 
 function renderSvg() {
-  // Like the ERD, an automatic canvas lets the reader scroll a tall model
-  // instead of shrinking member rows past legibility.
   const readerFit = cd.meta?.viewBox ? '' : ' data-reader-fit="intrinsic-height" data-reader-min-text="7.5"';
   return `      <svg viewBox="0 0 ${viewBox[0]} ${viewBox[1]}" ${svgRootAttrs(cd.meta)} data-class-ui=""${readerFit}>
 ${svgAccessibleText(cd.meta, 'class')}

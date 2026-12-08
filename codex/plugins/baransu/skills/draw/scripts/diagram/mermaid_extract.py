@@ -1,22 +1,4 @@
 #!/usr/bin/env python3
-"""Extract a normalized intermediate representation (IR) from Mermaid text.
-
-Trust boundary: this program parses bounded text. It never evaluates, renders,
-fetches, or executes Mermaid, JavaScript, URLs, directives, or label content.
-Every label and directive value is untrusted data. Click targets and styling are
-counted and discarded; retained labels are emitted only as inert text.
-
-Supported grammars are flowchart/graph, sequenceDiagram, stateDiagram-v2 (or
-its older stateDiagram header), and erDiagram. Inputs may be .mmd, .mermaid, or
-Markdown files containing fenced ``mermaid`` blocks.
-
-Usage:
-    python3 mermaid_extract.py <file> [--diagram N|all] [--json]
-                               [--max-rows N] [--out PATH]
-
-Exit codes: 0 success, 2 unreadable, unsupported, malformed, or over limits.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -28,17 +10,12 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, NoReturn
 
+DESCRIPTION = 'Extract a normalized intermediate representation (IR) from Mermaid text.\n\nTrust boundary: this program parses bounded text. It never evaluates, renders,\nfetches, or executes Mermaid, JavaScript, URLs, directives, or label content.\nEvery label and directive value is untrusted data. Click targets and styling are\ncounted and discarded; retained labels are emitted only as inert text.\n\nSupported grammars are flowchart/graph, sequenceDiagram, stateDiagram-v2 (or\nits older stateDiagram header), and erDiagram. Inputs may be .mmd, .mermaid, or\nMarkdown files containing fenced ``mermaid`` blocks.\n\nUsage:\n    python3 mermaid_extract.py <file> [--diagram N|all] [--json]\n                               [--max-rows N] [--out PATH]\n\nExit codes: 0 success, 2 unreadable, unsupported, malformed, or over limits.\n'
 
 MAX_SOURCE_BYTES = 4 * 1024 * 1024
 MAX_NODES = 2000
 MAX_EDGES = 5000
-# One logical flowchart statement, whether it spans lines or shares a line
-# with others. Real statements are a few hundred characters at most; the cap
-# keeps per-statement parsing work bounded.
 MAX_STATEMENT_CHARS = 4096
-# Sequence `autonumber` start and step. Mermaid numbers steps with JS numbers,
-# which stay exact up to 15 digits. Checking the length first also keeps the
-# error the same on Pythons with and without an int-from-string digit limit.
 MAX_AUTONUMBER_DIGITS = 15
 SUPPORTED_KINDS = "flowchart, sequenceDiagram, stateDiagram-v2, erDiagram"
 UNSUPPORTED_KINDS = {
@@ -56,24 +33,14 @@ UNSUPPORTED_KINDS = {
 }
 MARKDOWN_SUFFIXES = {".md", ".markdown", ".mdown", ".mkd"}
 MERMAID_SUFFIXES = {".mmd", ".mermaid"}
-# ER entity names start with a letter (any script) or underscore. The regex
-# shapes the token; _er_name enforces the first character, because \w also
-# matches non-decimal numerals such as "²" and "½" that \d does not exclude.
 ER_IDENTIFIER = r"[^\W\d][\w.-]*"
-
 
 def _er_name(name: str) -> bool:
     return name[:1] == "_" or name[:1].isalpha()
 
-
-# A quoted ER name may hold spaces and any character except these, as in
-# Mermaid's ER lexer. Mermaid drops the quotes to get the entity name.
 ER_QUOTED_NAME = r'"[^"%\r\n\v\b\\]+"'
 ER_NAME = rf"(?:{ER_QUOTED_NAME}|{ER_IDENTIFIER})"
 
-# Mermaid's ER cardinality tokens, each with the symbol it draws at the
-# (left, right) end of a relationship. Mermaid reads the words as
-# case-insensitive aliases for the symbols.
 _ER_ZERO_OR_ONE = ("|o", "o|")
 _ER_ONLY_ONE = ("||", "||")
 _ER_ZERO_OR_MORE = ("}o", "o{")
@@ -102,7 +69,6 @@ ER_CARDINALITIES = {
     "one or many": _ER_ONE_OR_MORE,
     "u": ("u", "u"),
 }
-# Identifying relationships draw solid (`--`), non-identifying ones dashed (`..`).
 ER_IDENTIFICATIONS = {
     "--": "--",
     "to": "--",
@@ -111,53 +77,36 @@ ER_IDENTIFICATIONS = {
     "-.": "..",
     "optionally to": "..",
 }
-# Mermaid reads `1` as a cardinality only right before a link or before a
-# spaced word, and `u` (its MD_PARENT end) only right before `.`, `-` or `|`.
 _ER_TOKEN_CONTEXT = {
     "1": r"1(?=\s+[A-Za-z_\"'0-9]|--|\.\.|\.-|-\.)",
     "u": r"u(?=[.|-])",
 }
 
-
 def _er_tokens(tokens: dict[str, object]) -> str:
-    """Return a regex alternation over tokens, longest first like Mermaid's lexer.
-
-    As in Mermaid (jison), a token that ends in a word character must end at a
-    word boundary, so `to` does not match the start of `tomany`. Mermaid ignores
-    only ASCII case, so `(?a:...)` keeps `İ` and `ı` from matching `i`.
-    """
     ordered = sorted(tokens, key=len, reverse=True)
     return "|".join(
         _ER_TOKEN_CONTEXT.get(token, "(?a:" + re.escape(token) + (r"\b" if token[-1].isalnum() else "") + ")")
         for token in ordered
     )
 
-
 ER_CARDINALITY = _er_tokens(ER_CARDINALITIES)
 ER_IDENTIFICATION = _er_tokens(ER_IDENTIFICATIONS)
 
-
 def _er_entity(token: str) -> str | None:
-    """Return the entity name of an ER name token, or None if it is not one."""
     if token.startswith('"'):
         return token[1:-1]
     return token if _er_name(token) else None
 
-
 def _configure_stdout_utf8() -> None:
-    """Emit digests as UTF-8 even when Windows selects a legacy codepage."""
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if reconfigure is not None:
         reconfigure(encoding="utf-8", errors="strict")
 
-
 class ExtractError(Exception):
-    """An input the extractor refuses. `main()` reports it and exits 2."""
-
+    pass
 
 def _fail(message: str) -> NoReturn:
     raise ExtractError(message)
-
 
 @dataclass
 class Node:
@@ -172,7 +121,6 @@ class Node:
     in_degree: int = 0
     out_degree: int = 0
 
-
 @dataclass
 class Edge:
     id: str
@@ -185,7 +133,6 @@ class Edge:
     undirected: bool = False
     order: int = 0
 
-
 @dataclass
 class Diagram:
     index: int
@@ -196,7 +143,6 @@ class Diagram:
     edges: list[Edge] = field(default_factory=list)
     fragments: list[dict[str, Any]] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
-    # Sequence `autonumber` directives: step numbers are content, prose cites them.
     autonumber: list[dict[str, Any]] = field(default_factory=list)
     discarded: dict[str, int] = field(
         default_factory=lambda: {"style_directives": 0, "click_handlers": 0, "config_directives": 0}
@@ -284,16 +230,13 @@ class Diagram:
         self.edges.append(edge)
         return edge
 
-
 @dataclass
 class SourceBlock:
     index: int
     text: str
     source_line: int
 
-
 def clean_label(value: str) -> str:
-    """Flatten Mermaid label markup without interpreting it."""
     text = value.strip()
     if len(text) >= 2 and text[0] == text[-1] and text[0] in "\"'`":
         text = text[1:-1]
@@ -324,7 +267,6 @@ def clean_label(value: str) -> str:
     text = html.unescape(text)
     return "\n".join(part.strip() for part in text.splitlines()).strip()
 
-
 def _read_bounded(path: Path) -> str:
     try:
         with path.open("rb") as source:
@@ -339,7 +281,6 @@ def _read_bounded(path: Path) -> str:
         return data.decode("utf-8-sig")
     except UnicodeDecodeError:
         _fail(f"{path.name}: source is not valid UTF-8 text")
-
 
 def load_blocks(path: Path) -> list[SourceBlock]:
     suffix = path.suffix.casefold()
@@ -381,12 +322,9 @@ def load_blocks(path: Path) -> list[SourceBlock]:
         _fail(f"{path.name}: no fenced mermaid block found")
     return blocks
 
-
 FRONTMATTER_MAX_LINES = 40
 
-
 def _frontmatter_end(lines: list[str]) -> int:
-    """Return the last line index of a leading `---` frontmatter block, or -1."""
     first = next(
         (index for index, line in enumerate(lines) if line.strip()),
         None,
@@ -399,9 +337,7 @@ def _frontmatter_end(lines: list[str]) -> int:
             return index
     return -1
 
-
 def _prepared_lines(block: SourceBlock) -> tuple[list[tuple[int, str]], int]:
-    """Blank out comments and config, returning the lines and the number of config directives."""
     prepared: list[tuple[int, str]] = []
     in_directive = False
     lines = block.text.splitlines()
@@ -411,8 +347,6 @@ def _prepared_lines(block: SourceBlock) -> tuple[list[tuple[int, str]], int]:
         line_number = block.source_line + offset
         stripped = raw.strip()
         if offset <= frontmatter_end:
-            # Mermaid's `--- title: ... ---` frontmatter is source config; the
-            # redraw discards it the same way it discards `%%{init}%%`.
             prepared.append((line_number, ""))
             continue
         if in_directive:
@@ -431,7 +365,6 @@ def _prepared_lines(block: SourceBlock) -> tuple[list[tuple[int, str]], int]:
             continue
         prepared.append((line_number, raw.rstrip()))
     return prepared, config_directives
-
 
 def _kind_and_direction(
     lines: list[tuple[int, str]],
@@ -457,20 +390,11 @@ def _kind_and_direction(
         _fail(f"not a Mermaid file at line {line_number}")
     _fail("not a Mermaid file")
 
-
-# Mermaid's flowchart lexer opens a string only at a double quote (a Markdown
-# string is "`...`"), so an apostrophe is label text: `A[Bob's box]`,
-# `A -->|it's| B`. Expanded `@{ ... }` attributes are YAML, where single
-# quotes do delimit values (`label: '['`), so the scanners switch to the
-# attribute quote set inside one. They count open `@{` entries alongside the
-# bracket stack, so that test stays constant-time at any nesting depth.
 FLOWCHART_QUOTES = "\"`"
 ATTRIBUTE_QUOTES = "\"'`"
 ATTRIBUTE_OPEN = "@{"
 
-
 def _top_level_mask(text: str, quotes: str = FLOWCHART_QUOTES) -> str:
-    """Keep top-level syntax positions and blank quoted/bracketed content."""
     output = list(text)
     stack: list[str] = []
     attributes = 0
@@ -509,7 +433,6 @@ def _top_level_mask(text: str, quotes: str = FLOWCHART_QUOTES) -> str:
             output[index] = " "
     return "".join(output)
 
-
 def _split_top_level(
     text: str, delimiter: str, quotes: str = FLOWCHART_QUOTES
 ) -> list[str]:
@@ -523,9 +446,7 @@ def _split_top_level(
     parts.append(text[start:])
     return parts
 
-
 def _statement_complete(text: str) -> bool:
-    """Return whether quotes and node delimiters close within a statement."""
     stack: list[str] = []
     attributes = 0
     quote: str | None = None
@@ -554,18 +475,15 @@ def _statement_complete(text: str) -> bool:
                     attributes -= 1
     return quote is None and not stack
 
-
 def _statement_too_long(line_number: int) -> NoReturn:
     _fail(
         f"statement at line {line_number} exceeds the "
         f"{MAX_STATEMENT_CHARS}-character limit"
     )
 
-
 def _logical_statements(
     lines: list[tuple[int, str]],
 ) -> list[tuple[int, str]]:
-    """Join multiline Mermaid strings before parsing semicolon statements."""
     logical: list[tuple[int, str]] = []
     pending: list[str] = []
     start_line = 0
@@ -578,10 +496,6 @@ def _logical_statements(
         combined = "\n".join(pending)
         statements = _split_top_level(combined, ";")
         complete = _statement_complete(combined)
-        # Everything before the last top-level semicolon is finished even while
-        # a quote or bracket after it stays open, so only that open statement is
-        # carried to the next line. Each statement is bounded on its own, and
-        # the open one is bounded before the next line joins and rescans it.
         for statement in statements if complete else statements[:-1]:
             if len(statement) > MAX_STATEMENT_CHARS:
                 _statement_too_long(start_line)
@@ -595,7 +509,6 @@ def _logical_statements(
     if pending:
         _fail(f"unterminated statement at line {start_line}")
     return logical
-
 
 SHAPE_FOR_DELIMITERS = (
     ("(((", ")))", "circle"),
@@ -668,17 +581,13 @@ EXPANDED_SHAPE_FAMILIES = {
     "priority": "trapezoid",
 }
 
-
 def classify_shape(expression: str) -> str:
-    """Return the normalized Mermaid shape family for a node suffix."""
     for opening, closing, shape in SHAPE_FOR_DELIMITERS:
         if expression.startswith(opening) and expression.endswith(closing):
             return shape
     return "rect"
 
-
 def _strip_class_suffix(text: str) -> str:
-    """Drop Mermaid's `:::class` attachment; source styling is discarded."""
     mask = _top_level_mask(text)
     index = mask.find(":::")
     if index == -1:
@@ -688,13 +597,7 @@ def _strip_class_suffix(text: str) -> str:
         end += 1
     return (text[:index] + text[end:]).strip()
 
-
 def _parse_expanded_attributes(text: str) -> tuple[str, str] | None:
-    """Normalize Mermaid v11.3+ ``@{ ... }`` node attributes.
-
-    Only semantic label/shape data crosses the trust boundary. Image URLs,
-    registered icon names, dimensions, and renderer configuration are dropped.
-    """
     if not text.startswith("@{") or not text.endswith("}"):
         return None
     values: dict[str, str] = {}
@@ -721,7 +624,6 @@ def _parse_expanded_attributes(text: str) -> tuple[str, str] | None:
     shape = EXPANDED_SHAPE_FAMILIES.get(shape_name, shape_name)
     return values.get("label", ""), shape
 
-
 def _parse_node_expression(expression: str) -> tuple[str, str, str] | None:
     text = _strip_class_suffix(expression.strip().rstrip(";").strip())
     if not text:
@@ -743,7 +645,6 @@ def _parse_node_expression(expression: str) -> tuple[str, str, str] | None:
             return node_id, clean_label(label), classify_shape(rest)
     return None
 
-
 @dataclass
 class _Operator:
     start: int
@@ -754,10 +655,8 @@ class _Operator:
     bidirectional: bool = False
     undirected: bool = False
 
-
 def _operator_style(token: str) -> tuple[str, str, bool, bool]:
     if token.startswith("~"):
-        # `A ~~~ B` is an invisible link: it only places B near A.
         return "invisible", "none", False, True
     style = "dashed" if "." in token else "thick" if "=" in token else "solid"
     arrowhead = "cross" if token.endswith("x") else "circle" if token.endswith("o") else "arrow"
@@ -767,34 +666,11 @@ def _operator_style(token: str) -> tuple[str, str, bool, bool]:
     ) or (token.startswith(("x", "o")) and token.endswith(("x", "o")))
     return style, arrowhead, bidirectional, undirected
 
-
 def _edge_operators(text: str) -> list[_Operator]:
     mask = _top_level_mask(text)
     operators: list[_Operator] = []
     occupied: list[tuple[int, int]] = []
 
-    # Labeled links carry the label between the opening and closing operator:
-    # `A-- text -->B`, `A-. retry .-> B`, `A== critical ==> B`, and the
-    # undirected forms of each. The compact form drops the spaces —
-    # `B--yes-->C` — and may retain a left arrow/circle/cross marker, as in
-    # `A<--yes-->B` or `A o--yes--o B`. The spaced form consumes exactly one
-    # whitespace character next to each operator; any further padding falls
-    # inside the label span, which `clean_label` strips, so the operator
-    # boundaries are never ambiguous.
-    #
-    # A compact dash or equals label may contain whitespace, including the
-    # blanks the mask writes over brackets, so `A==a b==>B` and `A--f(x)-->B`
-    # stay one labeled link. `-`, `=`, `.`, or `>` immediately after the
-    # opening still continues an unlabeled operator (`A----->B`). Mermaid's
-    # lexer always reads `x` or `o` immediately after `--` or `==` as that
-    # link's arrowhead, so a compact label cannot start with either letter:
-    # `A--x marks-->B`, `A--x marks -->B`, and `A--orders-->B` are two links
-    # through a `marks` or `rders` node, like `A --o B --> C`. Mermaid
-    # rejects `A--x(a)-->B` outright. A spaced label (`A-- x marks -->B`)
-    # is unaffected. The dotted form's closing operator always opens with a
-    # literal `.`, so its compact label may contain internal whitespace and
-    # start with `x` or `o` (as in `A-.x y.->B`). An opening never starts
-    # inside a longer operator, so `A --- B-->C` stays two links.
     text_edge = re.compile(
         r"(?P<opening>"
         r"<(?:--|==)"
@@ -825,19 +701,10 @@ def _edge_operators(text: str) -> list[_Operator]:
             if opening.startswith(("x", "o")):
                 prefix = mask[:operator_start]
                 if not prefix.strip() or trailing_operator.search(prefix):
-                    # Here x/o is the endpoint before a regular opening
-                    # operator, not a left marker: `x--yes-->B` or
-                    # `A-->x--go-->B`.
                     operator_start += 1
                     opening = opening[1:]
             token = opening + match.group("closing")
             style, arrowhead, bidirectional, undirected = _operator_style(token)
-            # Read the label from the whole span between the operators rather
-            # than from the matched group. The mask blanks quoted spans, so a
-            # quoted label — `A-- "text" -->B` — leaves the spaced group
-            # nothing but blanks to settle on, and slicing that group returns
-            # a stray quote instead of the text. `clean_label` strips the
-            # padding and quotes.
             operators.append(
                 _Operator(
                     operator_start,
@@ -851,24 +718,15 @@ def _edge_operators(text: str) -> list[_Operator]:
             )
             occupied.append((operator_start, match.end()))
 
-    # A dotted link grows by dots: `-.->`, `-..->`, `-...->` and `-.-`, `-..-`.
-    # A single dash before x/o belongs to a node id such as `node-x`.
     pattern = re.compile(
         r"[xo][-=.]{2,}[xo]|<[-=.]+>|-+\.+-+>|=+>|-+>|-{2,}[xo]|={2,}[xo]|-+\.+-+|={3,}|-{3,}|~{3,}"
     )
     for match in pattern.finditer(mask):
-        # Overlap, not just a contained start. An unlabeled token can begin
-        # before a labeled operator and end inside it — `Ao-.x y.->B` offers
-        # `o-.x` to `[xo][-=.]{2,}[xo]`, one character ahead of the `-.x y.->`
-        # span already claimed above. Keeping both cuts the line into
-        # segments that no longer reconstruct it.
         if any(match.start() < end and start < match.end() for start, end in occupied):
             continue
         token = match.group()
         end = match.end()
         label = ""
-        # Mermaid allows whitespace between the link and its pipe label:
-        # `A --> |yes| B` reads the same as `A -->|yes| B`.
         opening_pipe = end
         while opening_pipe < len(text) and text[opening_pipe] in " \t":
             opening_pipe += 1
@@ -886,7 +744,6 @@ def _edge_operators(text: str) -> list[_Operator]:
         occupied.append((match.start(), end))
     return sorted(operators, key=lambda operator: operator.start)
 
-
 def _endpoint_group(
     diagram: Diagram, text: str, parent: str | None
 ) -> list[str] | None:
@@ -896,22 +753,17 @@ def _endpoint_group(
         if parsed is None:
             return None
         node_id, label, shape = parsed
-        # A link token outside any shape means a link that did not parse.
         if shape != "asymmetric" and re.search(r"--|==|-\.|\s[-=][xo]", _top_level_mask(raw)):
             return None
         diagram.add_node(node_id, label, shape, parent)
         identifiers.append(node_id)
     return identifiers or None
 
-
 STYLE_DIRECTIVES = ("style ", "classDef ", "class ", "linkStyle ")
-
 
 _EDGE_ID = re.compile(r"(?<![\w.:@-])([A-Za-z_][\w-]*)@")
 
-
 def _strip_edge_ids(text: str) -> tuple[str, list[str]]:
-    """Drop Mermaid v11.6+ edge IDs (`A e1@--> B`) and return the IDs found."""
     mask = _top_level_mask(text)
     operator_starts = {operator.start for operator in _edge_operators(text)}
     ids: list[str] = []
@@ -928,7 +780,6 @@ def _strip_edge_ids(text: str) -> tuple[str, list[str]]:
     pieces.append(text[cursor:])
     return "".join(pieces), ids
 
-
 def _discard_nonsemantic(diagram: Diagram, text: str) -> bool:
     lowered = text.casefold()
     if any(lowered.startswith(prefix.casefold()) for prefix in STYLE_DIRECTIVES):
@@ -938,7 +789,6 @@ def _discard_nonsemantic(diagram: Diagram, text: str) -> bool:
         diagram.discarded["click_handlers"] += 1
         return True
     return False
-
 
 def _parse_flowchart(
     diagram: Diagram, lines: list[tuple[int, str]], header_position: int
@@ -955,7 +805,6 @@ def _parse_flowchart(
             continue
         id_match = re.match(r"^([A-Za-z_][\w-]*)@\{", text)
         if id_match and id_match.group(1) in edge_ids:
-            # `e1@{ animate: true }` styles an edge, not a node.
             continue
         if lowered.startswith("direction "):
             if not containers:
@@ -999,8 +848,6 @@ def _parse_flowchart(
             valid_groups = [group for group in groups if group is not None]
             for index, operator in enumerate(operators):
                 if operator.style == "invisible":
-                    # The endpoints were declared above; the link itself is a
-                    # layout hint with no meaning of its own.
                     invisible_links += 1
                     continue
                 for source in valid_groups[index]:
@@ -1016,8 +863,6 @@ def _parse_flowchart(
                         )
             continue
         parsed = _parse_node_expression(text)
-        # The mask blanks shaped labels, so a link token left in it sits
-        # outside any shape. The asymmetric `>` opener is not masked.
         masked = _top_level_mask(text)
         malformed_link = re.search(
             r"(?:--|==|-\.).*?(?:>|x|o|-)|\s[-=][xo]",
@@ -1033,19 +878,15 @@ def _parse_flowchart(
         if (
             malformed_link
             or bare_link_start
-            # Not a node but link-like (`A- >B`): fail instead of dropping it.
-            # The dot matches any character on purpose.
             or (parsed is None and re.search(r"(?:==|-.).*?(?:>|x|o|-)", masked))
         ):
             _fail(f"malformed edge at line {line_number}")
     if invisible_links:
         diagram.notes.append(f"{invisible_links} invisible layout links ignored")
 
-
 def _parse_sequence(
     diagram: Diagram, lines: list[tuple[int, str]], header_position: int
 ) -> None:
-    # None marks a visual-only rect block: its end must not close a semantic fragment.
     fragment_stack: list[dict[str, Any] | None] = []
     semantic_depth = 0
     participant_re = re.compile(
@@ -1054,9 +895,6 @@ def _parse_sequence(
         r"(?:\s+as\s+(.+))?$",
         re.I,
     )
-    # Endpoints may be bare ids or multi-word names introduced by a quoted
-    # `participant "Alice Smith"` declaration; the lazy id keeps `A-->>B`
-    # from swallowing dashes into the source.
     message_re = re.compile(
         r"^([\w.:-]+?(?: [\w.:-]+)*?)(?:\(\))?\s*"
         r"(<<--?>>|--?>>|--?>|--?\)|--?x)"
@@ -1076,12 +914,9 @@ def _parse_sequence(
             bare = participant.group(4)
             alias = participant.group(5)
             if quoted is not None:
-                # `participant "Alice Smith" as A` — messages use the alias,
-                # the quoted string is the display name.
                 node_id = alias or quoted
                 label = quoted
             else:
-                # `participant A as Alice` — the bare token is the id.
                 node_id = bare
                 label = alias or bare
             diagram.add_node(
@@ -1137,8 +972,6 @@ def _parse_sequence(
         message = message_re.match(text)
         if message:
             source, token, target, label = message.groups()
-            # Auto-add endpoints only when undeclared, so an earlier
-            # `actor`/`participant` declaration keeps its shape and label.
             for endpoint in (source, target):
                 if endpoint not in diagram.node_map:
                     diagram.add_node(endpoint, endpoint, "lifeline")
@@ -1148,7 +981,7 @@ def _parse_sequence(
                 arrowhead = "async"
             elif token.endswith(">>"):
                 arrowhead = "arrow"
-            else:  # `->` / `-->` are open arrows with no arrowhead
+            else:
                 arrowhead = "none"
             diagram.add_edge(
                 source,
@@ -1164,7 +997,6 @@ def _parse_sequence(
             continue
         if re.search(r"<<--?>>|--?>>|--?>|--?\)|--?x", text):
             _fail(f"malformed edge at line {line_number}")
-
 
 def _state_endpoint(
     diagram: Diagram,
@@ -1191,7 +1023,6 @@ def _state_endpoint(
     diagram.add_node(node_id, label, shape, parent)
     return node_id
 
-
 def _parse_state(
     diagram: Diagram, lines: list[tuple[int, str]], header_position: int
 ) -> None:
@@ -1211,8 +1042,6 @@ def _parse_state(
             r"note\s+(?:left|right)\s+of\s+[^\s:]+(?:\s*:\s*(.*))?", text, re.I
         )
         if note:
-            # A colon marks a single-line note; otherwise ignore its opaque body
-            # through `end note` before interpreting states, edges or braces.
             if note.group(1) is None:
                 note_start = line_number
             else:
@@ -1239,7 +1068,6 @@ def _parse_state(
         if alias:
             label, node_id, opening = alias.groups()
             diagram.add_node(node_id, clean_label(label), "container" if opening else "state", parent, container=bool(opening))
-            # A renaming alias discards earlier descriptions; later ones build on it.
             if node_id not in pending_descriptions:
                 descriptions.pop(node_id, None)
             if opening:
@@ -1287,13 +1115,11 @@ def _parse_state(
     if note_start is not None:
         _fail(f"unterminated state note at line {note_start}")
 
-    # Materialize each accumulated label once; later explicit aliases still win.
     for node_id, parts in pending_descriptions.items():
         label = "\n".join(parts)
         if label:
             diagram.node_map[node_id].label = label
     pending_descriptions.clear()
-
 
 def _parse_er(
     diagram: Diagram, lines: list[tuple[int, str]], header_position: int
@@ -1305,8 +1131,6 @@ def _parse_er(
         rf"(?i:({ER_CARDINALITY})\s*({ER_IDENTIFICATION})\s*({ER_CARDINALITY}))\s+"
         rf"({ER_NAME})\s*(?::\s*(.*))?$"
     )
-    # `p[Person]` shows the alias in place of the entity name. Relationships
-    # use the name, so an alias is valid only on a declaration.
     declaration = re.compile(rf"^({ER_NAME})(?:\s*\[({ER_NAME})\])?\s*(\{{)?$")
     for line_number, raw in lines[header_position + 1 :]:
         text = raw.strip()
@@ -1348,23 +1172,18 @@ def _parse_er(
                 undirected=True,
             )
             continue
-        # A quoted name may contain `--` or `..` as plain text.
         unquoted = re.sub(ER_QUOTED_NAME, '""', text)
         if "--" in unquoted or ".." in unquoted:
             _fail(f"malformed edge at line {line_number}")
         if declared is not None:
             _er_table(diagram, aliased_names, *declared[:3])
 
-
 def _er_label(token: str) -> str:
-    """Return the display text of an ER name token."""
     return clean_label(token) if token.startswith('"') else token
-
 
 def _er_declaration(
     match: re.Match[str] | None,
 ) -> tuple[str, str, bool, bool] | None:
-    """Return (name, label, aliased, opens_block) for an ER entity declaration."""
     if match is None:
         return None
     name_token, alias_token, block = match.groups()
@@ -1377,7 +1196,6 @@ def _er_declaration(
         return None
     return name, _er_label(alias_token), True, block is not None
 
-
 def _er_table(
     diagram: Diagram,
     aliased_names: set[str],
@@ -1385,7 +1203,6 @@ def _er_table(
     label: str,
     aliased: bool = False,
 ) -> Node:
-    """Add an ER table. As in Mermaid, only an entity's first alias sets its label."""
     existing = diagram.node_map.get(name)
     if aliased and name not in aliased_names:
         aliased_names.add(name)
@@ -1396,13 +1213,10 @@ def _er_table(
         return existing
     return diagram.add_node(name, label, "table")
 
-
 def parse_block(block: SourceBlock) -> Diagram:
     lines, config_directives = _prepared_lines(block)
     kind, direction, header_position = _kind_and_direction(lines)
     if kind == "flowchart":
-        # `graph TD; A-->B;` is valid: statements may follow the header's
-        # semicolon on the same line, so keep them as the first statement.
         line_number, header = lines[header_position]
         rest = re.match(r"^\s*(?:flowchart|graph)\s+(?:TD|TB|LR|RL|BT)\b", header, re.I)
         tail = header[rest.end() :].lstrip() if rest else ""
@@ -1422,7 +1236,6 @@ def parse_block(block: SourceBlock) -> Diagram:
     _finalize_degrees(diagram)
     return diagram
 
-
 def _finalize_degrees(diagram: Diagram) -> None:
     nodes = diagram.node_map
     for edge in diagram.edges:
@@ -1435,7 +1248,6 @@ def _finalize_degrees(diagram: Diagram) -> None:
                 nodes[edge.source].in_degree += 1
             if edge.target in nodes:
                 nodes[edge.target].out_degree += 1
-
 
 def _has_cycle(nodes: list[Node], edges: list[Edge]) -> bool:
     adjacency: dict[str, list[str]] = {node.id: [] for node in nodes}
@@ -1466,10 +1278,8 @@ def _has_cycle(nodes: list[Node], edges: list[Edge]) -> bool:
 
     return any(colors[node.id] == WHITE and visit(node.id) for node in nodes)
 
-
 def shape_family(shape: str) -> str:
     return "container" if shape == "container" else shape
-
 
 def analyze(diagram: Diagram) -> dict[str, Any]:
     containers = [node for node in diagram.nodes if node.container or node.children]
@@ -1538,19 +1348,14 @@ def analyze(diagram: Diagram) -> dict[str, Any]:
         "over_edge_budget": len(diagram.edges) > 12,
     }
 
-
 def _escape_markdown(text: str) -> str:
     encoded = html.escape(text, quote=False)
     return re.sub(r"([\\`*{}\[\]()#+\-.!_|>])", r"\\\1", encoded)
 
-
 def _escape_table(text: str) -> str:
     return _escape_markdown(text.replace("\n", " ⏎ "))
 
-
 def _block_summary(block: SourceBlock, selected: list[Diagram]) -> str:
-    """One header entry. A block that was not selected is parsed only to
-    describe it, so a failure there is listed instead of ending the run."""
     diagram = next((item for item in selected if item.index == block.index), None)
     if diagram is None:
         try:
@@ -1559,16 +1364,12 @@ def _block_summary(block: SourceBlock, selected: list[Diagram]) -> str:
             return f"[{block.index}] unparsed: {_escape_markdown(str(error))}"
     return f"[{diagram.index}] {diagram.kind} ({len(diagram.nodes)}n/{len(diagram.edges)}e)"
 
-
-# The keyword that opens each extra region of a fragment: `else` in alt, `and` in par, `option` in critical.
 REGION_KEYWORDS = {"alt": "else", "par": "and", "critical": "option"}
-
 
 def _fragment_digest(item: dict[str, Any]) -> str:
     keyword = REGION_KEYWORDS.get(item["kind"], "else")
     parts = [item["label"] or "unlabeled"] + [f"{keyword}: {region or 'unlabeled'}" for region in item["regions"]]
     return " | ".join(_escape_table(part) for part in parts)
-
 
 def digest(
     path: Path,
@@ -1696,7 +1497,6 @@ def digest(
     output.append("")
     return "\n".join(output)
 
-
 def to_json(path: Path, blocks: list[SourceBlock], selected: list[Diagram]) -> str:
     return json.dumps(
         {
@@ -1723,9 +1523,7 @@ def to_json(path: Path, blocks: list[SourceBlock], selected: list[Diagram]) -> s
         ensure_ascii=False,
     )
 
-
 def select_blocks(blocks: list[SourceBlock], selector: str | None) -> list[SourceBlock]:
-    """Pick blocks before parsing, so a bad block fails only when selected."""
     if selector is None:
         return blocks[:1]
     if selector == "all":
@@ -1738,7 +1536,6 @@ def select_blocks(blocks: list[SourceBlock], selector: str | None) -> list[Sourc
         return selected
     _fail("--diagram must be an index or 'all'")
 
-
 def main(argv: list[str] | None = None) -> int:
     try:
         return _run(argv)
@@ -1746,9 +1543,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"mermaid_extract: {error}", file=sys.stderr)
         raise SystemExit(2) from None
 
-
 def _run(argv: list[str] | None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=DESCRIPTION.split("\n")[0])
     parser.add_argument("file", help=".mmd, .mermaid, or Markdown with mermaid fences")
     parser.add_argument(
         "--diagram", help="diagram index or 'all' (default: first diagram)"
@@ -1784,7 +1580,6 @@ def _run(argv: list[str] | None) -> int:
     else:
         sys.stdout.write(output if output.endswith("\n") else output + "\n")
     return 0
-
 
 if __name__ == "__main__":
     _configure_stdout_utf8()

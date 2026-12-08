@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""AI maintainability audit: project shape, context surface, verification surface,
-decision artifacts, drift markers, hotspot ownership, markdown links.
-
-Run as: python3 check_maintainability.py [ROOT] [summary|deep]
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -17,6 +11,7 @@ import urllib.parse
 from collections import Counter
 from pathlib import Path
 
+DESCRIPTION = 'AI maintainability audit: project shape, context surface, verification surface,\ndecision artifacts, drift markers, hotspot ownership, markdown links.\n\nRun as: python3 check_maintainability.py [ROOT] [summary|deep]\n'
 
 EXCLUDED_DIRS = {
     ".git",
@@ -65,24 +60,15 @@ VERIFICATION_WORD_RE = re.compile(
     re.IGNORECASE,
 )
 
-
-# The file-walk helpers below are deliberately duplicated in
-# skills/check/scripts/audit_signals.py. Both scripts ship standalone
-# (see packaging.allowlist) and run inside an arbitrary target project, so
-# they import only stdlib. Do not hoist them into a shared scripts/
-# module: it is development-only, not on the wrap allowlist, and would couple a
-# standalone tool to the install layout.
 def rel(path: Path, root: Path) -> str:
     try:
         return path.resolve().relative_to(root).as_posix()
     except ValueError:
         return path.as_posix()
 
-
 def is_excluded(path: Path, root: Path) -> bool:
     parts = path.relative_to(root).parts if path.is_absolute() else path.parts
     return any(part in EXCLUDED_DIRS for part in parts)
-
 
 def read_text(path: Path, limit: int | None = None) -> str:
     try:
@@ -90,7 +76,6 @@ def read_text(path: Path, limit: int | None = None) -> str:
     except OSError:
         return ""
     return data[:limit] if limit else data
-
 
 def iter_files(root: Path) -> list[Path]:
     try:
@@ -123,14 +108,12 @@ def iter_files(root: Path) -> list[Path]:
                 files.append(path)
     return files
 
-
 def line_count(path: Path) -> int:
     try:
         with path.open("rb") as handle:
             return sum(1 for _ in handle)
     except OSError:
         return 0
-
 
 def print_list(items: list[str], empty: str = "(none)", limit: int | None = None) -> None:
     shown = items if limit is None else items[:limit]
@@ -141,7 +124,6 @@ def print_list(items: list[str], empty: str = "(none)", limit: int | None = None
         print(f"  {item}")
     if limit is not None and len(items) > limit:
         print(f"  ... {len(items) - limit} more")
-
 
 def instruction_paths(root: Path) -> list[Path]:
     candidates = [
@@ -155,7 +137,6 @@ def instruction_paths(root: Path) -> list[Path]:
         candidates.extend(sorted(instructions_dir.glob("*.md")))
     return [path for path in candidates if path.is_file() and not is_excluded(path, root)]
 
-
 def find_text_signal(paths: list[Path], patterns: list[str]) -> bool:
     regexes = [re.compile(pattern, re.IGNORECASE) for pattern in patterns]
     for path in paths:
@@ -163,7 +144,6 @@ def find_text_signal(paths: list[Path], patterns: list[str]) -> bool:
         if any(regex.search(text) for regex in regexes):
             return True
     return False
-
 
 def parse_makefile(root: Path) -> tuple[set[str], list[str]]:
     makefile = root / "Makefile"
@@ -182,7 +162,6 @@ def parse_makefile(root: Path) -> tuple[set[str], list[str]]:
         if re.search(r"(test|check|lint|type|build|package|verify|smoke)", target, re.IGNORECASE):
             commands.append(f"make {target}")
     return targets, commands
-
 
 def parse_package_json(root: Path) -> tuple[set[str], list[str]]:
     package = root / "package.json"
@@ -203,7 +182,6 @@ def parse_package_json(root: Path) -> tuple[set[str], list[str]]:
             commands.append(f"npm run {name}")
     return script_names, commands
 
-
 def parse_ci_commands(root: Path) -> list[str]:
     workflows_dir = root / ".github" / "workflows"
     workflows = sorted(workflows_dir.glob("*.yml")) if workflows_dir.is_dir() else []
@@ -222,7 +200,6 @@ def parse_ci_commands(root: Path) -> list[str]:
                 commands.append(f"{rel(workflow, root)}: {command}")
     return commands
 
-
 def scan_markdown_links(files: list[Path], root: Path) -> list[str]:
     missing: list[str] = []
     markdown_files = [path for path in files if path.suffix.lower() == ".md"]
@@ -240,13 +217,7 @@ def scan_markdown_links(files: list[Path], root: Path) -> list[str]:
                     missing.append(f"{rel(path, root)}:{lineno} -> {target}")
     return missing
 
-
 def doc_ref_command(checker: str | None, root: Path) -> list[str] | None:
-    """The doc-reference check, run with this interpreter (sys.executable), never a bare
-    "bash"/"python" that Windows may resolve to another install (System32's bash.exe is WSL's).
-    DOC_REF_CHECKER is still honoured: unset, or naming the bundled check-doc-refs.sh wrapper,
-    runs the bundled check_doc_refs.py; a .py runs with this interpreter; any other file is a
-    caller-supplied shell checker and runs under bash, the only way to run it."""
     bundled = Path(__file__).resolve().with_name("check_doc_refs.py")
     if checker:
         given = Path(checker)
@@ -259,7 +230,6 @@ def doc_ref_command(checker: str | None, root: Path) -> list[str] | None:
     if not bundled.is_file():
         return None
     return [sys.executable, str(bundled), str(root)]
-
 
 def verification_surface(
     root: Path, instruction_files: list[Path]
@@ -299,7 +269,6 @@ def verification_surface(
     unique_commands = list(dict.fromkeys(commands))
     unique_missing = list(dict.fromkeys(missing))
     return unique_commands, unique_missing, make_targets, package_scripts
-
 
 def hotspot_ownership_surface(
     records: list[tuple[int, int, Path]],
@@ -370,9 +339,8 @@ def hotspot_ownership_surface(
         findings.append("large source files lack hotspot ownership or verification map")
     return ("WARN" if missing else "PASS"), documented, missing, findings
 
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("root", nargs="?", default=".", help="Repo root (default: cwd)")
     parser.add_argument(
         "mode", nargs="?", default="summary", choices=("summary", "deep"),
@@ -461,9 +429,6 @@ def main() -> int:
     todo_total = 0
     for path in source_files:
         text = read_text(path, 200_000)
-        # Count marker-bearing lines, not marker words. Documentation often names
-        # the full marker family in one rule line; treating that as four issues
-        # makes the checker flag itself instead of real TODO piles.
         count = sum(1 for line in text.splitlines() if MARKER_RE.search(line))
         if count:
             todo_counts[rel(path, root)] += count
@@ -652,7 +617,6 @@ def main() -> int:
     else:
         print("  (skipped: deep mode only)")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

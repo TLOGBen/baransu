@@ -1,14 +1,3 @@
-// apply_patch's text → what it does to each file. Codex hands the whole patch to PreToolUse as
-// tool_input.command (PoC 0.169.1 Q11): `*** Add File:`, `*** Update File:` (with `*** Move to:`), `*** Delete File:`.
-
-/**
- * One thing the patch does to a file:
- * - write: the file (a move's destination) and the text it writes — the added lines, as Claude Code's Edit hands
- *   its new strings.
- * - delete: a deleted file. Claude Code deletes only through a shell command, so the adapter hands it to the
- *   engine the same way (pre:bash reads its deletes and the delete preview).
- * - move: a moved file's source and destination; the source goes away as a shell `mv` would take it.
- */
 export type PatchOp =
   | { readonly kind: 'write'; readonly file: string; readonly text: string }
   | { readonly kind: 'delete'; readonly file: string }

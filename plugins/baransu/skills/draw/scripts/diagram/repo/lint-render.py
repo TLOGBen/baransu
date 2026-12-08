@@ -1,83 +1,4 @@
 #!/usr/bin/env python3
-"""Lint diagram examples as *rendered* — catches breakage the source can't show.
-
-``lint-skin.py`` reads the HTML. This one renders it in headless Chromium and
-asks the browser what actually got painted, so it catches content cut off by the
-SVG viewport, collapsed SVGs, sideways page overflow and runtime errors.
-
-How the clipping check works
----------------------------
-Chromium's ``getBoundingClientRect()`` on an SVG child reports *geometry*, not
-paint: it excludes stroke width, markers and filter bleed (so a 40px stroke
-spilling past the viewport measures as inside), and it ignores ``clip-path``,
-``opacity: 0`` ancestors and ``overflow: visible`` (so safe content measures as
-outside). Both directions were reproduced in Chromium, so no geometry model is
-used here.
-
-Instead the browser is the oracle: screenshot the viewport as authored,
-screenshot it again with ``overflow`` released, and diff the two. New ink means
-paint was being cut off — ink is ink, so strokes, markers and filter bleed all
-count, while clip-path, invisible and already-visible content produce no new ink.
-
-Releases are **staged**, because a diagram can be clipped at more than one level
-and each release repaints its own box:
-
-- stage 0 releases the SVG alone, and looks for ink outside the SVG's box;
-- stage *k* also releases the *k* nearest clipping ancestors, and looks for ink
-  outside the outermost released box.
-
-Without staging, releasing an ancestor masks spill just outside the SVG (its box
-becomes part of the ignored area), and an SVG authored ``overflow: visible``
-inside a clipping wrapper looks clean while the wrapper cuts it off.
-
-What the diff ignores, and why:
-
-- The outermost released box for that stage. A released element repaints itself —
-  an ``overflow: hidden`` box with a ``border-radius`` loses its rounded corners —
-  which is not spill.
-- An ``EDGE_GUARD``-px band around it, and anything under ``MIN_DIFF_PIXELS``
-  pixels past ``CHANNEL_THRESHOLD``. Releasing ``overflow`` re-antialiases
-  boundary pixels by a channel step or two, which is not a clipped diagram.
-
-Every stage runs at each of ``DIFF_SCALES``: 1x resolves spill of a few px, 0.25x
-pulls spill up to four viewports wide back into frame. All geometry stays in one
-coordinate system — viewport pixels, straight from ``getBoundingClientRect()``,
-matching ``page.screenshot()`` — so an SVG below the fold measures the same as
-one above it.
-
-Known ceilings: spill of ~2px or less, spill past 0.25x framing, and SVGs inside
-a *scrolling* ancestor, which report ``unmeasurable`` rather than passing quietly.
-
-Every property this script mutates is snapshotted and restored verbatim in a
-``finally``, and ``--self-test`` asserts the DOM is byte-identical afterwards.
-
-Trust boundary
---------------
-This renders contributor HTML in a real browser with JavaScript enabled, so treat
-it like opening the file yourself. Network is cut at the resolver
-(``--host-resolver-rules``), which also stops WebSockets and anything else that
-does not go through Playwright's request routing, with request routing as a second
-layer. ``--fonts`` excludes exactly the two Google Fonts hostnames from the
-resolver block and allows them only over HTTPS on an exact hostname match.
-``--self-test`` proves the isolation against a local listener.
-
-One check sits outside that browser: ``--all`` and ``--self-test`` run the
-packaged PNG renderer in a subprocess, the way the doc tells a user to, on local fixtures (the shipped templates re-drawn at a wide
-preset, with every remote ``<link>`` removed). That subprocess's Chromium is not
-under the resolver block, which is why the fixtures carry no remote references.
-
-Because the oracle is pixels, CI must pin Playwright and its bundled Chromium
-rather than taking whatever is newest; see ``.github/workflows/ci.yml``.
-
-    python3 scripts/lint-render.py --all
-    python3 scripts/lint-render.py assets/diagram/example-venn.html
-    python3 scripts/lint-render.py --self-test   # proves every check still fires
-
-Requires Playwright (same dev dependency the PNG export uses):
-
-    pip install playwright && playwright install chromium
-"""
-
 import argparse
 import base64
 import os
@@ -90,37 +11,25 @@ import threading
 from pathlib import Path
 from urllib.parse import urlparse
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+DESCRIPTION = "Lint diagram examples as *rendered* — catches breakage the source can't show.\n\n``lint-skin.py`` reads the HTML. This one renders it in headless Chromium and\nasks the browser what actually got painted, so it catches content cut off by the\nSVG viewport, collapsed SVGs, sideways page overflow and runtime errors.\n\nHow the clipping check works\n---------------------------\nChromium's ``getBoundingClientRect()`` on an SVG child reports *geometry*, not\npaint: it excludes stroke width, markers and filter bleed (so a 40px stroke\nspilling past the viewport measures as inside), and it ignores ``clip-path``,\n``opacity: 0`` ancestors and ``overflow: visible`` (so safe content measures as\noutside). Both directions were reproduced in Chromium, so no geometry model is\nused here.\n\nInstead the browser is the oracle: screenshot the viewport as authored,\nscreenshot it again with ``overflow`` released, and diff the two. New ink means\npaint was being cut off — ink is ink, so strokes, markers and filter bleed all\ncount, while clip-path, invisible and already-visible content produce no new ink.\n\nReleases are **staged**, because a diagram can be clipped at more than one level\nand each release repaints its own box:\n\n- stage 0 releases the SVG alone, and looks for ink outside the SVG's box;\n- stage *k* also releases the *k* nearest clipping ancestors, and looks for ink\n  outside the outermost released box.\n\nWithout staging, releasing an ancestor masks spill just outside the SVG (its box\nbecomes part of the ignored area), and an SVG authored ``overflow: visible``\ninside a clipping wrapper looks clean while the wrapper cuts it off.\n\nWhat the diff ignores, and why:\n\n- The outermost released box for that stage. A released element repaints itself —\n  an ``overflow: hidden`` box with a ``border-radius`` loses its rounded corners —\n  which is not spill.\n- An ``EDGE_GUARD``-px band around it, and anything under ``MIN_DIFF_PIXELS``\n  pixels past ``CHANNEL_THRESHOLD``. Releasing ``overflow`` re-antialiases\n  boundary pixels by a channel step or two, which is not a clipped diagram.\n\nEvery stage runs at each of ``DIFF_SCALES``: 1x resolves spill of a few px, 0.25x\npulls spill up to four viewports wide back into frame. All geometry stays in one\ncoordinate system — viewport pixels, straight from ``getBoundingClientRect()``,\nmatching ``page.screenshot()`` — so an SVG below the fold measures the same as\none above it.\n\nKnown ceilings: spill of ~2px or less, spill past 0.25x framing, and SVGs inside\na *scrolling* ancestor, which report ``unmeasurable`` rather than passing quietly.\n\nEvery property this script mutates is snapshotted and restored verbatim in a\n``finally``, and ``--self-test`` asserts the DOM is byte-identical afterwards.\n\nTrust boundary\n--------------\nThis renders contributor HTML in a real browser with JavaScript enabled, so treat\nit like opening the file yourself. Network is cut at the resolver\n(``--host-resolver-rules``), which also stops WebSockets and anything else that\ndoes not go through Playwright's request routing, with request routing as a second\nlayer. ``--fonts`` excludes exactly the two Google Fonts hostnames from the\nresolver block and allows them only over HTTPS on an exact hostname match.\n``--self-test`` proves the isolation against a local listener.\n\nOne check sits outside that browser: ``--all`` and ``--self-test`` run the\npackaged PNG renderer in a subprocess, the way the doc tells a user to, on local fixtures (the shipped templates re-drawn at a wide\npreset, with every remote ``<link>`` removed). That subprocess's Chromium is not\nunder the resolver block, which is why the fixtures carry no remote references.\n\nBecause the oracle is pixels, CI must pin Playwright and its bundled Chromium\nrather than taking whatever is newest; see ``.github/workflows/ci.yml``.\n\n    python3 scripts/lint-render.py --all\n    python3 scripts/lint-render.py assets/diagram/example-venn.html\n    python3 scripts/lint-render.py --self-test   # proves every check still fires\n\nRequires Playwright (same dev dependency the PNG export uses):\n\n    pip install playwright && playwright install chromium\n"
+
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSET_DIR = ROOT / "assets/diagram"
 EXPORT_PNG = ROOT / "scripts/diagram/export_png.py"
 
 VIEWPORT = {"width": 1600, "height": 1000}
-TOLERANCE = 1.0  # px of slop before page overflow counts, absorbs subpixel layout
-CHANNEL_THRESHOLD = 16  # per-channel delta that counts as new ink, not antialiasing
-MIN_DIFF_PIXELS = 8  # new-ink pixels needed before a clip is reported
-# ponytail: 2px guard band around a released box absorbs boundary re-antialiasing;
-# the cost is that a spill of 2px or less goes unreported.
+TOLERANCE = 1.0
+CHANNEL_THRESHOLD = 16
+MIN_DIFF_PIXELS = 8
 EDGE_GUARD = 2
-# Two passes: 1x sees spills of a few px, 0.25x pulls a spill four viewports wide
-# back into frame. ponytail: anything past that stays unseen, and says so above.
 DIFF_SCALES = (1, 0.25)
-# Deepest ancestor chain to stage. Diagram wrappers are shallow; this only bounds
-# pathological nesting. ponytail: raise it if a real example needs more.
 MAX_ANCESTOR_STAGES = 4
 
 FONT_HOSTS = ("fonts.googleapis.com", "fonts.gstatic.com")
-# Kill name resolution outright. Unlike request routing this also covers
-# WebSockets, EventSource and anything else that opens its own connection.
 RESOLVER_RULE = "MAP * ~NOTFOUND"
 
-# Findings in these categories are reported but do not fail the run: they say
-# "not checked", which is worth printing and wrong to treat as a defect.
 NOTE_CATEGORIES = {"unmeasurable"}
 
-# Per-svg facts that don't need paint: its box, whether the author already set
-# overflow visible, and the chain of ancestors that clip it. A clipping ancestor
-# that is currently scrolling cannot be released (its scrollbars would move and
-# change the pixels), so the chain stops there and the rest is reported unchecked.
 SURVEY_JS = """
 () => {
   const label = (el) => {
@@ -152,9 +61,6 @@ SURVEY_JS = """
 }
 """
 
-# Mutations record the exact `style` attribute they replace, so RESTORE_JS can put
-# it back verbatim — including an authored inline transform, which an earlier
-# version clobbered by resetting the property to ''.
 REMEMBER_JS = """
   window.__lintSnapshots = window.__lintSnapshots || [];
   const remember = (el) => window.__lintSnapshots.push([el, el.getAttribute('style')]);
@@ -172,9 +78,6 @@ RESTORE_JS = """
 }
 """
 
-# A paint-only scale on the svg. Transforms don't reflow, so the rest of the page
-# stays put and both screenshots of a pass are directly comparable. Shrinking the
-# svg pulls spill that would land off-screen back into the viewport.
 SET_SCALE_JS = (
     """
 ([index, scale]) => {
@@ -189,9 +92,6 @@ SET_SCALE_JS = (
 """
 )
 
-# Release overflow on the svg plus the `depth` nearest clipping ancestors, and
-# return every released box in viewport coordinates, innermost first. `important`
-# so a class rule can't win; the exact prior style attribute is snapshotted.
 RELEASE_JS = (
     """
 ([index, depth]) => {
@@ -227,9 +127,6 @@ PAGE_OVERFLOW_JS = """
 }
 """
 
-# Diff two screenshots of the same viewport inside the browser: no image library
-# on the Python side. Only ink OUTSIDE the released box counts, so an element
-# repainting its own area can't masquerade as clipping.
 DIFF_JS = """
 async ({a, b, interior, threshold, minPixels, guard}) => {
   const load = async (src) => {
@@ -268,9 +165,8 @@ async ({a, b, interior, threshold, minPixels, guard}) => {
 }
 """
 
-
 def parse_args():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("files", nargs="*", type=Path, help="HTML files to render")
     parser.add_argument("--all", action="store_true", help="render every example")
     parser.add_argument("--quiet", action="store_true", help="summary only")
@@ -288,16 +184,9 @@ def parse_args():
     )
     return parser.parse_args()
 
-
 def shipped_assets():
-    """Every asset that ships and renders: examples *and* the templates they are
-    scaffolded from. A broken template ships broken diagrams, so leaving templates
-    out of --all was a hole (thanks @greptile). index.html and icons.html are
-    galleries of the others, so they add no coverage.
-    """
     patterns = ("example-*.html", "template*.html")
     return sorted({path for pattern in patterns for path in ASSET_DIR.glob(pattern)})
-
 
 def display_path(path):
     try:
@@ -305,35 +194,19 @@ def display_path(path):
     except ValueError:
         return str(path)
 
-
 def resolver_rule(allow_fonts):
-    """Block every hostname, minus the font hosts when they are opted in."""
     if not allow_fonts:
         return RESOLVER_RULE
     return ",".join([RESOLVER_RULE] + [f"EXCLUDE {host}" for host in FONT_HOSTS])
 
-
 def launch(playwright, allow_fonts):
-    """Bundled Chromium, or the channel named by DIAGRAM_LINT_BROWSER_CHANNEL.
-
-    No silent fallback: in CI a missing bundled Chromium is a broken environment,
-    and quietly using whatever browser is lying around hides that.
-    """
     args = [f"--host-resolver-rules={resolver_rule(allow_fonts)}"]
     channel = os.environ.get("DIAGRAM_LINT_BROWSER_CHANNEL")
     if channel:
         print(f"Using browser channel {channel!r} (DIAGRAM_LINT_BROWSER_CHANNEL).", file=sys.stderr)
     return _SeededBrowser(playwright, args, channel)
 
-
 class _SeededBrowser:
-    """/draw: launch on a profile whose Local State already records a password check.
-
-    Windows Chromium calls LogonUser(user, ".", "") the first time a profile opens a tab, to learn
-    whether the account has a blank password; on a non-domain machine each call is a failed logon,
-    and a fresh profile per launch locks the user's account after ten runs (NOTICE.md). launch()
-    refuses a user-data-dir, so a persistent context stands in, with the calls this script makes.
-    """
 
     def __init__(self, playwright, args, channel):
         import json
@@ -364,14 +237,7 @@ class _SeededBrowser:
         finally:
             self._rmtree(self._dir, ignore_errors=True)
 
-
 def block_network(context, allow_fonts):
-    """Second layer behind the resolver block: local documents only.
-
-    The font exception requires HTTPS and an exact hostname, so a URL merely
-    containing "fonts.googleapis.com" (a path, a query, a lookalike host) is not
-    enough to get through.
-    """
 
     def handler(route):
         url = route.request.url
@@ -386,15 +252,11 @@ def block_network(context, allow_fonts):
 
     context.route("**/*", handler)
 
-
 def watch(page, findings):
-    """Runtime failures. Local assets are reported precisely, via requestfailed."""
     page.on("pageerror", lambda error: findings.append(("page-error", str(error))))
     page.on(
         "console",
         lambda message: message.type == "error"
-        # Resource failures arrive on requestfailed with a URL, which is where they
-        # get judged. This drops the duplicate, not the signal.
         and not message.text.startswith("Failed to load resource")
         and findings.append(("console-error", message.text)),
     )
@@ -402,28 +264,16 @@ def watch(page, findings):
     def on_request_failed(request):
         if request.url.startswith("file://"):
             findings.append(("missing-asset", f"{request.url} failed to load"))
-        # Remote requests are blocked by policy (resolver + routing); that is this
-        # linter's doing, not the diagram's.
 
     page.on("requestfailed", on_request_failed)
 
-
 def shoot(page):
-    """The viewport, not the page: fixed dimensions, so releasing overflow can't
-    resize the image, and the whole visible area is available to spill into.
-    Viewport pixels are also the coordinate system every rect here uses."""
     return page.screenshot(animations="disabled")
-
 
 def data_url(png_bytes):
     return "data:image/png;base64," + base64.b64encode(png_bytes).decode("ascii")
 
-
 def compare_release(page, index, depth, scale):
-    """One authored-vs-released paint comparison. Returns (diff, released_label_depth).
-
-    Restores every mutated property before returning, whatever happens.
-    """
     try:
         if scale != 1:
             page.evaluate(SET_SCALE_JS, [index, scale])
@@ -435,7 +285,6 @@ def compare_release(page, index, depth, scale):
 
     if not rects:
         return None
-    # Outermost released box: the only area whose own repaint is expected.
     left, top, right, bottom = rects[-1]
     interior = {
         "left": round(left),
@@ -455,9 +304,7 @@ def compare_release(page, index, depth, scale):
         },
     )
 
-
 def clipping_findings(page, survey):
-    """Staged paint comparisons per svg: the svg alone, then each clipping ancestor."""
     findings = []
     handles = page.locator("svg")
     for entry in survey:
@@ -475,9 +322,6 @@ def clipping_findings(page, survey):
                 )
             )
         chain = entry["chain"][:MAX_ANCESTOR_STAGES]
-        # Stage 0 is the svg's own overflow — skipped only when the author already
-        # set it visible. Ancestor stages run regardless, since a wrapper can clip
-        # an svg that does not clip itself.
         stages = [] if entry["ownOverflowVisible"] else [0]
         stages += list(range(1, len(chain) + 1))
         if not stages:
@@ -515,14 +359,11 @@ def clipping_findings(page, survey):
                     f"({diff['count']} px of ink cut off at {scale:g}x)",
                 )
             )
-            # One report per svg is enough; deeper stages describe the same spill.
             break
     return findings
 
-
 def measure(page):
     findings = []
-    # Playwright awaits a returned promise; no timeout kwarg exists on evaluate.
     page.evaluate("() => document.fonts.ready")
     survey = page.evaluate(SURVEY_JS)
     findings.extend(clipping_findings(page, survey))
@@ -533,20 +374,13 @@ def measure(page):
         )
     return findings
 
-
 def check(page, path):
     findings = []
     watch(page, findings)
-    # CSS animation disabling does not stop the controller's JavaScript timer.
-    # Both overflow captures must observe the same complete diagram.
     page.goto(path.resolve().as_uri() + "?motion=static", wait_until="load")
     return measure(page) + findings
 
-
-# --- self-test ---------------------------------------------------------------
-
 SVG_CASES = [
-    # (name, svg markup, svg inline style, wrapper html or None, should_be_flagged)
     ("plain-overflow", '<rect x="150" y="60" width="400" height="10" fill="#000"/>', "", None, True),
     (
         "thick-stroke-spill",
@@ -595,7 +429,6 @@ SVG_CASES = [
         False,
     ),
     ("all-inside", '<rect x="10" y="10" width="100" height="40" fill="#000"/>', "", None, False),
-    # The author set overflow visible: the svg itself clips nothing.
     (
         "overflow-visible-svg",
         '<rect x="150" y="60" width="400" height="10" fill="#000"/>',
@@ -603,7 +436,6 @@ SVG_CASES = [
         None,
         False,
     ),
-    # ... but a wrapper still clips it, and staging must catch that.
     (
         "overflow-visible-svg-in-clipping-wrapper",
         '<rect x="150" y="60" width="400" height="10" fill="#000"/>',
@@ -611,7 +443,6 @@ SVG_CASES = [
         '<div style="overflow:hidden;width:200px;height:100px">',
         True,
     ),
-    # Wrapper clipping declared inline, and via a class — both must be released.
     (
         "inline-wrapper",
         '<rect x="150" y="60" width="400" height="10" fill="#000"/>',
@@ -626,7 +457,6 @@ SVG_CASES = [
         '<style>.wrap{overflow:hidden;width:200px;height:100px}</style><div class="wrap">',
         True,
     ),
-    # A rounded clipping wrapper repaints its corners when released; not spill.
     (
         "rounded-wrapper",
         '<rect x="10" y="10" width="100" height="40" fill="#000"/>',
@@ -634,7 +464,6 @@ SVG_CASES = [
         '<div style="overflow:hidden;border-radius:12px;padding:40px;background:#222;width:280px">',
         False,
     ),
-    # An authored inline transform must survive the scale pass untouched.
     (
         "authored-transform",
         '<rect x="150" y="60" width="400" height="10" fill="#000"/>',
@@ -650,10 +479,7 @@ FIXTURE_PAGE = """
 %(close)s</body></html>
 """
 
-# Enough filler to push the svg below a 1000px-tall viewport, so the paired
-# above/below-fold cases exercise scrolled measurement.
 BELOW_FOLD_FILLER = '<div style="height:1800px;background:#eee"></div>'
-
 
 def fixture_html(markup, svg_style="", wrapper=None, filler=""):
     return FIXTURE_PAGE % {
@@ -664,13 +490,7 @@ def fixture_html(markup, svg_style="", wrapper=None, filler=""):
         "markup": markup,
     }
 
-
 def network_isolation_failures(context):
-    """Point a page at a local listener four different ways; nothing may connect.
-
-    Request routing alone does not stop a WebSocket — verified — which is why the
-    resolver block exists. This asserts the boundary rather than documenting it.
-    """
     connections = []
     server = socket.socket()
     server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -714,9 +534,7 @@ def network_isolation_failures(context):
         return [f"network-isolation: {len(connections)} connection(s) reached a local listener"]
     return []
 
-
 def gallery_mobile_failures(context, gallery_path=None):
-    """Keep the wrapped gallery controls from collapsing its mobile preview."""
     gallery_path = gallery_path or ASSET_DIR / "index.html"
     failures = []
     page = context.new_page()
@@ -757,9 +575,7 @@ def gallery_mobile_failures(context, gallery_path=None):
         page.close()
     return failures
 
-
 def gallery_navigation_failures(context):
-    """Exercise shipped gallery interactions over HTTP and opaque local-file origins."""
     from playwright.sync_api import expect
 
     failures = []
@@ -773,8 +589,6 @@ def gallery_navigation_failures(context):
             page.on("pageerror", lambda error: runtime_errors.append(str(error)))
             try:
                 if mode == "http":
-                    # Fulfill only committed HTML assets in memory. No listener or
-                    # network exception is needed under the linter's isolation policy.
                     def serve_gallery(route):
                         name = urlparse(route.request.url).path.removeprefix("/")
                         asset = ASSET_DIR / name
@@ -795,7 +609,6 @@ def gallery_navigation_failures(context):
                 expect(nav).to_be_visible()
                 expect(toggle).to_have_attribute("aria-expanded", "true")
                 expanded_height = preview.bounding_box()["height"]
-                # Confirm file:// actually exercises the inaccessible-document fallback.
                 accessible = page.evaluate("document.querySelector('#preview').contentDocument !== null")
                 assert accessible == (mode == "http"), "unexpected iframe origin accessibility"
 
@@ -808,8 +621,6 @@ def gallery_navigation_failures(context):
                     expect(page.locator("#current-diagram")).to_be_visible()
                     expect(page.locator("#variant-tabs")).to_be_visible()
                     if mode == "http" and attempt == 0:
-                        # Retain iframe focus on reopen: the next click must be
-                        # handled by its pointer listener, not another window blur.
                         toggle.evaluate("button => button.click()")
                         assert page.evaluate("document.activeElement === document.querySelector('#preview')")
                     else:
@@ -861,9 +672,6 @@ def gallery_navigation_failures(context):
                 expect(toggle).to_be_focused()
 
                 phase = "first-click-inside-preview"
-                # Collapsing must not move the preview between press and release,
-                # or the first click on a control inside the example is lost.
-                # A tall window keeps the playback controls on screen without scrolling.
                 page.set_viewport_size({"width": viewport["width"], "height": 1400})
                 toggle.click()
                 search.fill("fan-in")
@@ -888,9 +696,7 @@ def gallery_navigation_failures(context):
                 page.close()
     return failures
 
-
 def waterfall_mobile_failures(context, waterfall_paths=None):
-    """Keep waterfall labels readable while containing its wide plot locally."""
     paths = waterfall_paths or sorted(ASSET_DIR.glob("example-waterfall*.html"))
     failures = []
     for path in paths:
@@ -947,9 +753,7 @@ def waterfall_mobile_failures(context, waterfall_paths=None):
             )
     return failures
 
-
 def excalidraw_mobile_failures(context, example_path=None):
-    """Keep the Excalidraw worked example readable without widening the page."""
     path = example_path or ASSET_DIR / "example-import-excalidraw.html"
     page = context.new_page()
     page.set_viewport_size({"width": 390, "height": 844})
@@ -997,15 +801,7 @@ def excalidraw_mobile_failures(context, example_path=None):
         )
     return failures
 
-
 def marimekko_mobile_failures(context, marimekko_paths=None):
-    """Keep every marimekko at its readable 760px canvas, scrolled locally.
-
-    Segment labels are 9-11px on a 1000-unit viewBox, so letting the SVG shrink
-    to a phone width makes them unreadable, and letting its min-width widen the
-    document scrolls the whole page sideways. The wide SVG must sit inside an
-    ancestor that scrolls horizontally on its own.
-    """
     paths = marimekko_paths or sorted(ASSET_DIR.glob("example-marimekko*.html"))
     failures = []
     for path in paths:
@@ -1062,25 +858,7 @@ def marimekko_mobile_failures(context, marimekko_paths=None):
             )
     return failures
 
-
 def template_mobile_failures(context, template_paths=None):
-    """Every template must survive a phone, because every diagram starts as one.
-
-    Two defects, both invisible on a desktop:
-
-    * An SVG whose ``min-width`` exceeds the viewport with no local scroller
-      drags the whole document sideways, and the nodes on the right are simply
-      gone unless the reader thinks to scroll the page.
-    * When an ancestor is ``overflow: hidden`` (the terminal template's window
-      chrome), the same SVG is clipped instead: no scrollbar, no page overflow,
-      nothing for a page-overflow check to see. The content is unreachable and
-      the linter reports the file clean.
-
-    ``min-width`` must also equal the viewBox width. Anything smaller scales the
-    whole drawing down and silently takes the type ramp with it - a 12px node
-    name on a 1280 viewBox pinned at 900 draws at 8.4px, under every floor the
-    style guide sets.
-    """
     paths = template_paths or sorted(ASSET_DIR.glob("template*.html"))
     failures = []
     for path in paths:
@@ -1141,10 +919,6 @@ def template_mobile_failures(context, template_paths=None):
                 f"{shown_path}: template-mobile-containment: wide SVG needs a local horizontal scroller"
             )
         if facts["minWidth"] <= TOLERANCE and facts["viewBoxWidth"] > TOLERANCE:
-            # An absent min-width is not a pass: the SVG then shrinks into the
-            # phone and the type ramp shrinks with it, which is the same defect
-            # the type-ramp check below reports - it just reads as 0 instead of
-            # a wrong number, and would otherwise skip both checks silently.
             drawn = facts["svgWidth"]
             failures.append(
                 f"{shown_path}: template-mobile-type-ramp: no min-width, so the SVG shrinks to "
@@ -1164,30 +938,20 @@ def template_mobile_failures(context, template_paths=None):
             )
     return failures
 
-
 OUTPUT_SPEC_DOC = ROOT / "references/diagram/output-spec.md"
 
-
 def output_spec_widest_preset():
-    """The widest fixed viewBox in the output-spec.md size table, or None."""
     text = OUTPUT_SPEC_DOC.read_text(encoding="utf-8")
     sizes = re.findall(r"^\| `[a-z0-9-]+` \| `0 0 (\d+) (\d+)`", text, re.M)
     return max((int(w), int(h)) for w, h in sizes) if sizes else None
 
-
-# The export check re-draws each template at the widest fixed preset in
-# output-spec.md (print-a3-landscape, 1584 wide, at the time of writing). With
-# min-width pinned to the viewBox width, every preset from 1280 up is wider than
-# the templates' 1200px frame; the widest is the hardest to capture whole. The
-# self-test fails if this falls back or drifts from the table.
 WIDE_PRESET = output_spec_widest_preset() or (1280, 720)
-# A node in the rightmost 100 units of the wide preset; the PNG must paint it.
 EXPORT_PROBE = {"x": WIDE_PRESET[0] - 100, "y": WIDE_PRESET[1] // 2 - 32, "width": 80, "height": 60}
 EXPORT_PROBE_MARKUP = (
     '<rect id="export-probe" x="{x}" y="{y}" width="{width}" height="{height}" '
     'fill="#ff00ff"/>'.format(**EXPORT_PROBE)
 )
-EXPORT_TIMEOUT = 120  # seconds for one run of the recipe, browser launch included
+EXPORT_TIMEOUT = 120
 
 PNG_PROBE_JS = """
 async ([src, probe, viewBoxWidth]) => {
@@ -1207,12 +971,7 @@ async ([src, probe, viewBoxWidth]) => {
 }
 """
 
-
 def wide_preset_fixture(html):
-    """Re-draw a template at the widest preset the way output-spec.md says:
-    viewBox and min-width both at the preset width, plus a probe node at the
-    right edge.
-    Remote <link>s are dropped so the recipe runs without a network."""
     match = re.search(r'<svg\b[^>]*\bviewBox="0 0 (\d+) (\d+)"', html)
     if match is None:
         return None
@@ -1224,10 +983,7 @@ def wide_preset_fixture(html):
     html = html.replace("</svg>", EXPORT_PROBE_MARKUP + "</svg>", 1)
     return re.sub(r"<link\b[^>]*\bhref=\"https?://[^>]*>", "", html)
 
-
 def export_png_failures(context, label, html):
-    """Run the packaged PNG renderer on ``html`` exactly as the doc says and
-    report a PNG that is not the full viewBox width or does not paint the probe."""
     with tempfile.TemporaryDirectory() as directory:
         directory_path = Path(directory)
         source = directory_path / "wide-preset.html"
@@ -1265,16 +1021,7 @@ def export_png_failures(context, label, html):
         )
     return failures
 
-
 def template_export_failures(context, template_paths=None):
-    """A template re-drawn at doc-wide or slide-16x9 must export to a whole PNG.
-
-    min-width equal to the viewBox width makes a 1280 SVG wider than the 1200px
-    frame, so the local scroller (and the terminal's overflow:hidden chrome)
-    clips it on screen. The packaged renderer screenshots the SVG's box, and
-    whatever an ancestor clipped is simply not in the PNG: full size, blank on
-    the right, no error. This runs the packaged helper named by export.md.
-    """
     if not EXPORT_PNG.is_file():
         return [f"{display_path(EXPORT_PNG)}: template-export: packaged renderer is missing"]
     paths = template_paths or sorted(ASSET_DIR.glob("template*.html"))
@@ -1291,7 +1038,6 @@ def template_export_failures(context, template_paths=None):
         failures += export_png_failures(context, shown_path, fixture)
     return failures
 
-
 def self_test(context):
     page = context.new_page()
     failures = []
@@ -1306,8 +1052,6 @@ def self_test(context):
         if flagged(fixture_html(markup, svg_style, wrapper)) != expected:
             failures.append(f"{name}: flagged={not expected}, expected={expected}")
 
-    # Paired above/below-fold: identical spill, so a scrolled measurement that
-    # mixed document and viewport coordinates would disagree with its twin.
     for label, filler in (("above-fold", ""), ("below-fold", BELOW_FOLD_FILLER)):
         checks += 1
         if not flagged(fixture_html(SVG_CASES[0][1], filler=filler)):
@@ -1316,7 +1060,6 @@ def self_test(context):
     if flagged(fixture_html(SVG_CASES[7][1], filler=BELOW_FOLD_FILLER)):
         failures.append("below-fold-clean: false clipped finding")
 
-    # The DOM must come back exactly as authored, including inline transforms.
     checks += 1
     page.set_content(fixture_html(SVG_CASES[0][1], svg_style="transform:rotate(2deg)"))
     before = page.evaluate(DOM_STATE_JS)
@@ -1324,7 +1067,6 @@ def self_test(context):
     if page.evaluate(DOM_STATE_JS) != before:
         failures.append("dom-restore: markup changed after measuring")
 
-    # A *scrolling* ancestor must be reported unmeasurable, not clean.
     checks += 1
     page.set_content(
         fixture_html(SVG_CASES[0][1], wrapper='<div style="overflow:auto;width:120px">')
@@ -1332,7 +1074,6 @@ def self_test(context):
     if not any(category == "unmeasurable" for category, _ in measure(page)):
         failures.append("scrolling-ancestor: no unmeasurable finding")
 
-    # Collapsed svg, and a page that scrolls sideways.
     checks += 2
     page.set_content(
         '<!DOCTYPE html><html><body style="margin:0"><div style="width:3000px">wide</div>'
@@ -1344,7 +1085,6 @@ def self_test(context):
             failures.append(f"{expected_category}: check did not fire")
     page.close()
 
-    # A missing local asset must surface, not be swallowed with the remote noise.
     checks += 1
     asset_page = context.new_page()
     asset_findings = []
@@ -1361,8 +1101,6 @@ def self_test(context):
     checks += 1
     failures += network_isolation_failures(context)
 
-    # Exercise the real reveal controller through the public file entry point.
-    # Its timers must stay stopped throughout the paired clipping screenshots.
     for asset in ("example-exploded-phone-animated.html", "example-axonometric-plan-coffee-shop-animated.html"):
         checks += 1
         motion_page = context.new_page()
@@ -1390,13 +1128,9 @@ def self_test(context):
     checks += 1
     failures += gallery_mobile_failures(context)
 
-    # Same-origin iframe clicks and file:// focus fallback, desktop and mobile.
     checks += 4
     failures += gallery_navigation_failures(context)
 
-    # The waterfall uses 8px SVG labels, so shrinking its 1000-unit canvas to
-    # a phone width is not a responsive layout. Keep it readable and scroll it
-    # inside a local container without widening the document.
     checks += 2
     with tempfile.TemporaryDirectory() as directory:
         directory_path = Path(directory)
@@ -1449,8 +1183,6 @@ def self_test(context):
                 + "; ".join(contained_failures)
             )
 
-    # Marimekko: the same containment contract, pinned in both polarities -
-    # an uncontained min-width widens the page, a local scroller does not.
     checks += 2
     with tempfile.TemporaryDirectory() as directory:
         directory_path = Path(directory)
@@ -1480,9 +1212,6 @@ def self_test(context):
                 + "; ".join(contained_failures)
             )
 
-    # Templates: three polarities, because the clipped case is the one a
-    # page-overflow check cannot see - it reports clean precisely because the
-    # content was destroyed instead of overflowing.
     checks += 5
     with tempfile.TemporaryDirectory() as directory:
         directory_path = Path(directory)
@@ -1547,8 +1276,6 @@ def self_test(context):
         if not any("template-mobile-type-ramp" in f for f in template_mobile_failures(context, [absent])):
             failures.append("template-no-min-width-fixture: absent min-width was treated as a pass")
 
-    # The export check must cover the widest preset output-spec.md offers, or
-    # clipping that only a wider preset hits goes untested.
     checks += 1
     widest = output_spec_widest_preset()
     if widest is None:
@@ -1559,9 +1286,6 @@ def self_test(context):
             f"but the widest output-spec.md preset is {widest[0]}x{widest[1]}"
         )
 
-    # Export of the wide preset, both polarities: an SVG wider than the 1200px
-    # frame, held in a local scroller, must come out whole, and a probe node that
-    # really is cut off (clip-path, which export does not release) must be reported.
     checks += 2
     if not EXPORT_PNG.is_file():
         failures.append("template-export: packaged PNG renderer is missing")
@@ -1593,8 +1317,6 @@ def self_test(context):
         if not any("is missing from the PNG" in f for f in clipped_failures):
             failures.append("template-export-clipped-fixture: a cut-off probe node was not reported")
 
-    # A broken route should be a targeted failure, not a delayed Playwright
-    # timeout or traceback that escapes the self-test report.
     checks += 1
     with tempfile.TemporaryDirectory() as directory:
         broken_gallery = Path(directory) / "index.html"
@@ -1620,7 +1342,6 @@ def self_test(context):
         return 1
     print(f"self-test OK: {checks} cases, no false flags.")
     return 0
-
 
 def main():
     args = parse_args()
@@ -1652,7 +1373,6 @@ def main():
                 file=sys.stderr,
             )
             return 2
-        # The oracle is pixels, so record which browser produced them.
         print(f"Chromium {browser.version}, network: {resolver_rule(args.fonts)}", file=sys.stderr)
         context = browser.new_context(viewport=VIEWPORT)
         block_network(context, args.fonts)
@@ -1694,7 +1414,6 @@ def main():
         f"{total_notes} note(s) (not checked, not failed)."
     )
     return 1 if total_findings else 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

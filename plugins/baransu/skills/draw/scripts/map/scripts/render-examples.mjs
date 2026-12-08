@@ -1,6 +1,3 @@
-// Re-render every bundled example from its JSON IR. Installed skills keep HTML
-// beside the JSON examples; the development script passes the golden directory.
-
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

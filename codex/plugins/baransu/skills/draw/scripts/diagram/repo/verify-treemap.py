@@ -1,39 +1,4 @@
 #!/usr/bin/env python3
-"""Verify the two invariants a treemap can silently break.
-
-A treemap's whole claim is that **area is the encoding**. Both ways of breaking
-that claim render perfectly - nothing errors, nothing disappears, and neither
-`lint-skin.py` (colors, fonts, a11y) nor `verify-geometry.py` (label masks vs
-later-painted nodes) reads a cell against the number printed inside it.
-
-1. AREA FIDELITY - a cell's share of the drawn area must match the share its
-   own label claims. This is checked as **relative** error, not percentage
-   points: a 0.13pp slip is noise on a 59% cell and a quarter of a 0.5% cell,
-   so an absolute threshold passes exactly the cell most likely to be wrong.
-   The failure is real - the smallest cell absorbs the whole 4px-grid residue,
-   because 4px is a third of a sliver and a rounding error on a giant.
-
-2. LABEL AND MARKER FIT - a label or information marker must stay inside the
-   cell it names. Cells have no clip path, so overflow bleeds into a neighbour
-   or off the viewBox and reads as belonging to the wrong thing. A cell too
-   small for its annotation is not a nudge-the-coordinates problem: drop the
-   annotation (the cell keeps its honest area) or merge the tail into a named
-   "Other".
-
-Text extent is estimated from font metrics rather than measured in a browser,
-deliberately: every other gate here is pure Python and runs in CI with no
-browser. The Latin advances below are calibrated against Chromium renderings of
-the shipped Geist / Geist Mono faces and rounded UP. Unicode wide/full-width
-characters use a conservative 1em advance, so both estimates report overflow
-slightly before real overflow, never after.
-
-Usage:
-    python3 scripts/verify-treemap.py --all
-    python3 scripts/verify-treemap.py assets/diagram/example-treemap.html
-
-Exit: 0 clean, 1 findings, 2 usage.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -44,7 +9,7 @@ import sys
 import unicodedata
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSET_DIR = ROOT / "assets/diagram"
 
 CELL_RE = re.compile(r"<rect\b(?P<attrs>[^>]*)/?>", re.IGNORECASE)
@@ -53,11 +18,6 @@ CIRCLE_RE = re.compile(r"<circle\b(?P<attrs>[^>]*)/?>", re.IGNORECASE)
 ATTR_RE = re.compile(r'''(?P<name>[\w:-]+)\s*=\s*(?P<quote>["'])(?P<value>.*?)(?P=quote)''', re.DOTALL)
 ROTATE_RE = re.compile(r"rotate\(\s*(?P<deg>-?[\d.]+)")
 TAG_RE = re.compile(r"<[^>]+>")
-# A cell states its size one of two ways, and the two must not be confused: a
-# magnitude ("4.78B") is a value to be normalised against the other cells, while
-# a percentage ("59%", "0.6%") is already the claimed share. Reading "0.6%" as
-# the number 0.6 against cells measured in billions produces nonsense, so the
-# percentage pattern is tried first and anchored on the sign.
 PCT_RE = re.compile(
     r"(?<![\w.+\-\u2212])(?<!\d,)"
     r"(?P<num>[-+\u2212]?(?:\d[\d,]*(?:\.\d*)?|\.\d+)"
@@ -71,19 +31,12 @@ WIDE_ADVANCE = 1.00
 ASCENT = 0.74
 UNITS = {None: 1.0, "K": 1e3, "M": 1e6, "B": 1e9}
 
-# A treemap cell is large enough to hold a label and small enough not to be a
-# page background or diagram container.
 CELL_MIN_AREA = 400.0
 CELL_MAX_W = 900.0
 CELL_MAX_H = 460.0
 EPSILON = 1.0
-# Relative area tolerance. Grid snapping on a 1000x500 viewBox cannot do better
-# than a couple of percent on a sub-1% cell; 8% is loose enough never to fire on
-# honest rounding and tight enough to have caught the 30%-undersized sliver this
-# check exists for.
 AREA_TOLERANCE = 8.0
 MARKER_EPSILON = 0.01
-
 
 class Box:
     __slots__ = (
@@ -101,8 +54,6 @@ class Box:
         self, x: float, y: float, w: float, h: float, offset: int = 0, share: float | None = None
     ) -> None:
         self.x, self.y, self.w, self.h, self.offset = x, y, w, h, offset
-        # Declared share of the whole, from data-share. None means the cell
-        # never stated one, which for a treemap is itself a finding.
         self.share = share
         self.share_errors: list[str] = []
         self.rect_count = 1
@@ -125,23 +76,16 @@ class Box:
             and self.y - EPSILON <= y <= self.bottom + EPSILON
         )
 
-
 def line_of(source: str, offset: int) -> int:
     return source.count("\n", 0, offset) + 1
-
 
 def plain(body: str) -> str:
     return html.unescape(TAG_RE.sub("", body)).strip()
 
-
 def estimated_advance(text: str, mono: bool) -> float:
-    """Conservative text advance in em, preserving the calibrated Latin baseline."""
     narrow_advance = MONO_ADVANCE if mono else SANS_ADVANCE
     advance = 0.0
     for char in text:
-        # Nonspacing and enclosing marks modify the preceding glyph; counting
-        # them as another glyph rejects labels that do fit. Spacing combining
-        # marks (Mc) retain the narrow estimate because they can advance.
         if unicodedata.category(char) in {"Mn", "Me"}:
             continue
         if unicodedata.east_asian_width(char) in {"W", "F"}:
@@ -150,13 +94,7 @@ def estimated_advance(text: str, mono: bool) -> float:
             advance += narrow_advance
     return advance
 
-
 def parse_cells(source: str, findings: list[str] | None = None) -> list[Box]:
-    """Deduped cell rects. Each cell is painted twice: paper mask, then body.
-
-    `data-share` may sit on either rect of the pair, so the declared share is
-    merged across duplicates rather than read off whichever came first.
-    """
     seen: list[Box] = []
     for m in CELL_RE.finditer(source):
         attrs = {a.group("name"): html.unescape(a.group("value")) for a in ATTR_RE.finditer(m.group("attrs"))}
@@ -237,9 +175,7 @@ def parse_cells(source: str, findings: list[str] | None = None) -> list[Box]:
         or (box.area >= CELL_MIN_AREA and box.w <= CELL_MAX_W and box.h <= CELL_MAX_H)
     ]
 
-
 def label_box(attrs: dict[str, str], body: str) -> Box | None:
-    """Estimated rendered box of a <text>, in root user space."""
     try:
         x = float(attrs["x"])
         y = float(attrs["y"])
@@ -256,8 +192,6 @@ def label_box(attrs: dict[str, str], body: str) -> Box | None:
     transform = attrs.get("transform", "")
     if transform:
         m = ROTATE_RE.search(transform)
-        # Only the quarter-turn cases are modelled; anything else is skipped
-        # rather than guessed at.
         if m is None or abs(abs(float(m.group("deg"))) - 90.0) > 0.01:
             return None
         if anchor == "middle":
@@ -276,7 +210,6 @@ def label_box(attrs: dict[str, str], body: str) -> Box | None:
         left = x
     return Box(left, y - size * ASCENT, width, size)
 
-
 def _number(match: re.Match[str] | None) -> float | None:
     if match is None:
         return None
@@ -286,9 +219,7 @@ def _number(match: re.Match[str] | None) -> float | None:
     except ValueError:
         return None
 
-
 def parse_claim(text: str) -> tuple[float | None, float | None]:
-    """(percentage, value) claimed by a label. Either may be absent."""
     percentage = _number(PCT_RE.search(text))
     value_match = VALUE_RE.search(text)
     value = _number(value_match)
@@ -296,11 +227,8 @@ def parse_claim(text: str) -> tuple[float | None, float | None]:
         value *= UNITS[value_match.group("unit")]
     return percentage, value
 
-
 def check(path: Path) -> list[str]:
     source = path.read_text(encoding="utf-8")
-    # Keep diagnostic line numbers in comment placeholders; plain() removes
-    # the whole placeholder so archived newlines never become label glyphs.
     source = re.sub(
         r"<!--.*?(?:-->|$)",
         lambda match: "<!--" + "\n" * match.group(0).count("\n") + "-->",
@@ -330,24 +258,16 @@ def check(path: Path) -> list[str]:
                 parsed[key] = float(raw)
             except ValueError:
                 parsed[key] = None
-        # Judge every field that parses before skipping one that does not, so
-        # an unsupported length on one field cannot hide an invalid number on
-        # another.
         font_size = parsed["font-size"]
         if (any(value is not None and not math.isfinite(value) for value in parsed.values())
                 or (font_size is not None and font_size <= 0)):
             findings.append(f"{path.name}:{line_of(source, m.start())}: expected finite label geometry and a positive font-size")
             continue
         if None in parsed.values():
-            # Preserve the existing conservative skip for unsupported SVG length formats.
             continue
         box = label_box(attrs, m.group("body"))
         if box is None:
             continue
-        # Host is resolved from the text's ANCHOR, not its box corner. An
-        # end- or middle-anchored label extends left of its anchor, so a box
-        # corner can land outside the very cell the label belongs to - which
-        # would silently attribute it to a neighbour, or to nothing at all.
         anchor_x, anchor_y = float(attrs["x"]), float(attrs["y"])
         host_index = None
         for index, cell in enumerate(cells):
@@ -360,9 +280,6 @@ def check(path: Path) -> list[str]:
         host = cells[host_index]
         labels[host_index].append(plain(m.group("body")))
 
-        # All four edges. Checking only right and bottom passes an end-anchored
-        # label hanging off the left, or a label whose ascent clears the top -
-        # both of which read as belonging to the neighbouring cell.
         overflow = {
             "left": host.x - box.x,
             "top": host.y - box.y,
@@ -378,9 +295,6 @@ def check(path: Path) -> list[str]:
                 f"by {detail} — drop the label or merge the cell into a named Other"
             )
 
-    # Information marks are 8–12px discs placed inside sliver cells. Their
-    # one-letter text can fit while the surrounding disc still crosses a cell
-    # boundary, so circles need their own containment check.
     for m in CIRCLE_RE.finditer(source):
         attrs = {a.group("name"): html.unescape(a.group("value")) for a in ATTR_RE.finditer(m.group("attrs"))}
         try:
@@ -417,10 +331,6 @@ def check(path: Path) -> list[str]:
                 "drop the marker and identify the sliver in the legend"
             )
 
-    # Every cell is checked against its OWN declared share, so the cell most
-    # likely to be wrong is not the one exempt from checking. Deriving the
-    # basis from in-cell labels instead leaves an unlabelled sliver - exactly
-    # the cell a 4px grid distorts most - verified by nothing at all.
     for cell in cells:
         for error in cell.share_errors:
             findings.append(
@@ -435,8 +345,6 @@ def check(path: Path) -> list[str]:
 
     undeclared = [cell for cell in cells if cell.share is None and not cell.share_errors]
     if undeclared:
-        # Fail closed. A treemap whose cells cannot be parsed is not a passing
-        # treemap; it is an unchecked one, and saying "OK" to it is the bug.
         for cell in undeclared:
             findings.append(
                 f"{path.name}:{line_of(source, cell.offset)}: cell {cell.w:g}x{cell.h:g} "
@@ -474,9 +382,6 @@ def check(path: Path) -> list[str]:
                 f"{relative:+.1f}% relative. Area is the only encoding; resize the cell"
             )
 
-        # A label and the metadata are two statements of one fact. Read every
-        # percentage in the hosted labels: search() alone silently accepted a
-        # later contradictory claim when the first happened to be correct.
         label_text = " ".join(labels[index])
         percentages = []
         matches = list(PCT_RE.finditer(label_text))
@@ -514,7 +419,6 @@ def check(path: Path) -> list[str]:
         if distinct_percentages and declared > 0:
             percentage = distinct_percentages[0]
             drift = abs(percentage - declared)
-            # 1pp covers honest rounding of a displayed integer percentage.
             if drift > 1.0:
                 findings.append(
                     f"{path.name}:{line_of(source, cell.offset)}: cell {cell.w:g}x{cell.h:g} "
@@ -523,12 +427,10 @@ def check(path: Path) -> list[str]:
                 )
     return findings
 
-
 def targets(args: argparse.Namespace) -> list[Path]:
     if args.all:
         return sorted(ASSET_DIR.glob("example-treemap*.html"))
     return [Path(p) for p in args.paths]
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(
@@ -559,7 +461,6 @@ def main() -> int:
         f"OK treemap: {checked} file(s), area matches labels and every label/marker fits its cell"
     )
     return 0
-
 
 if __name__ == "__main__":
     for _stream in (sys.stdout, sys.stderr):

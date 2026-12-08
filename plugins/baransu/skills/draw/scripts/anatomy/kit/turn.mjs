@@ -994,7 +994,6 @@ function t3EmitRibs(run, cam, f, F, ribs, sx, sy) {
   f.levels = t3Faded(f, run, "r", lines, lines.d.length);
 }
 
-
 function t3Geo(F, cam) {
   const m = cam.m;
   const V = cam.V;

@@ -35,8 +35,6 @@ const layout = {
   margin: 28,
   top: 52,
   axisH: 60,
-  // The lane column fits its longest label (13px bold), so a lane name never
-  // runs into the axis.
   laneLabelW: asArray(tl.lanes).length
     ? Math.ceil(Math.max(88, ...tl.lanes.map((lane) => textUnits(lane.label) * 13 * nodeTextFit.widthFactor * 1.06 + 24)))
     : 0,
@@ -45,8 +43,6 @@ const layout = {
   breakW: 60,
   laneGap: 10,
   lanePad: 14,
-  // Room between the lane's time line and the nearest card on either side,
-  // which the stem crosses.
   stemGap: 16,
   rowGap: 8,
   cardMaxW: 200,
@@ -58,12 +54,6 @@ const layout = {
   minTickPx: 84,
 };
 
-// ---- Input checks --------------------------------------------------------------
-// Time is the one fact this diagram draws, so every timestamp must parse and
-// state its own offset (the schema requires Z or ±HH:MM); the display zone must
-// be a real IANA zone, and every event must sit in a declared lane.
-// Date.parse normalizes some impossible dates (February 30 becomes March 2).
-// Check the authored calendar date independently of its UTC offset first.
 function validCalendarDate(timestamp) {
   const [year, month, day] = timestamp.slice(0, 10).split('-').map(Number);
   const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
@@ -109,7 +99,6 @@ const timezone = tl.meta.timezone || 'UTC';
   if (problems.length) throwDiagnosticProblems('Timeline validation failed', problems, { code: 'timeline/input', subject: { diagramType: 'timeline' }, diagnostics: details });
 }
 
-// ---- Time zone formatting ------------------------------------------------------
 const partsFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: timezone, hourCycle: 'h23', era: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
 });
@@ -117,7 +106,6 @@ function wall(ms) {
   const parts = Object.fromEntries(partsFormat.formatToParts(new Date(ms)).map((part) => [part.type, part.value]));
   return { y: parts.era === 'BC' ? String(1 - Number(parts.year)) : parts.year, mo: parts.month, d: parts.day, h: parts.hour, mi: parts.minute, s: parts.second };
 }
-// Offset of the display zone at an instant, in ms (local wall clock - UTC).
 function zoneOffset(ms) {
   const w = wall(ms);
   const local = new Date(0);
@@ -132,7 +120,6 @@ function offsetLabel(ms) {
   return `UTC${sign}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`;
 }
 
-// ---- Events in time order -------------------------------------------------------
 const events = asArray(tl.events)
   .map((event, index) => ({ ...event, index, t: Date.parse(event.at) }))
   .sort((a, b) => a.t - b.t || a.index - b.index);
@@ -166,8 +153,6 @@ function durationLabel(ms) {
   return parts.join(' ') || '0 s';
 }
 
-// The visible break label is approximate (it carries ≈), so it rounds to the
-// two most significant adjacent units: "15 h", never "15 h 3 s".
 function approximateDuration(ms) {
   const units = [['d', DAY], ['h', HOUR], ['min', MINUTE], ['s', 1000]];
   const index = units.findIndex(([, size]) => ms >= size);
@@ -181,14 +166,6 @@ function approximateDuration(ms) {
   return rest ? `${whole} ${major} ${rest} ${minor}` : `${whole} ${major}`;
 }
 
-// ---- Axis segments and disclosed breaks ----------------------------------------
-// A quiet period much longer than the timeline's ordinary rhythm would squeeze
-// every other event into a sliver. With `layout.breaks: "auto"` (the default)
-// such a gap is drawn as a fixed-width break that states the omitted duration,
-// so the axis stays proportional inside each segment and never hides that it
-// was compressed. A gap is a break when it is longer than eight times the
-// median gap and longer than a tenth of the whole span; at most eight are
-// drawn (the longest), so bursts of activity get readable room.
 const gaps = times.slice(1).map((time, index) => ({ from: times[index], to: time, length: time - times[index] }));
 const sortedGaps = gaps.map((gap) => gap.length).sort((a, b) => a - b);
 const medianGap = sortedGaps.length ? sortedGaps[Math.floor((sortedGaps.length - 1) / 2)] : 0;
@@ -198,9 +175,6 @@ const candidates = tl.layout?.breaks === 'none' ? [] : gaps
   .sort((a, b) => b.length - a.length)
   .slice(0, 8);
 
-// Reserve room for proportional time before accepting a break. If fixed-width
-// labels would exhaust the authored axis, leave shorter quiet periods on the
-// linear scale instead of collapsing all distinct instants to one position.
 const breaks = [];
 let fixedWidth = layout.edgePad * 2 + SEGMENT_FLOOR;
 for (const gap of candidates) {
@@ -224,10 +198,6 @@ const segments = [];
 }
 const linearTime = segments.reduce((sum, segment) => sum + (segment.end - segment.start), 0);
 const axisX0 = layout.margin + layout.laneLabelW;
-// A break is as wide as its duration label; every segment gets a small floor
-// width so a lone event between two breaks never shares their x, and the rest
-// of the axis is shared in proportion to time. Inside a segment the scale is
-// one constant, so distances there are exact.
 const drawable = layout.axisWidth - layout.edgePad * 2
   - breaks.reduce((sum, gap) => sum + gap.width, 0) - SEGMENT_FLOOR * segments.length;
 const scale = linearTime > 0 ? Math.max(0, drawable) / linearTime : 0;
@@ -253,22 +223,16 @@ function xOf(time) {
   return Math.round((segment.x0 + (time - segment.start) * scale) * 100) / 100;
 }
 
-// Ticks fall on the display zone's wall clock, so a +05:30 zone still ticks
-// on its own whole hours.
 const TICKS = [1000, 2000, 5000, 10_000, 15_000, 30_000, MINUTE, 2 * MINUTE, 5 * MINUTE, 10 * MINUTE, 15 * MINUTE, 30 * MINUTE,
   HOUR, 2 * HOUR, 3 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 2 * DAY, 7 * DAY];
 
 function wallClockTicks(start, end, interval) {
-  // 日探测只收集时区偏移，不把一天当成固定长度的当地日历日。
-  // 即使时间段两端的偏移相同，也不能漏掉段内先进入、再退出的夏令时。
   const offsets = new Set([zoneOffset(start), zoneOffset(end)]);
   for (let probe = start + DAY; probe < end; probe += DAY) offsets.add(zoneOffset(probe));
   const candidates = new Set();
   for (const offset of offsets) {
     const firstTick = Math.ceil((start + offset) / interval) * interval - offset;
     for (let t = firstTick; t <= end; t += interval) {
-      // 同一个墙钟时刻可能对应两个真实瞬间，也可能不存在。按实际偏移回查，
-      // 保留回拨小时的两个刻度，并排除跳时或跳日期产生的虚构时刻。
       if (offsets.size === 1 || zoneOffset(t) === offset) candidates.add(t);
     }
   }
@@ -285,12 +249,10 @@ for (const segment of segments) {
   const interval = TICKS.find((candidate) => candidate * scale >= layout.minTickPx) ?? TICKS.at(-1);
   const before = ticks.length;
   for (const t of wallClockTicks(segment.start, segment.end, interval)) ticks.push({ t, x: xOf(t), interval });
-  // A segment too short for a regular tick still states where it starts.
   if (ticks.length === before) ticks.push({ t: segment.start, x: segment.x0, interval });
 }
 const tickSeconds = ticks.some((tick) => tick.interval < MINUTE);
 
-// ---- Lanes and event cards ------------------------------------------------------
 const lanes = asArray(tl.lanes).length ? tl.lanes : [{ id: '__all', label: '' }];
 const laneOf = (event) => (asArray(tl.lanes).length ? event.lane : '__all');
 
@@ -323,17 +285,10 @@ const cards = events.map((event) => {
   const lines = wrapTitle(event.title, width - padLeft - layout.cardPadX);
   const height = 9 + 12 + lines.length * layout.titleLine + 7;
   const x = xOf(event.t);
-  // The card is centred on its instant but never leaves the axis area.
   const left = Math.min(Math.max(x - width / 2, axisX0 + 4), axisX1 - width - 4);
   return { ...event, time, width, height, lines, x, left, padLeft };
 });
 
-// Within a lane, cards sit on either side of the lane's time line and pack
-// into rows outward from it: a card takes whichever side lets it sit closest
-// to the line without touching an earlier card, so simultaneous and close
-// events stack instead of overprinting, and a burst spreads both ways rather
-// than growing one tall column. Ties go below the line. The dot always stays
-// on the line, at the event's exact instant.
 const laneLayout = [];
 {
   let y = layout.top + layout.axisH;
@@ -365,8 +320,6 @@ const laneLayout = [];
     const belowOffset = offsets(sides.below);
     for (const card of members) {
       card.lineY = lineY;
-      // Above the line a row is bottom-aligned to its edge nearest the line,
-      // below it top-aligned, so every stem in a row has the same length.
       card.top = card.side === 'above' ? lineY - aboveOffset[card.row] - card.height : lineY + belowOffset[card.row];
     }
     const bottom = sides.below.heights.length ? lineY + belowOffset.at(-1) + sides.below.heights.at(-1) : lineY + 10;
@@ -376,7 +329,6 @@ const laneLayout = [];
   }
 }
 
-// ---- Legend ---------------------------------------------------------------------
 const KIND_TONE = { default: 'external', change: 'frontend', alert: 'security', action: 'messagebus', recovery: 'backend' };
 const kindOf = (event) => event.kind || 'default';
 const legendEntries = resolveLegend(undefined,
@@ -394,14 +346,10 @@ function legendLayout() {
   return { x: layout.margin, baselineY: height - 16, width: width - layout.margin * 2, fontSize: 11, minTitleY: contentBottom + 8, diagramType: 'timeline' };
 }
 
-// ---- Rendering ------------------------------------------------------------------
 function renderAxis() {
   const top = layout.top;
   const bottom = contentBottom;
   const lineY = top + layout.axisH - 10;
-  // Tick labels never overprint each other or a break's duration label. On a
-  // multi-day axis a tick names its date only when the date changes from the
-  // previous label, so the axis reads "09-29 15:00 · 18:00 · 21:00".
   const taken = [];
   let lastDate = null;
   const shown = ticks.flatMap((tick) => {
@@ -464,7 +412,6 @@ function renderLanes() {
 function renderEvent(card, order) {
   const tone = KIND_TONE[kindOf(card)];
   const lane = laneLayout.find((entry) => entry.id === laneOf(card));
-  // The Node index groups by the context before " › ", so the lane leads.
   const context = [lane?.label, `${clockLabel(card.t, { seconds: true, date: true })} ${offsetLabel(card.t)}`].filter(Boolean).join(' \u203a ');
   const passport = { kind: tone, sublabel: card.detail, context };
   const textX = card.left + card.padLeft;
@@ -475,8 +422,6 @@ function renderEvent(card, order) {
     y += layout.titleLine;
     return `<tspan x="${textX}" y="${y}">${esc(line)}</tspan>`;
   }).join('');
-  // A tone accent down the card's leading edge carries the event kind, so the
-  // card body stays a quiet surface for the text.
   const accent = `<line x1="${card.left + 6}" y1="${card.top + 7}" x2="${card.left + 6}" y2="${card.top + card.height - 7}" class="tl-accent tl-accent-${tone}" stroke-width="3" stroke-linecap="round"/>`;
   return `        <g ${focusNodeAttrs(card.id, card.title, passport, locale)} data-timeline-at="${esc(card.at)}" data-timeline-ms="${card.t}" data-timeline-x="${card.x}">
           ${focusNodeTitle(card.title, passport)}

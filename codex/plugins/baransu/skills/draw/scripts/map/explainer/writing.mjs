@@ -1,7 +1,3 @@
-/** Independently authored prose hints; no external dictionary or automatic rewriting.
- * Callers select prose entries, excluding code and URL-only fields.
- * locale sets the sentence-limit fallback; bilingual phrase rules always apply.
- */
 const RULES = [
   {id:'qualification', pattern:/示例|本例|不代表|未实测|仅供参考|\billustrative\b|\bnot measured\b/giu,
     reason:'把限定条件写进 scope 或来源', example:'@answer scope="适用于当前请求路径"', fix:'把限定条件写进 scope 或来源，正文直接解释判断和原因。'},
@@ -21,11 +17,8 @@ const RULES = [
     reason: 'Adjacent wording may repeat the same meaning.', example: '提前预先 → 提前; each and every → each', fix: 'Keep one expression of the meaning unless both terms carry a necessary distinction.'},
 ];
 
-// Mask URL bodies without changing offsets or swallowing trailing sentence punctuation.
 function proseMask(text) {
   return text.replace(/https?:\/\/[^\s<>。！？，；、：）]+/giu, value => {
-    // A Markdown link's closing parenthesis is outside the URL. Preserve that
-    // delimiter and any following prose, while retaining balanced URL paths.
     let depth = 0, end = value.length;
     for (let i = 0; i < value.length; i++) {
       if (value[i] === '(') depth++;
@@ -57,13 +50,6 @@ function sentences(text) {
   return result;
 }
 
-/**
- * @param {Array<{text:string,line:number,component:string,panelId?:string}>} entries
- * @param {{mode?:'warn'|'strict'|'off',locale?:string,sentenceLimits?:{zh?:number,en?:number}}} options
- * @returns {Array<object>} Existing Archify diagnostics (warning by default).
- * Length is Han characters plus English words/numeric tokens; punctuation is excluded.
- * A sentence containing Han uses zh limit (50), otherwise en limit (28).
- */
 export function lintExplainerWriting(entries, {mode = 'warn', locale = 'auto', sentenceLimits = {}} = {}) {
   if (!['warn', 'strict', 'off'].includes(mode)) throw new TypeError('Writing mode must be warn, strict or off');
   if (mode === 'off') return [];
@@ -86,7 +72,6 @@ export function lintExplainerWriting(entries, {mode = 'warn', locale = 'auto', s
         fix: 'Keep the conditions a reader must check, as short labels separated by “·”. Drop process notes about how the page was made.'});
     } else {
       for (const rule of RULES) {
-        // New regex per entry prevents mutable lastIndex from leaking between calls.
         for (const match of text.matchAll(new RegExp(rule.pattern.source, rule.pattern.flags))) {
           found.push({offset: match.index, rule: rule.id, reason: rule.reason, example: rule.example, fix: rule.fix, matched: match[0]});
         }

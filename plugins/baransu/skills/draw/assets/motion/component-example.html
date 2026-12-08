@@ -1,15 +1,4 @@
 <!doctype html>
-<!--
-  component-example.html — one interactive figure, delivered as a component.
-  Mechanics example only. Take from it: the figure registration (data-fig, data-dur, data-rest),
-  the draw function D(g, t, C) reading colour tokens at draw time, the scrubber and play / pause,
-  the theme switch, reduced motion, the visible-only frame loop, the DPR cap with the canvas box
-  cached per resize, and window.seek(t) for render and checks. Never take its look, its figure or
-  its wording: the component's look, composition and interaction come from the references and the
-  brief (references/motion/component.md, looked up with scripts/lookup.py at the step that needs it).
-  A component carries no page frame and no prose: the card, the figure, the control hint, the readout.
-  A page around it is designed by /ui, which embeds this file in an iframe or lifts its markup and script.
--->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -54,7 +43,6 @@ body { background: var(--bg); color: var(--ink); font-family: var(--f-ui); paddi
 <script>
 (() => {
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-// Damped spring step response and a track of spring-driven keys: [time, value] pairs.
 function spring(t, k = 170, d = 26) {
   if (t <= 0) return 0;
   const w0 = Math.sqrt(k), z = d / (2 * w0);
@@ -66,14 +54,12 @@ function track(t, keys, k = 170, d = 26) {
   for (let i = 1; i < keys.length; i++) v += (keys[i][1] - keys[i - 1][1]) * spring(t - keys[i][0], k, d);
   return v;
 }
-// Colour tokens read at draw time, so the figure follows the theme.
 function colors() {
   const s = getComputedStyle(document.documentElement), C = {};
   for (const k of ['bg', 'surface', 'ink', 'muted', 'line', 'accent']) C[k] = s.getPropertyValue('--' + k).trim();
   return C;
 }
 
-// The figure: a pure function of t in a 1200 x 675 design space. Replace it entirely.
 const STOPS = [[0, 200], [1.2, 600], [2.8, 1000], [4.2, 600]];
 function D(g, t, C) {
   g.strokeStyle = C.line; g.lineWidth = 2;
@@ -96,7 +82,6 @@ ctrl.append(btn, range, out, theme);
 const f = { g: cv.getContext('2d'), t: rest, playing: !reduce, visible: false, box: 0, last: 0 };
 
 function render() {
-  // Canvas box cached per resize (no layout read per frame); DPR capped at 1.5, 1.0 below 480 px wide.
   const box = f.box || (f.box = cv.getBoundingClientRect().width);
   const dpr = Math.min(innerWidth < 480 ? 1 : 1.5, devicePixelRatio || 1);
   const w = Math.round(box * dpr);
@@ -120,8 +105,6 @@ theme.addEventListener('click', () => {
   document.documentElement.dataset.theme = dark ? 'light' : 'dark';
 });
 
-// The frame loop runs only while the figure plays and is on screen; it stops otherwise and
-// kick() re-arms it on visibility or play. A figure that loops forever advances at <= 30 fps.
 new IntersectionObserver((es) => { f.visible = es.some((e) => e.isIntersecting); kick(); }, { rootMargin: '120px' }).observe(el);
 let raf = 0;
 const live = () => f.playing && f.visible;
@@ -134,7 +117,6 @@ function tick(now) {
 }
 function kick() { if (!raf && live()) raf = requestAnimationFrame(tick); }
 
-// seek(t) paints frame t and pauses: the hook render.mjs, checks and a host page use.
 window.DUR = dur;
 window.seek = (t) => { f.playing = false; f.t = clamp(+t, 0, dur); sync(); render(); };
 

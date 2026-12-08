@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""Check that doc references (@path, ~/.claude/..., docs/..., references/...) in
-AGENTS.md, CLAUDE.md, .claude/rules/*.md, and .claude/skills/*/SKILL.md resolve
-to real files. Prints `doc references: ok` on success, otherwise lists every
-MISSING reference with source location.
-
-Run as: python3 check_doc_refs.py [ROOT]
-ROOT defaults to the current working directory.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -16,6 +7,7 @@ import re
 import sys
 from pathlib import Path
 
+DESCRIPTION = 'Check that doc references (@path, ~/.claude/..., docs/..., references/...) in\nAGENTS.md, CLAUDE.md, .claude/rules/*.md, and .claude/skills/*/SKILL.md resolve\nto real files. Prints `doc references: ok` on success, otherwise lists every\nMISSING reference with source location.\n\nRun as: python3 check_doc_refs.py [ROOT]\nROOT defaults to the current working directory.\n'
 
 REF_RE = re.compile(
     r"(?<![\w/.-])("
@@ -24,7 +16,6 @@ REF_RE = re.compile(
     r"(?:docs|references)/[A-Za-z0-9_/.-]+\.md"
     r")"
 )
-
 
 def resolve_ref(source: Path, raw: str, root: Path, home: Path) -> Path:
     ref = raw[1:] if raw.startswith("@") else raw
@@ -51,7 +42,6 @@ def resolve_ref(source: Path, raw: str, root: Path, home: Path) -> Path:
 
     return (source.parent / ref).resolve()
 
-
 def collect_scan_files(root: Path) -> list[Path]:
     scan_files: list[Path] = []
     for candidate in (root / "AGENTS.md", root / "CLAUDE.md"):
@@ -61,9 +51,8 @@ def collect_scan_files(root: Path) -> list[Path]:
         scan_files.extend(sorted(root.glob(pattern)))
     return scan_files
 
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("root", nargs="?", default=".", help="Project root (default: cwd)")
     args = parser.parse_args()
     root = Path(args.root).resolve()
@@ -104,7 +93,6 @@ def main() -> int:
 
     print("doc references: ok")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

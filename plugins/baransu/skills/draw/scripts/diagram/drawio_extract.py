@@ -1,23 +1,4 @@
 #!/usr/bin/env python3
-"""Extract a normalized intermediate representation (IR) from a draw.io file.
-
-The deterministic half of the draw.io import flow: this script never makes a
-design decision. It decodes whatever draw.io wrote (raw XML, deflate+base64
-payloads, PNG/SVG files with an embedded ``mxfile``), flattens the mxGraphModel
-into absolute-positioned nodes and edges, and reports structural signals — hubs,
-containers, depth, cycles, leaf clusters — that the skill uses to pick a diagram
-type and a level of detail.
-
-Usage:
-    python3 drawio_extract.py <file.drawio> [--page N|NAME] [--json]
-                             [--max-rows N] [--out PATH]
-
-Default output is a compact Markdown digest for local review.
-``--json`` emits the full IR instead (every node, every edge, every style).
-
-Exit codes: 0 ok, 2 unreadable / unsupported input.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -35,9 +16,7 @@ from typing import Any
 from urllib.parse import unquote
 from xml.etree import ElementTree as ET
 
-# --------------------------------------------------------------------------
-# container / payload decoding
-# --------------------------------------------------------------------------
+DESCRIPTION = 'Extract a normalized intermediate representation (IR) from a draw.io file.\n\nThe deterministic half of the draw.io import flow: this script never makes a\ndesign decision. It decodes whatever draw.io wrote (raw XML, deflate+base64\npayloads, PNG/SVG files with an embedded ``mxfile``), flattens the mxGraphModel\ninto absolute-positioned nodes and edges, and reports structural signals — hubs,\ncontainers, depth, cycles, leaf clusters — that the skill uses to pick a diagram\ntype and a level of detail.\n\nUsage:\n    python3 drawio_extract.py <file.drawio> [--page N|NAME] [--json]\n                             [--max-rows N] [--out PATH]\n\nDefault output is a compact Markdown digest for local review.\n``--json`` emits the full IR instead (every node, every edge, every style).\n\nExit codes: 0 ok, 2 unreadable / unsupported input.\n'
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 MAX_INPUT_BYTES = 32 * 1024 * 1024
@@ -45,32 +24,24 @@ MAX_XML_BYTES = 64 * 1024 * 1024
 MAX_PAGES = 100
 MAX_CELLS_PER_PAGE = 10000
 
-
 def _configure_stdout_utf8() -> None:
-    """Emit digests as UTF-8 even when Windows selects a legacy codepage."""
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if reconfigure is not None:
         reconfigure(encoding="utf-8", errors="strict")
 
-
 class PayloadTooLarge(ValueError):
-    """Raised when compressed metadata expands beyond the supported limit."""
+    pass
 
-
-def _fail(msg: str) -> "NoReturn":  # type: ignore[valid-type]
+def _fail(msg: str) -> "NoReturn":
     print(f"drawio_extract: {msg}", file=sys.stderr)
     raise SystemExit(2)
 
-
 def _reject_unsafe_xml(xml: str, source: str) -> None:
-    """Reject declarations that can make XML parsing expand external data."""
     upper = xml.upper()
     if "<!DOCTYPE" in upper or "<!ENTITY" in upper:
         _fail(f"{source}: DTD and entity declarations are not supported")
 
-
 def _decompress_limited(data: bytes, wbits: int, limit: int = MAX_XML_BYTES) -> bytes:
-    """Decompress without allowing a small payload to expand without bound."""
     decompressor = zlib.decompressobj(wbits)
     output = bytearray()
     chunk = data
@@ -92,9 +63,7 @@ def _decompress_limited(data: bytes, wbits: int, limit: int = MAX_XML_BYTES) -> 
         raise PayloadTooLarge(f"decoded payload exceeds {limit} bytes")
     return bytes(output)
 
-
 def _inflate(payload: str) -> str | None:
-    """Undo draw.io's base64 + raw-deflate + URL-encoding pipeline."""
     try:
         raw = base64.b64decode(payload, validate=False)
     except Exception:
@@ -108,13 +77,10 @@ def _inflate(payload: str) -> str | None:
             )
         except Exception:
             continue
-        # draw.io URL-encodes before deflating; unquote is a no-op if it didn't.
         return unquote(text)
     return None
 
-
 def _png_embedded_xml(data: bytes) -> str | None:
-    """Pull the ``mxfile`` tEXt/zTXt chunk out of a draw.io-exported PNG."""
     pos = len(PNG_MAGIC)
     while pos + 8 <= len(data):
         (length,) = struct.unpack(">I", data[pos : pos + 4])
@@ -137,7 +103,7 @@ def _png_embedded_xml(data: bytes) -> str | None:
                 value = rest
             elif ctype == b"zTXt":
                 value = _decompress_limited(rest[1:], 15)
-            else:  # iTXt: compression flag, method, lang, translated key, text
+            else:
                 flag = rest[0:1]
                 tail = rest[2:].split(b"\x00", 2)[-1]
                 value = _decompress_limited(tail, 15) if flag == b"\x01" else tail
@@ -151,7 +117,6 @@ def _png_embedded_xml(data: bytes) -> str | None:
         return unquote(value.decode("utf-8", "replace"))
     return None
 
-
 def _svg_embedded_xml(text: str) -> str | None:
     for match in re.finditer(
         r"\bcontent\s*=\s*([\"'])(.*?)\1", text, flags=re.IGNORECASE | re.DOTALL
@@ -161,9 +126,7 @@ def _svg_embedded_xml(text: str) -> str | None:
             return candidate
     return None
 
-
 def load_mxfile(path: Path) -> str:
-    """Return the ``<mxfile>`` (or bare ``<mxGraphModel>``) XML for any input."""
     size = path.stat().st_size
     if size > MAX_INPUT_BYTES:
         _fail(
@@ -189,15 +152,8 @@ def load_mxfile(path: Path) -> str:
         return inflated
     _fail(f"{path.name}: not a draw.io file (no mxfile, mxGraphModel, or payload)")
 
-
-# --------------------------------------------------------------------------
-# style + label helpers
-# --------------------------------------------------------------------------
-
 BR_RE = re.compile(r"<br\s*/?>|</p\s*>|</div\s*>", re.IGNORECASE)
 HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
-# Tags draw.io actually writes. `List<String>` and `a < b > c` are text, and a
-# catch-all `<[^>]+>` scan deletes them after XML decoding turns `&lt;` into `<`.
 _HTML_TAG = (
     "a|b|blockquote|br|code|del|div|em|font|h[1-6]|hr|i|img|ins|li|mark|ol|p|pre|"
     "s|small|span|strike|strong|sub|sup|table|tbody|td|th|thead|tr|u|ul|wbr"
@@ -206,7 +162,6 @@ TAG_RE = re.compile(
     rf"</?(?:{_HTML_TAG})\b[^>]*>|</?[A-Za-z][\w-]*:[\w:-]*[^>]*>",
     re.IGNORECASE,
 )
-
 
 def parse_style(style: str | None) -> dict[str, str]:
     out: dict[str, str] = {}
@@ -220,9 +175,7 @@ def parse_style(style: str | None) -> dict[str, str]:
         out[key.strip()] = value.strip() if sep else "1"
     return out
 
-
 def clean_label(value: str | None, *, is_html: bool = False) -> str:
-    """Flatten HTML-enabled cells; preserve angle brackets in plain labels."""
     if not value:
         return ""
     text = value
@@ -234,7 +187,6 @@ def clean_label(value: str | None, *, is_html: bool = False) -> str:
     text = text.replace("\xa0", " ")
     lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in text.split("\n")]
     return "\n".join(ln for ln in lines if ln).strip()
-
 
 SHAPE_FAMILIES = (
     ("mxgraph.aws", "aws"),
@@ -250,7 +202,6 @@ SHAPE_FAMILIES = (
     ("mxgraph.archimate", "archimate"),
 )
 
-# style key -> canonical shape name, checked in order
 SHAPE_KEYS = (
     ("swimlane", "swimlane"),
     ("ellipse", "ellipse"),
@@ -279,11 +230,9 @@ SHAPE_KEYS = (
     ("group", "group"),
 )
 
-
 def classify_shape(style: dict[str, str]) -> str:
     raw = style.get("shape", "")
     if raw:
-        # An exact name wins over a prefix: "tableRow" starts with "table".
         for key, name in SHAPE_KEYS:
             if raw == key:
                 return name
@@ -301,19 +250,12 @@ def classify_shape(style: dict[str, str]) -> str:
         return "ellipse"
     return "rect"
 
-
 def shape_family(shape: str) -> str:
     if shape.startswith("icon:"):
         return shape.split(":", 1)[1]
     if shape.startswith("shape:"):
         return "custom"
     return shape
-
-
-# --------------------------------------------------------------------------
-# IR model
-# --------------------------------------------------------------------------
-
 
 @dataclass
 class Node:
@@ -338,7 +280,6 @@ class Node:
     in_degree: int = 0
     out_degree: int = 0
 
-
 @dataclass
 class Edge:
     id: str
@@ -352,7 +293,6 @@ class Edge:
     waypoints: int = 0
     stroke: str = ""
 
-
 @dataclass
 class Page:
     id: str
@@ -365,7 +305,6 @@ class Page:
     def node_map(self) -> dict[str, Node]:
         return {n.id: n for n in self.nodes}
 
-
 def _num(geom: ET.Element | None, key: str) -> float:
     if geom is None:
         return 0.0
@@ -376,7 +315,6 @@ def _num(geom: ET.Element | None, key: str) -> float:
     if not math.isfinite(value):
         _fail(f"invalid geometry: {key} must be finite")
     return value
-
 
 def parse_page(diagram: ET.Element, index: int) -> Page:
     name = diagram.get("name") or f"Page-{index + 1}"
@@ -404,7 +342,6 @@ def parse_page(diagram: ET.Element, index: int) -> Page:
             f"page {index}: cell limit exceeded (max {MAX_CELLS_PER_PAGE})"
         )
 
-    # Pass 1: collect raw cells, unwrapping <object>/<UserObject> containers.
     raw: dict[str, dict[str, Any]] = {}
     order: list[str] = []
     for element in root:
@@ -433,8 +370,6 @@ def parse_page(diagram: ET.Element, index: int) -> Page:
         raw[cid] = {"cell": cell, "attrs": attrs, "value": value}
         order.append(cid)
 
-    # draw.io hides a cell, a group or a whole layer with visible="0"; what the author hid is not
-    # part of the diagram, so drop it together with everything parented beneath it.
     hidden: dict[str, bool] = {}
 
     def is_hidden(cid: str) -> bool:
@@ -455,7 +390,6 @@ def parse_page(diagram: ET.Element, index: int) -> Page:
             hidden[seen] = result
         return result
 
-    # Pass 2: vertices (absolute geometry resolved after the pass).
     edge_label_parts: dict[str, list[str]] = {}
     relative_offsets: dict[str, tuple[float, float]] = {}
     for cid in order:
@@ -467,7 +401,6 @@ def parse_page(diagram: ET.Element, index: int) -> Page:
             continue
         if cell.get("vertex") != "1":
             continue
-        # An edge label is a vertex parented to an edge; fold it into the edge.
         parent_entry = raw.get(parent or "")
         parent_is_edge = bool(
             parent_entry and parent_entry["cell"].get("edge") == "1"
@@ -509,7 +442,6 @@ def parse_page(diagram: ET.Element, index: int) -> Page:
 
     node_map = page.node_map
 
-    # Resolve absolute geometry + depth iteratively and reuse resolved prefixes.
     resolved_by_id: dict[str, tuple[float, float, int]] = {}
     for node in page.nodes:
         chain: list[Node] = []
@@ -549,7 +481,6 @@ def parse_page(diagram: ET.Element, index: int) -> Page:
             parent.children.append(node.id)
             parent.container = True
 
-    # Pass 3: edges.
     for cid in order:
         entry = raw[cid]
         cell = entry["cell"]
@@ -603,7 +534,6 @@ def parse_page(diagram: ET.Element, index: int) -> Page:
 
     return page
 
-
 def parse_file(path: Path) -> list[Page]:
     xml = load_mxfile(path)
     _reject_unsafe_xml(xml, path.name)
@@ -621,12 +551,6 @@ def parse_file(path: Path) -> list[Page]:
     if len(diagrams) > MAX_PAGES:
         _fail(f"page limit exceeded (max {MAX_PAGES})")
     return [parse_page(d, i) for i, d in enumerate(diagrams)]
-
-
-# --------------------------------------------------------------------------
-# structural analysis — signals, not decisions
-# --------------------------------------------------------------------------
-
 
 def _has_cycle(nodes: list[Node], edges: list[Edge]) -> bool:
     adjacency: dict[str, list[str]] = {n.id: [] for n in nodes}
@@ -660,9 +584,7 @@ def _has_cycle(nodes: list[Node], edges: list[Edge]) -> bool:
 
     return any(color[n.id] == WHITE and visit(n.id) for n in nodes)
 
-
 def _aligned(boxes: list[Node], tolerance: float = 8.0) -> bool:
-    """True when the boxes stack as lanes — shared left edge or shared top edge."""
     if len(boxes) < 2:
         return False
     same_x = max(n.x for n in boxes) - min(n.x for n in boxes) <= tolerance
@@ -670,7 +592,6 @@ def _aligned(boxes: list[Node], tolerance: float = 8.0) -> bool:
     same_y = max(n.y for n in boxes) - min(n.y for n in boxes) <= tolerance
     same_h = max(n.h for n in boxes) - min(n.h for n in boxes) <= tolerance
     return (same_x and same_w) or (same_y and same_h)
-
 
 def analyze(page: Page) -> dict[str, Any]:
     nodes = page.nodes
@@ -697,7 +618,6 @@ def analyze(page: Page) -> dict[str, Any]:
     sinks = [name_of(n) for n in leaves if n.in_degree and not n.out_degree]
     orphans = [name_of(n) for n in leaves if not n.in_degree and not n.out_degree]
 
-    # Type candidates, strongest signal first. Advisory only.
     candidates: list[str] = []
     if shapes.get("lifeline"):
         candidates.append("sequence")
@@ -724,8 +644,6 @@ def analyze(page: Page) -> dict[str, Any]:
     seen: set[str] = set()
     candidates = [c for c in candidates if not (c in seen or seen.add(c))]
 
-    # Collapse candidates: containers whose children are all leaves, and
-    # fan-out clusters — the first things to merge when simplifying.
     collapsible = [
         {
             "id": c.id,
@@ -763,28 +681,18 @@ def analyze(page: Page) -> dict[str, Any]:
         "over_edge_budget": len(edges) > 12,
     }
 
-
-# --------------------------------------------------------------------------
-# rendering the digest
-# --------------------------------------------------------------------------
-
-
 def _escape_markdown(text: str) -> str:
     encoded = html.escape(text, quote=False)
     return re.sub(r"([\\`*{}\[\]()#+\-.!_|>])", r"\\\1", encoded)
 
-
 def _fold_lines(text: str, replacement: str) -> str:
     return replacement.join(text.splitlines())
-
 
 def _escape_inline(text: str) -> str:
     return _escape_markdown(_fold_lines(text, " · "))
 
-
 def _escape_table(text: str) -> str:
     return _escape_markdown(_fold_lines(text, " ⏎ "))
-
 
 def page_bounds(page: Page) -> tuple[float, float, float, float]:
     boxes = [(n.x, n.y, n.x + n.w, n.y + n.h) for n in page.nodes if n.w and n.h]
@@ -803,7 +711,6 @@ def page_bounds(page: Page) -> tuple[float, float, float, float]:
     ):
         _fail("invalid geometry: canvas span overflow")
     return bounds
-
 
 def digest(path: Path, pages: list[Page], selected: list[Page], max_rows: int) -> str:
     out: list[str] = []
@@ -909,7 +816,6 @@ def digest(path: Path, pages: list[Page], selected: list[Page], max_rows: int) -
     out.append("")
     return "\n".join(out)
 
-
 def to_json(path: Path, pages: list[Page], selected: list[Page]) -> str:
     payload = {
         "source": str(path),
@@ -929,7 +835,6 @@ def to_json(path: Path, pages: list[Page], selected: list[Page]) -> str:
     }
     return json.dumps(payload, indent=2, ensure_ascii=False)
 
-
 def select_pages(pages: list[Page], selector: str | None) -> list[Page]:
     if selector is None:
         return pages if len(pages) == 1 else pages[:1]
@@ -947,9 +852,8 @@ def select_pages(pages: list[Page], selector: str | None) -> list[Page]:
         _fail(f"no page named {selector!r} (have: {names})")
     return match
 
-
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=DESCRIPTION.split("\n")[0])
     parser.add_argument("file", help=".drawio / .xml / .drawio.png / .drawio.svg")
     parser.add_argument(
         "--page",
@@ -988,7 +892,6 @@ def main(argv: list[str] | None = None) -> int:
     else:
         sys.stdout.write(text if text.endswith("\n") else text + "\n")
     return 0
-
 
 if __name__ == "__main__":
     _configure_stdout_utf8()

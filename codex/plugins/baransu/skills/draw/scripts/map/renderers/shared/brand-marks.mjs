@@ -50,7 +50,6 @@ function asUrl(value) {
   }
 }
 
-// Public provenance is separate from the URL used to reproduce a pinned asset.
 export function normalizeBrandSourceUrl(value) {
   const url = asUrl(value);
   if (!url) return null;
@@ -193,8 +192,6 @@ function requestPinned(url, accept, target, deadline) {
       method: 'GET',
       signal: timeoutSignal(Math.max(1, Math.min(4500, deadline - Date.now()))),
       headers: { accept, 'accept-encoding': 'identity', 'user-agent': USER_AGENT },
-      // Reuse the exact public address that passed validation. This closes the
-      // DNS-rebinding gap between checking a hostname and opening its socket.
       lookup(_hostname, options, callback) {
         if (options?.all) callback(null, [target]);
         else callback(null, target.address, target.family);
@@ -235,8 +232,6 @@ async function checkedFetch(input, accept, deadline) {
       response.body.resume();
       throw new Error(`brand link returned HTTP ${response.status}`);
     }
-    // Raw HTTP responses are not decompressed. Check successful bodies before
-    // HTML discovery or image validation so byte limits and digests stay valid.
     const contentEncoding = (response.headers.get('content-encoding') || '').trim().toLowerCase();
     if (contentEncoding && contentEncoding !== 'identity') {
       response.body.destroy();
@@ -287,10 +282,6 @@ async function readLimited(response, maximum) {
   return Buffer.concat(chunks, total);
 }
 
-// Read only the bounded head, independent of network chunk boundaries. Scan
-// bytes once so many tiny chunks cannot cause repeated concatenation/rescanning.
-// Collect link tags in the same pass: markup in comments, raw text, attributes
-// or templates must not become an icon candidate or an early head ending.
 async function readHtmlHeadLinks(response, maximum, mediaType) {
   const chunks = response.body && typeof response.body[Symbol.asyncIterator] === 'function'
     ? response.body : [await readLimited(response, maximum)];
@@ -372,8 +363,6 @@ async function readHtmlHeadLinks(response, maximum, mediaType) {
 }
 
 function linkAttribute(tag, name) {
-  // Consume entire attributes so data-href and quoted examples cannot supply
-  // a real href. As in HTML, the first occurrence wins, even when valueless.
   const attributes = tag.slice(5, -1).matchAll(/([^\t\n\f\r />=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"([^"]*)"|'([^']*)'|([^\t\n\f\r >]+)))?/g);
   for (const match of attributes) {
     if (match[1].toLowerCase() === name) return match[2] ?? match[3] ?? match[4] ?? '';
@@ -381,8 +370,6 @@ function linkAttribute(tag, name) {
   return '';
 }
 
-// HTML numeric references in the C1 range use the legacy Windows-1252 mapping.
-// https://html.spec.whatwg.org/multipage/parsing.html#numeric-character-reference-end-state
 const HTML_C1_REFERENCES = [
   0x20ac, 0x81, 0x201a, 0x192, 0x201e, 0x2026, 0x2020, 0x2021,
   0x2c6, 0x2030, 0x160, 0x2039, 0x152, 0x8d, 0x17d, 0x8f,
@@ -392,8 +379,6 @@ const HTML_C1_REFERENCES = [
 const BASIC_HTML_REFERENCES = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' };
 
 function decodeIconHref(value) {
-  // Decode only after extracting the attribute, in one pass. Leave percent
-  // escapes to URL parsing and do not reinterpret decoded quotes as markup.
   return value.replace(/&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));?|&(amp|AMP|quot|QUOT|lt|LT|gt|GT)(?:;|(?![A-Za-z0-9=]))|&(apos);/g,
     (_match, hex, decimal, named, apostrophe) => {
       if (named || apostrophe) return BASIC_HTML_REFERENCES[(named || apostrophe).toLowerCase()];
@@ -423,7 +408,6 @@ function iconCandidates(links, pageUrl) {
         + area;
       candidates.push({ url, score });
     } catch {
-      // A malformed icon candidate is ignored; the deterministic fallback remains available.
     }
   }
   candidates.sort((left, right) => right.score - left.score);
@@ -519,7 +503,6 @@ async function captureRemoteBrand(value, deadline = Date.now() + captureTimeoutM
       page.response.body?.destroy?.();
       return fallback('linked page is not HTML');
     }
-    // Distinguish HTML noscript and XHTML empty elements without executing scripts.
     const mediaType = pageType.split(';')[0].trim();
     const links = await readHtmlHeadLinks(page.response, MAX_HTML_BYTES, mediaType);
     const iconErrors = [];
@@ -539,7 +522,6 @@ async function captureRemoteBrand(value, deadline = Date.now() + captureTimeoutM
         };
       } catch (error) {
         iconErrors.push(error);
-        // Try the next declared favicon before using the generic link mark.
       }
     }
     const usefulError = iconErrors.find((error) => /unsupported brand (?:image type|content encoding)/i.test(error?.message))

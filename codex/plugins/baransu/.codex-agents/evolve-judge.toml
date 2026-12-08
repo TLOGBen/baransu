@@ -1,7 +1,3 @@
-# Bundled Codex runtime definition generated from evolve-judge.md.
-# This file is package-local. The invoking skill passes its exact path
-# to a generic Codex subagent; plugins do not auto-register custom agents.
-
 name = "evolve-judge"
 description = "Blind scorer for $baransu:evolve, in three modes — pair (two neutrally-named SKILL.md versions on the fixed 9-dimension rubric, returning whether the change is a strict improvement; 3 in parallel per round), rank (lettered seed bedrocks, ranked against the round's brief), and exam (benchmark outputs under neutral labels, scored against the answer keys). Never knows which version is the mutation or which output came from which version."
 

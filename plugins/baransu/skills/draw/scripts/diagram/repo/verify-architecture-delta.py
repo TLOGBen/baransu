@@ -1,17 +1,4 @@
 #!/usr/bin/env python3
-"""Verify the public Architecture delta HTML contract using only the stdlib.
-
-Checks identity, snapshot membership, shared local grids, declared semantic and
-geometric changes, relationship endpoints, and exact ledger coverage. Panel
-translations are excluded from movement; object transforms and CSS geometry
-overrides are refused. This verifies authored declarations, not whether their
-semantic signatures accurately describe an external system.
-
-Usage: python3 scripts/verify-architecture-delta.py [--all | FILE ...]
-No arguments and --all check every shipped architecture-delta example.
-Exit: 0 clean, 1 contract findings, 2 unreadable input/usage.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -23,7 +10,9 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent  # draw skill root (vendored under scripts/diagram/repo/)
+DESCRIPTION = 'Verify the public Architecture delta HTML contract using only the stdlib.\n\nChecks identity, snapshot membership, shared local grids, declared semantic and\ngeometric changes, relationship endpoints, and exact ledger coverage. Panel\ntranslations are excluded from movement; object transforms and CSS geometry\noverrides are refused. This verifies authored declarations, not whether their\nsemantic signatures accurately describe an external system.\n\nUsage: python3 scripts/verify-architecture-delta.py [--all | FILE ...]\nNo arguments and --all check every shipped architecture-delta example.\nExit: 0 clean, 1 contract findings, 2 unreadable input/usage.\n'
+
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSET_DIR = ROOT / "assets/diagram"
 NUMBER = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
 NUMBER_RE = re.compile(NUMBER)
@@ -43,26 +32,6 @@ ENDPOINT_TOLERANCE = 2.0
 MAX_COORDINATE = 1e7
 NONRENDERING = {"defs", "symbol", "clippath", "mask", "pattern", "marker", "template", "script", "style", "title", "desc", "metadata"}
 
-
-# Quoted CSS data is not a declaration: `--note: "a;transform:b"` moves nothing (#431).
-# A quote opens a string only where the browser tokenizes one, so a comment, an
-# unquoted url() (escapes included, so `url(a\)"b)` is one token; not a `url(` right
-# after a name character, `#`, `@` or a NUL (read as U+FFFD), as in `myurl(`, `#url(` or
-# `@url(`) and an escaped character are consumed first and kept as written. A string
-# that never closes on its line is kept as well - a line feed, carriage return or form
-# feed ends it - so the checker still fails closed on it, though its `/*` and `*/`
-# become spaces: they open and close no comment. Every other character of a string becomes a space and its newlines
-# stay, so each offset and line number still points into the CSS as written.
-# Only a string in a declaration is blanked. One the next `{` follows before any `;` or `}`
-# sits in a selector or an at-rule prelude, as does one in a statement that starts with
-# `@`; it is kept exactly as written, because selectors are matched against it. Inside
-# a url() every character but a name character becomes `_`. Comments are removed with
-# blank_comments_outside_strings, never a bare `/* ... */` regex, so a `/*` or `*/` in a
-# kept string opens and closes no comment.
-# CSS the browser may read differently comes back unblanked: a character reference
-# (decoded before CSS sees it inside <svg> and in every attribute value) or an escape
-# left outside a string (`u\72 l(` is `url(`). Its `/*` and `*/` become spaces, since
-# a string may hold them, so no comment remover can hide a declaration in it.
 CSS_STRING_RE = re.compile(
     r"""/\*.*?(?:\*/|\Z)|(?<![-#@\w\x00\x80-\U0010ffff])url\((?![ \t\n\r\f]*["'])(?:\\[\s\S]|[^)\\])*\)|\\[\s\S]"""
     r"""|(?P<string>"(?:\\[\s\S]|[^"\\\n\r\f])*"|'(?:\\[\s\S]|[^'\\\n\r\f])*')"""
@@ -70,19 +39,17 @@ CSS_STRING_RE = re.compile(
     re.DOTALL | re.IGNORECASE,
 )
 
-
 def blank_css_strings(css: str) -> str:
-    """CSS with the contents of every quoted string in a declaration blanked, same length and lines."""
     masked = CSS_STRING_RE.sub(lambda found: " " * len(found.group()), css)
 
     def blank(found):
         text = found.group()
         if text[0] in "/\\":
-            return text  # a comment or an escape
+            return text
         if found.group("bad") is not None:
             return text.replace("/*", "  ").replace("*/", "  ")
         if text[0] not in "\"'":
-            return text[:4] + re.sub(r"[^\w\n-]", "_", text[4:-1]) + ")"  # url()
+            return text[:4] + re.sub(r"[^\w\n-]", "_", text[4:-1]) + ")"
         after = re.compile(r"[{;}]").search(masked, found.end())
         start = max(masked.rfind(mark, 0, found.start()) for mark in "{;}") + 1
         if (after and after.group() == "{") or masked[start:found.start()].lstrip().startswith("@"):
@@ -94,17 +61,11 @@ def blank_css_strings(css: str) -> str:
         return css.replace("/*", "  ").replace("*/", "  ")
     return blanked
 
-
 def blank_comments_outside_strings(css: str) -> str:
-    """CSS with every comment the browser sees turned to spaces, newlines kept, same length.
-
-    A `/*` inside a string or a url() opens no comment, as in the CSS tokenizer.
-    """
     return CSS_STRING_RE.sub(
         lambda found: re.sub(r"[^\n]", " ", found.group()) if found.group().startswith("/*") else found.group(),
         css,
     )
-
 
 @dataclass(eq=False)
 class Node:
@@ -125,14 +86,7 @@ class Node:
             yield parent
             parent = parent.parent
 
-
 class Scanner(HTMLParser):
-    """HTML parsing honors unquoted attrs, entities, comments and raw style text.
-
-    SVG must be properly nested; silently repairing malformed SVG would assign
-    objects to snapshots differently from a browser. Repeated attributes are
-    retained first (browser semantics) and additionally rejected.
-    """
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -181,7 +135,6 @@ class Scanner(HTMLParser):
         if any(node.tag == "svg" for node in self.stack):
             self.errors.append("unclosed SVG or snapshot")
 
-
 def number(raw: str) -> float:
     if not NUMBER_RE.fullmatch(raw.strip()):
         raise ValueError("missing, malformed or non-finite number")
@@ -190,26 +143,21 @@ def number(raw: str) -> float:
         raise ValueError("number must be finite and within 10,000,000 units")
     return value
 
-
 def numbers(raw: str, count: int) -> tuple[float, ...]:
     parts = raw.split()
     if len(parts) != count:
         raise ValueError(f"expected {count} space-separated numbers")
     return tuple(number(part) for part in parts)
 
-
 def on_grid(value: float, pitch: float) -> bool:
     ratio = value / pitch
     return math.isfinite(ratio) and abs(ratio - round(ratio)) <= EPS
 
-
 def within(node: Node, ancestor: Node) -> bool:
     return node is ancestor or ancestor in node.ancestors()
 
-
 def clean_css(raw: str) -> str:
     return blank_comments_outside_strings(blank_css_strings(raw))
-
 
 def hiding_values(values: dict[str, str]) -> bool:
     values = {key: re.sub(r"\s*!important\s*$", "", value, flags=re.I).strip().lower()
@@ -221,21 +169,11 @@ def hiding_values(values: dict[str, str]) -> bool:
     opacity = values.get("opacity", "").removesuffix("%")
     return bool(NUMBER_RE.fullmatch(opacity) and float(opacity) <= 0)
 
-
 def css_hides(raw: str) -> bool:
-    # Treat any explicit hiding declaration as a finding. This conservative
-    # rule does not need to implement the CSS cascade or !important priority.
     return any(hiding_values({match.group(1).lower(): match.group(2)})
                for match in re.finditer(r"(?:^|;)\s*([\w-]+)\s*:\s*([^;]*)", clean_css(raw)))
 
-
 def path_points(raw: str) -> list[tuple[float, float]]:
-    """Absolute, open M/L/H/V/Q/C paths; include control points for grid bounds.
-
-    A single M is required. Implicit argument groups are supported (the SVG
-    number grammar includes exponents and sign-delimited numbers). Closing or
-    relative commands cannot silently change the endpoint we verify.
-    """
     tokens = re.findall(rf"{NUMBER}|[A-Za-z]", raw)
     residue = re.sub(rf"{NUMBER}|[A-Za-z]|[\s,]", "", raw)
     if (re.search(r",\s*,|[A-Za-z]\s*,|,\s*[A-Za-z]", raw)
@@ -276,7 +214,6 @@ def path_points(raw: str) -> list[tuple[float, float]]:
         raise ValueError("relationship path requires a drawn segment")
     return points
 
-
 def on_perimeter(point, bounds):
     x, y = point
     left, top, width, height = bounds
@@ -285,17 +222,10 @@ def on_perimeter(point, bounds):
     return ((left - t <= x <= right + t and min(abs(y - top), abs(y - bottom)) <= t)
             or (top - t <= y <= bottom + t and min(abs(x - left), abs(x - right)) <= t))
 
-
 def selector_may_match(selector: str, node: Node) -> bool:
-    """Conservative last-compound filter for CSS width/height on SVG objects.
-
-    Responsive `svg {width:100%}` and ordinary HTML sizing remain legal; rules
-    that might size a verified shape, including pseudo classes, are rejected.
-    """
     last = re.split(r"\s+|[>+~]", selector.strip())[-1]
     if not last:
         return True
-    # Functional pseudo-classes can contain arbitrary selectors. Fail closed.
     if ":" in last or "\\" in last or "[" in last:
         return True
     tag = re.match(r"^[\w|-]+", last)
@@ -305,7 +235,6 @@ def selector_may_match(selector: str, node: Node) -> bool:
     classes = re.findall(r"\.([\w-]+)", last)
     return (all(value == node.attrs.get("id") for value in ids)
             and set(classes) <= set(node.attrs.get("class", "").split()))
-
 
 @dataclass
 class Object:
@@ -317,7 +246,6 @@ class Object:
     bounds: tuple[float, ...] | None = None
     endpoints: tuple[str, str] | None = None
     points: list[tuple[float, float]] | None = None
-
 
 def check_source(path: Path, source: str) -> list[str]:
     scanner = Scanner()
@@ -336,8 +264,6 @@ def check_source(path: Path, source: str) -> list[str]:
     for node in scanner.nodes:
         if within(node, root) and node.duplicates:
             fail(node, f"duplicate attributes: {', '.join(sorted(node.duplicates))}")
-    # An ancestor transform changes both panel scale and the measured local
-    # geometry. Only each snapshot's one translation is part of this grammar.
     snapshots = [node for node in scanner.nodes if "data-snapshot" in node.attrs]
     states = [node.attrs["data-snapshot"] for node in snapshots]
     if sorted(states) != ["after", "before"]:
@@ -403,7 +329,6 @@ def check_source(path: Path, source: str) -> list[str]:
             fail(node, "CSS geometry overrides are unsupported on bounds")
     for style in [node for node in scanner.nodes if node.tag == "style"]:
         css = clean_css(style.text())
-        # CSS escapes could disguise transform or geometry property names.
         if "\\" in css or CSS_MOVES.search(clean_css(blank_css_strings(style.text()))):
             fail(style, "CSS geometry overrides or escaped CSS are unsupported")
         for selectors, declarations in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
@@ -557,7 +482,6 @@ def check_source(path: Path, source: str) -> list[str]:
         fail(root, f"unexpected ledger coverage: {change} {target}")
     return findings
 
-
 def looks_like_delta(path: Path, source: str) -> bool:
     scanner = Scanner()
     scanner.finish(source)
@@ -566,9 +490,8 @@ def looks_like_delta(path: Path, source: str) -> bool:
                    or "data-snapshot" in node.attrs or "data-object-id" in node.attrs
                    for node in scanner.nodes))
 
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("paths", nargs="*", help="HTML files to check")
     parser.add_argument("--all", action="store_true", help="check every shipped architecture delta")
     args = parser.parse_args()
@@ -596,7 +519,6 @@ def main() -> int:
         return 1
     print(f"OK architecture delta: {checked} file(s); identities, grids, changes, endpoints and ledger coverage agree.")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

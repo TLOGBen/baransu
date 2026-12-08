@@ -10,11 +10,6 @@ import { translateMessage as i18nText } from '../shared/i18n.mjs';
 import { DESKTOP_READER_DIAGRAM_WIDTH, MIN_PROJECTED_NODE_TEXT_PX } from '../shared/desktop-readability.mjs';
 import { asArray, rectsOverlap, segmentRectClearance, roundedPath, routePointsValue, arrowClassMap, edgeLabelAccent } from '../shared/geometry.mjs';
 
-// Lifecycle v3 draws one shape: the main path as a left-to-right row, loops
-// back to earlier phases as arcs above it, and every other state (exits,
-// waiting or recovery states) in one row below the phase it branches from.
-// Geometry is derived from that structure alone; there are no routing controls.
-
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const { diagram: lifecycle, template, outPath, sourceEvidence } = await loadDiagramWithBrandMarks({
   rendererDir: __dirname,
@@ -45,9 +40,6 @@ const typeClass = {
   start: 'c-frontend', active: 'c-frontend', waiting: 'c-cloud', decision: 'c-database',
   success: 'c-backend', failure: 'c-security', neutral: 'c-external', external: 'c-external',
 };
-// Ordinary states carry no default corner sigil, so the ones a reader should
-// notice (waiting, decision, outcomes, external) stand out. An ordinary state
-// that ends the lifecycle is still an outcome and gets a stop sigil.
 const QUIET_TYPES = new Set(['start', 'active', 'neutral']);
 const textClass = {
   start: 't-frontend', active: 't-frontend', waiting: 't-cloud', decision: 't-database',
@@ -62,8 +54,6 @@ const onSpine = (id) => spineIndex.has(id);
 
 validateStructure();
 
-// ---------------------------------------------------------------- measure
-
 function fonts(state, width) {
   return {
     label: fittedNodeFontSize(state.label, brandLabelFitWidth(state, width), TEXT.labelPreferred, TEXT.labelMinimum),
@@ -72,8 +62,6 @@ function fonts(state, width) {
   };
 }
 
-// Wide enough for every row at its preferred size; the label also clears the
-// top-rail decorations (sigil or step, brand, source badge) that share its row.
 function preferredWidth(state) {
   const need = (text, font) => (text ? textUnits(text) * font * nodeTextFit.widthFactor + nodeTextFit.horizontalPadding + 36 : 0);
   const left = Math.max(SEMANTIC_SIGIL_FOOTPRINT + 2, state.step ? 26 + minimumNodeTextWidth(state.step, TEXT.step) : 0);
@@ -104,10 +92,6 @@ function labelBox(transition) {
 }
 const hasLabel = (transition) => Boolean(transition.label || transition.note);
 
-// ---------------------------------------------------------------- classify
-
-// The first forward transition between consecutive main-path states is the
-// row itself; any other main-path pair is an arc above the row.
 const spineEdges = new Map();
 for (const transition of transitions) {
   const from = spineIndex.get(transition.from);
@@ -120,8 +104,6 @@ const minimumSpineGaps = mainPath.slice(0, -1).map((_, index) => {
   return (edge && hasLabel(edge) ? labelBox(edge).width : 0) + 26;
 });
 
-// Every other state sits in a row below the main path at its distance from
-// it, so each transition stays within one row or joins two adjacent rows.
 const depth = new Map(mainPath.map((id) => [id, 0]));
 for (let frontier = [...mainPath]; frontier.length;) {
   const next = [];
@@ -151,16 +133,12 @@ const kindOf = new Map(transitions.map((transition) => {
 }));
 const ofKind = (kind) => transitions.filter((transition) => kindOf.get(transition) === kind);
 
-// Exits that leave several main-path phases for one state are drawn once:
-// from a composite frame around consecutive phases, or from a shared bus.
 const downByTarget = new Map();
 for (const transition of ofKind('between')) {
   if (depthOf(transition.from) !== 0) continue;
   if (!downByTarget.has(transition.to)) downByTarget.set(transition.to, []);
   downByTarget.get(transition.to).push(transition);
 }
-// A merged exit promises one meaning. Only a target with one eligible
-// complete-signature bucket joins a bracket; all other exits stay singles.
 const exitSignature = (transition) => [transition.label ?? '', transition.note ?? '', variantOf(transition)].join('\u0000');
 const brackets = new Map();
 for (const [target, list] of downByTarget) {
@@ -183,9 +161,6 @@ const bracketOf = new Map();
 for (const bracket of brackets.values()) {
   for (const transition of bracket.transitions) bracketOf.set(transition, bracket);
 }
-// Consecutive main-path phases form a composite state: one frame around them
-// and one exit per target, like a UML superstate transition. Frames never
-// partially overlap; such a bracket keeps a shared bus under its phases.
 const frameSpans = [];
 for (const bracket of brackets.values()) {
   const indexes = bracket.sources.map((id) => spineIndex.get(id));
@@ -201,19 +176,13 @@ for (const bracket of brackets.values()) for (const target of bracket.targets) b
 const outgoing = new Set(transitions.map((transition) => transition.from));
 const isFinal = (state) => !outgoing.has(state.id);
 
-// ---------------------------------------------------------------- layout
-
-// Each round tries ports pulled toward their partners and ports spread evenly,
-// and keeps the placed layout with the fewest bends and short jogs.
 let spacing = { spineGap: 72, rowGap: 44, drop: 58, firstTrack: 34 };
 let geometry;
-// Labels that could not be placed at tighter spacing and prompted retries.
 const spacingWideners = new Set();
 for (let round = 0; round < SPACING_ROUNDS; round += 1) {
   const candidates = ['partner', 'even'].map((ports) => ({ ports, ...layout({ ...spacing, ports }) }));
   const placed = candidates.filter((candidate) => !candidate.unplacedLabels.length);
   const best = placed.sort((a, b) => routeCost(a.routes) - routeCost(b.routes))[0] || candidates[0];
-  // layout() positions the shared states, so the winner is laid out again.
   geometry = best === candidates.at(-1) ? best : layout({ ...spacing, ports: best.ports });
   if (placed.length) break;
   if (round === 0) {
@@ -221,8 +190,6 @@ for (let round = 0; round < SPACING_ROUNDS; round += 1) {
     for (const transition of closest.unplacedLabels) spacingWideners.add(transition);
   }
   const nextSpineGap = spacing.spineGap + 28;
-  // The canvas includes this whole row. Widening beyond its text budget
-  // cannot succeed; keep its current gaps while other spacing still grows.
   const nextMainPathWidth = MARGIN_X * 2 + mainPathStateWidth
     + minimumSpineGaps.reduce((sum, minimum) => sum + Math.max(nextSpineGap, minimum), 0);
   spacing = { spineGap: nextMainPathWidth > readableWidthBudget ? spacing.spineGap : nextSpineGap,
@@ -242,7 +209,6 @@ function routeCost(routes) {
 }
 
 function layout({ spineGap, rowGap, drop, firstTrack, ports: portMode }) {
-  // Main-path x positions: each gap fits its row label.
   let cursor = MARGIN_X;
   mainPath.forEach((id, index) => {
     const state = states.get(id);
@@ -252,7 +218,6 @@ function layout({ spineGap, rowGap, drop, firstTrack, ports: portMode }) {
   });
   for (let row = 1; row < rowCount; row += 1) placeRow(row, rowGap);
 
-  // Shift horizontally so the leftmost element keeps the margin.
   const minX = Math.min(...[...states.values()].map((state) => state.x));
   const dx = MARGIN_X - minX;
   for (const state of states.values()) { state.x += dx; state.cx += dx; }
@@ -271,9 +236,6 @@ function layout({ spineGap, rowGap, drop, firstTrack, ports: portMode }) {
   };
   const cx = (id) => states.get(id).cx;
 
-  // Connectors cross the gap below row `gap`: single transitions between two
-  // rows, composite frame exits, shared buses, and loops between two
-  // non-adjacent states of one row.
   const connectors = [];
   for (const transition of ofKind('between')) {
     if (bracketOf.has(transition)) continue;
@@ -295,14 +257,10 @@ function layout({ spineGap, rowGap, drop, firstTrack, ports: portMode }) {
     frames.push(rect);
     for (const target of bracket.targets) connectors.push({ kind: 'frame', bracket, rect, lowerId: target, gap: 0, order });
   }
-  // Neighbours in one lower row connect side to side; others loop underneath.
   const rowOrder = rows.map((list) => [...list].sort((a, b) => a.x - b.x).map((state) => state.id));
   const adjacent = (transition) => transition.from !== transition.to
     && Math.abs(rowOrder[depthOf(transition.from)].indexOf(transition.from) - rowOrder[depthOf(transition.from)].indexOf(transition.to)) === 1;
   const sides = ofKind('same').filter(adjacent);
-  // Side labels ride on the line for groups of three or more. Reserve their
-  // actual height before placing rows: horizontal gap growth cannot clear a
-  // label trapped between two full-width parallel strokes.
   const sideGroups = new Map();
   for (const transition of sides) {
     const key = [transition.from, transition.to].sort().join('\u0000');
@@ -329,7 +287,6 @@ function layout({ spineGap, rowGap, drop, firstTrack, ports: portMode }) {
       step = Math.max(step, ...heights.map((height) => height ? height / 2 + CLEARANCE : 0),
         ...heights.slice(1).map((height, index) => height && heights[index] ? (height + heights[index]) / 2 + 4 : 0));
       const row = depthOf(ordered[0].from);
-      // Keep every side port eight pixels inside the rounded state corners.
       rowHeights[row] = Math.max(rowHeights[row], step * (ordered.length - 1) + 16);
     }
     sideLanes.push({ ordered, step });
@@ -374,7 +331,6 @@ function layout({ spineGap, rowGap, drop, firstTrack, ports: portMode }) {
   distributePorts(ports, arcs, portMode);
   placeFrameExits(connectors, ports, portOf);
 
-  // Each gap assigns its horizontal runs to tracks, then the next row follows.
   const runs = connectors.map((connector) => {
     if (connector.kind === 'loop') {
       const { from, to } = connector.transition;
@@ -407,7 +363,6 @@ function layout({ spineGap, rowGap, drop, firstTrack, ports: portMode }) {
   }
   const rowBottom = (row) => rowTop[row] + rowHeights[row];
 
-  // Routes, keyed by transition.
   const routes = new Map();
   const junctions = [];
   for (const [index, transition] of spineEdges) {
@@ -465,16 +420,12 @@ function layout({ spineGap, rowGap, drop, firstTrack, ports: portMode }) {
       if (x > run.lo + 0.5 && x < run.hi - 0.5) junctions.push([x, y]);
     }
   }
-  // Parallel transitions between two neighbours spread symmetrically around
-  // the shared edge, left-to-right ones first; a reciprocal pair lands at ±10.
   for (const { ordered, step } of sideLanes) {
     ordered.forEach((transition, index) => {
       const from = states.get(transition.from);
       const to = states.get(transition.to);
       const y = from.cy + (index - (ordered.length - 1) / 2) * step;
       const points = from.x < to.x ? [[from.x + from.width, y], [to.x, y]] : [[from.x, y], [to.x + to.width, y]];
-      // With three or more parallels the inner strokes leave no lane for a
-      // floating label, so their labels ride on the line like arc labels.
       routes.set(transition, { points, segment: 0, labelMode: ordered.length > 2 ? 'on' : 'above' });
     });
   }
@@ -490,8 +441,6 @@ function layout({ spineGap, rowGap, drop, firstTrack, ports: portMode }) {
   return { routes, junctions, frames, contentBottom, contentRight, ...placed };
 }
 
-// A composite exit leaves the frame directly above its target when possible,
-// clear of the inner phases' own connectors and of sibling exits.
 function placeFrameExits(connectors, ports, portOf) {
   const frameConnectors = connectors.filter((connector) => connector.kind === 'frame');
   for (const connector of frameConnectors) {
@@ -509,7 +458,6 @@ function placeFrameExits(connectors, ports, portOf) {
       exitX = [wanted + step * 7, wanted - step * 7].find(free) ?? exitX;
     }
     connector.exitX = exitX;
-    // Snap the target's port to the exit when that keeps its spacing.
     const delta = Math.abs(exitX - target.x);
     if (delta >= 0.5 && delta < 24) {
       const state = states.get(connector.lowerId);
@@ -523,8 +471,6 @@ function placeFrameExits(connectors, ports, portOf) {
   }
 }
 
-// Each lower row starts every state under the states it connects to in the
-// row above; overlapping blocks merge and centre on their combined ideal.
 function placeRow(row, rowGap) {
   const members = rows[row];
   const ideal = new Map();
@@ -551,13 +497,11 @@ function placeRow(row, rowGap) {
     list.forEach((member) => grouped.add(member.id));
     blocks.push({ members: list, ideal: ideal.get(state.id) ?? fallback, weight: ideal.has(state.id) ? list.length : 0.05, order: members.indexOf(state) });
   }
-  // Neighbours joined by a labelled transition keep room for its label.
   const gapBetween = (left, right) => Math.max(rowGap, ...transitions
     .filter((transition) => hasLabel(transition) && ((transition.from === left.id && transition.to === right.id)
       || (transition.from === right.id && transition.to === left.id)))
     .map((transition) => labelBox(transition).width + 32));
   blocks.sort((a, b) => a.ideal - b.ideal || a.order - b.order);
-  // Lay a cluster of blocks side by side and return each block's centre offset.
   const arrange = (list) => {
     const offsets = [];
     let x = 0;
@@ -574,8 +518,6 @@ function placeRow(row, rowGap) {
     }
     return { width: x, offsets: offsets.map((offset) => offset - x / 2) };
   };
-  // A cluster's centre is the weighted mean of (ideal - offset) over its
-  // blocks, which minimises their squared drift.
   const centre = (list) => {
     const { width, offsets } = arrange(list);
     const weight = list.reduce((sum, block) => sum + block.weight, 0);
@@ -605,7 +547,6 @@ function placeRow(row, rowGap) {
   }
 }
 
-// Arcs nest by span: a shorter arc stays lower; overlapping spans never share a level.
 function assignArcLevels() {
   const arcs = ofKind('arc').map((transition, index) => {
     const a = spineIndex.get(transition.from);
@@ -622,13 +563,8 @@ function assignArcLevels() {
   return arcs;
 }
 
-// Port order on one side avoids crossings: connections toward the left use
-// the left part of the side, connections toward the right the right part.
-// Nested arcs put the outer (higher) arc's port furthest out and spread evenly;
-// every other port moves toward its partner so connectors can drop straight.
 function distributePorts(ports, arcs, mode) {
   const arcLevel = new Map(arcs.flatMap((arc) => [[`${arc.key}:out`, arc.level], [`${arc.key}:in`, arc.level]]));
-  // Lower-row tops follow the upper ports they connect to, so place them last.
   const lowerTop = ([slot]) => slot.endsWith('|top') && !onSpine(slot.split('|')[0]);
   const slots = [...ports].sort((a, b) => lowerTop(a) - lowerTop(b));
   for (const [slot, entries] of slots) {
@@ -648,7 +584,6 @@ function distributePorts(ports, arcs, mode) {
       const leftLevel = arcLevel.get(left.key);
       const rightLevel = arcLevel.get(right.key);
       if (leftLevel !== undefined && rightLevel !== undefined && leftLevel !== rightLevel) {
-        // An outer arc's riser must stay outside every inner span it rises past.
         return leftDirection < 0 ? leftLevel - rightLevel : rightLevel - leftLevel;
       }
       return left.otherX - right.otherX || left.order - right.order;
@@ -663,8 +598,6 @@ function distributePorts(ports, arcs, mode) {
   snapPorts(ports, mode);
 }
 
-// Ordered ports as close to their wanted x as the step and side allow: a pool
-// of adjacent violators (isotonic regression on wanted - index * step).
 function fitPorts(wanted, step, low, high) {
   const n = wanted.length;
   const top = high - step * (n - 1);
@@ -681,8 +614,6 @@ function fitPorts(wanted, step, low, high) {
   return pools.flatMap((pool) => Array(pool.count).fill(clamp(pool.sum / pool.count))).map((x, index) => x + index * step);
 }
 
-// A nearly vertical connector becomes exactly vertical when a port can move
-// without crowding its neighbours; otherwise its jog widens to a readable run.
 function snapPorts(ports, mode) {
   const fits = (id, side, moving, x) => {
     const state = states.get(id);
@@ -693,7 +624,6 @@ function snapPorts(ports, mode) {
     if (!slot.endsWith('|top')) continue;
     const lowerId = slot.split('|')[0];
     if (onSpine(lowerId)) continue;
-    // Validate the final group, since neighboring ports may move together.
     const group = [...entries.values()].sort((a, b) => a.x - b.x);
     const state = states.get(lowerId);
     const targets = group.map((port) => port.key?.kind === 'single'
@@ -719,7 +649,6 @@ function snapPorts(ports, mode) {
           if (pushed !== undefined) port.x = pushed;
         }
       } else if (connector?.kind === 'bracket') {
-        // A drop next to a tick would leave a micro run on the shared bus.
         const ticks = connector.bracket.sources.map((id) => ports.get(`${id}|bottom`).get(connector).x);
         const near = ticks.find((x) => Math.abs(x - port.x) >= 0.5 && Math.abs(x - port.x) < 16);
         if (near !== undefined && fits(lowerId, 'top', port, near)) port.x = near;
@@ -728,8 +657,6 @@ function snapPorts(ports, mode) {
   }
 }
 
-// Greedy interval tracks for one gap, trying several orderings and keeping
-// the one with the fewest crossings.
 function assignTracks(runs) {
   const needs = runs.filter((run) => !run.straight);
   if (!needs.length) return 0;
@@ -765,7 +692,6 @@ function assignTracks(runs) {
 }
 
 function countCrossings(runs, assignment) {
-  // Verticals run from the upper row (y 0) to a track, then on to the lower row (y 1000).
   const pieces = runs.map((run) => {
     const track = assignment.get(run);
     if (track === undefined) return { verticals: [[run.tops[0], 0, 1000]], horizontals: [] };
@@ -789,9 +715,6 @@ function countCrossings(runs, assignment) {
   return count;
 }
 
-// Labels sit beside the segment that enters the target (or leaves the lower
-// row), above main-path arrows, and on arc and lower-loop runs. Every
-// candidate keeps clear of other routes, states and labels.
 function placeLabels({ routes, contentRight }) {
   const placedLabels = new Map();
   const unplacedLabels = [];
@@ -851,8 +774,6 @@ function placeLabels({ routes, contentRight }) {
   }
   return { placedLabels, unplacedLabels };
 }
-
-// ---------------------------------------------------------------- validate
 
 function structureProblem(code, message, subject, supportedFixes) {
   return { code, severity: 'error', message, subject: { diagramType: 'lifecycle', ...subject }, evidence: {}, supportedFixes };
@@ -915,7 +836,6 @@ function validateStructure() {
 function validateLayout() {
   const problems = [];
   const diagnostics = [];
-  // The common width factor cancels when comparing the two text lines.
   const widthDriver = (transition) => {
     const label = textUnits(transition.label || '') * LABEL_FONT;
     const note = textUnits(transition.note || '') * NOTE_FONT;
@@ -923,7 +843,6 @@ function validateLayout() {
   };
   const preserveConditions = 'preserve every condition; shorten wording only, or move complete detail to a card explicitly associated with the same transition; shorter wording may not resolve other layout constraints';
   if (viewBox[0] > readableWidthBudget) {
-    // A labelled main-path step widens its gap past the default spacing.
     const wideStepLabels = mainPath.slice(0, -1).flatMap((id, index) => {
       const edge = spineEdges.get(index);
       const excessPx = edge && hasLabel(edge) ? Math.round(labelBox(edge).width + 26 - spacing.spineGap) : 0;
@@ -956,8 +875,6 @@ function validateLayout() {
   if (problems.length) throwDiagnosticProblems('Lifecycle layout validation failed', problems, { subject: { diagramType: 'lifecycle' }, diagnostics });
 }
 
-// ---------------------------------------------------------------- canvas
-
 const LEGEND_CATALOG = ['start', 'active', 'waiting', 'decision', 'success', 'failure', 'neutral', 'external'].map((kind) => ({
   kind,
   label: i18nText(lifecycle.meta.locale, `legend.lifecycle.${kind}`),
@@ -983,14 +900,11 @@ for (const [index, transition] of transitions.entries()) {
   if (!stateSteps.has(transition.to)) stateSteps.set(transition.to, index + 1);
 }
 
-// ---------------------------------------------------------------- render
-
 function renderState(state) {
   const fill = typeClass[state.type] || typeClass.neutral;
   const accent = textClass[state.type] || 't-muted';
   const hasSub = state.sublabel != null && state.sublabel !== '';
   const { label: labelFont, sublabel: sublabelFont, tag: tagFont } = fonts(state, state.width);
-  // Baselines keep each row's full glyph box (ascent and descent) separate.
   const [labelY, sublabelY, tagY] = hasSub && state.tag ? [23, 40, 55] : hasSub ? [27, 45] : state.tag ? [29, 0, 50] : [37];
   const textOffset = (state.height - STATE_H) / 2;
   const rows = [{ text: state.label, font: labelFont, y: labelY + textOffset }];

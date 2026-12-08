@@ -1,16 +1,4 @@
 #!/usr/bin/env python3
-"""beats.py — measure a track's beat grid with numpy only.
-
-    python3 beats.py song.wav [--bpm 120] [--out beats.json] [--start 0] [--dur 15]
-
-Writes {bpm, beat, start, duration, beats, downbeats, hits}:
-  beats     — every beat time (seconds, relative to --start)   → small state changes
-  downbeats — first beat of every bar                           → big transitions
-  hits      — strongest onsets (not only on the grid)           → SFX placement
-
-Decoding goes through ffmpeg (any format ffmpeg reads). No librosa, no scipy.
-Exit 2 on usage / decode errors.
-"""
 from __future__ import annotations
 
 import argparse
@@ -20,10 +8,11 @@ import sys
 
 import numpy as np
 
+DESCRIPTION = "beats.py — measure a track's beat grid with numpy only.\n\n    python3 beats.py song.wav [--bpm 120] [--out beats.json] [--start 0] [--dur 15]\n\nWrites {bpm, beat, start, duration, beats, downbeats, hits}:\n  beats     — every beat time (seconds, relative to --start)   → small state changes\n  downbeats — first beat of every bar                           → big transitions\n  hits      — strongest onsets (not only on the grid)           → SFX placement\n\nDecoding goes through ffmpeg (any format ffmpeg reads). No librosa, no scipy.\nExit 2 on usage / decode errors.\n"
+
 SR = 22050
 HOP = 256
 FPS = SR / HOP
-
 
 def load(path: str, start: float, dur: float | None) -> np.ndarray:
     cmd = ["ffmpeg", "-v", "error", "-ss", f"{start:.4f}"]
@@ -39,13 +28,11 @@ def load(path: str, start: float, dur: float | None) -> np.ndarray:
         sys.exit("audio shorter than one second")
     return y
 
-
 def frames(y: np.ndarray, n_fft: int) -> np.ndarray:
     n = 1 + (len(y) - n_fft) // HOP
     idx = np.arange(n_fft)[None, :] + HOP * np.arange(n)[:, None]
     win = np.hanning(n_fft).astype(np.float32)
     return np.abs(np.fft.rfft(y[idx] * win, axis=1))
-
 
 def onset_envelope(y: np.ndarray) -> np.ndarray:
     spec = np.log1p(100 * frames(y, 1024))
@@ -56,13 +43,11 @@ def onset_envelope(y: np.ndarray) -> np.ndarray:
     env = np.maximum(0, flux - trend)
     return env / (env.max() + 1e-9)
 
-
 def low_energy(y: np.ndarray) -> np.ndarray:
     spec = frames(y, 2048)
     cutoff = int(150 / (SR / 2048))
     e = spec[:, 1:cutoff].sum(axis=1)
     return e / (e.max() + 1e-9)
-
 
 def estimate_bpm(env: np.ndarray, lo: float, hi: float) -> float:
     ac = np.correlate(env, env, mode="full")[len(env) - 1:]
@@ -81,7 +66,6 @@ def estimate_bpm(env: np.ndarray, lo: float, hi: float) -> float:
             best, best_score = float(bpm), score
     return best
 
-
 def beat_phase(env: np.ndarray, bpm: float) -> float:
     period = 60 / bpm
     total = len(env) / FPS
@@ -97,7 +81,6 @@ def beat_phase(env: np.ndarray, bpm: float) -> float:
             best, best_score = float(phase), s
     return best
 
-
 def pick_hits(env: np.ndarray, min_gap: float = 0.12, floor: float = 0.35) -> list[float]:
     gap = int(min_gap * FPS)
     hits = []
@@ -108,9 +91,8 @@ def pick_hits(env: np.ndarray, min_gap: float = 0.12, floor: float = 0.35) -> li
             last = i
     return hits
 
-
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("audio")
     ap.add_argument("--bpm", type=float, help="tempo hint; search ±4 around it")
     ap.add_argument("--out", default="beats.json")
@@ -149,7 +131,6 @@ def main() -> int:
         json.dump(data, f, indent=1)
     print(f"bpm={bpm:.2f} beat={period:.4f}s beats={len(beats)} downbeats={len(downbeats)} hits={len(data['hits'])} → {a.out}")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

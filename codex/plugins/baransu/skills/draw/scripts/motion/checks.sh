@@ -1,20 +1,4 @@
 #!/usr/bin/env bash
-# checks.sh — look at an encoded film the way a motion director would. ffmpeg only.
-#
-# Every output is named for the input file: <base> is its name without the extension, so the master
-# out/<slug>.mp4 gives out/check/<slug>.contact.png and the sibling out/<slug>-9x16.mp4 gives
-# out/check/<slug>-9x16.contact.png — checking the master and each sibling never overwrites one sheet with another,
-# and the check/ folder keeps them apart from render.mjs's dailies of the page (out/<slug>.contact.png, .phone.png).
-#
-#   checks.sh contact out/<slug>.mp4          → out/check/<slug>.contact.png      2 frames/s, 6 across: the whole film at a glance
-#   checks.sh strip   out/<slug>.mp4 4.2 [12] → out/check/<slug>.strip-4.2.png    12 consecutive frames from 4.2s: pops and overlaps
-#   checks.sh phone   out/<slug>.mp4          → out/check/<slug>.phone.png        360px wide, 1 frame/s: does it read on a phone?
-#   checks.sh loop    out/<slug>.mp4          → out/check/<slug>.loop_check.mp4   played twice back to back: watch the seam
-#   checks.sh probe   out/<slug>.mp4          → duration, fps, size, audio streams
-#   checks.sh refs    ref.mp4 [0.5]           → refs/<base>/frames/0001.png… one frame per 0.5 s + refs/<base>/tile.png: read a reference before copying its grammar
-#   checks.sh audio   out/<slug>.mp4          → out/check/<slug>.audio.wav + out/check/<slug>.waveform.png: the mix alone — every cut a peak? does the ending resolve?
-#
-# Outputs land in check/ beside the input (refs/ beside the input for refs) unless OUT=dir is set.
 set -euo pipefail
 cmd=${1:-}; in=${2:-}
 [ -n "$cmd" ] && [ -f "$in" ] || { sed -n '2,17p' "$0"; exit 2; }

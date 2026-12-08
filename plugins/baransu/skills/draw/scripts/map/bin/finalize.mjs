@@ -73,7 +73,6 @@ function writeJsonAtomic(file, value, capture, beforeCommit) {
     beforeCommit();
     const publication = publishRegularFileBinding(binding, temporary, capture.snapshot, { subject: 'finalize-receipt' });
     if (!['committed', 'committed-with-warning'].includes(publication.status)) throw receiptWriteError(file, publication);
-    // Preserve recovery evidence instead of reporting a clean completion when cleanup failed.
     if (publication.status === 'committed-with-warning') throw receiptWriteError(file, publication);
     const next = captureReceipt(file);
     if (!pathsAlias(next.commitPath, capture.commitPath)) {
@@ -340,7 +339,6 @@ function stageBindingDiagnostic({ stage, receipt, expectedArtifact, expectedRece
 }
 
 function finalArtifactDiagnostic({ output, expectedArtifact, expectedReceiptId, type, deliveryPath, inspectDelivery }) {
-  // Recheck dev's pending/lock, physical identity, and regular-file provenance barriers at handoff.
   const provenance = inspectDelivery?.(output);
   if (provenance && (!provenance.ok || provenance.receiptId !== expectedReceiptId)) {
     return provenance.diagnostics?.[0] || identityMismatchDiagnostic({
@@ -425,8 +423,6 @@ function consolidateDiagnostics(diagnostics) {
         overflows: overflow.map((entry) => {
           const { artifact: _artifact, ...subject } = entry.subject || {};
           return {
-            // Predicted validate-stage overflow carries estimatedTextWidthPx;
-            // the browser-check measurement carries scroll* geometry instead.
             detection: entry.evidence?.estimatedTextWidthPx != null ? 'validate-prediction' : 'browser-measurement',
             subject,
             evidence: slimEvidence(entry.evidence),
@@ -480,16 +476,6 @@ function browserEvidence(receipt, artifactPath) {
   };
 }
 
-// Stage receipts (dense validate/check JSON) can exceed execFile's 1 MiB
-// default. Track ARCHIFY_CHECK_MAX_BUFFER so a raised checker limit is not
-// defeated one layer up, with a 4 MiB floor: a lowered knob makes failing
-// stages emit compact classified receipts, but those receipts — and any
-// successful receipt the knob let through — still have to fit the capture.
-// The 64 KiB headroom covers the stage echo over the raw checker receipt:
-// commandCheck appends provenance and deliveryReceiptId after the checker
-// ran, so the printed receipt can exceed the knob that admitted it. Read the
-// knob from the runner's env, not process.env: runFinalize callers supply
-// their own env and the child stages inherit exactly that object.
 function stageCaptureMaxBuffer(env = process.env) {
   const parsed = Number(env.ARCHIFY_CHECK_MAX_BUFFER);
   const knob = Number.isFinite(parsed) && Math.floor(parsed) >= 1
@@ -524,7 +510,6 @@ function stageArguments({ stage, type, input, output, quality, repoRoot, outDir,
 }
 
 export function defaultFinalizeReceiptPath(output, { outDir } = {}) {
-  // Reuse the physical artifact and cross-directory namespace used by browser evidence.
   const browserReceipt = browserCheckSidecarPaths(output, { outDir }).receipt;
   const stem = path.basename(browserReceipt).slice(0, -'.browser-check.json'.length);
   return path.join(path.dirname(browserReceipt), `${boundedSidecarStem(stem, ['.finalize.json', '.finalize-summary.json'])}.finalize.json`);
@@ -536,7 +521,6 @@ export function defaultFinalizeSummaryPath(receiptPath) {
   const isDefault = /\.finalize\.json$/i.test(component);
   const stem = component.replace(isDefault ? /\.finalize\.json$/i : /\.json$/i, '');
   const suffix = isDefault ? '.finalize-summary.json' : '-summary.json';
-  // Already bounded default stems share the receipt namespace; avoid hashing twice.
   const summaryStem = Buffer.byteLength(`${stem}${suffix}`) <= 255 && `${stem}${suffix}`.length <= 255
     ? stem : boundedSidecarStem(stem, [suffix]);
   return path.join(path.dirname(receipt), `${summaryStem}${suffix}`);
@@ -558,8 +542,6 @@ function reservedFinalizePaths({ input, output, outDir, deliveryPaths }) {
   return [path.resolve(input), path.resolve(output), ...Object.values(deliveryPaths(output)), browser.receipt];
 }
 
-// Node moves that remove the measured crossings and detours, most specific
-// first. Only positions and sizes change; every relationship keeps its endpoints.
 function placementHints({ crossings = [], detours = [], crowdedSides = [] }) {
   const name = (relation) => `${relation.from} → ${relation.to}`;
   const other = (relation, shared) => (relation.from === shared ? relation.to : relation.from);
@@ -580,7 +562,6 @@ function placementHints({ crossings = [], detours = [], crowdedSides = [] }) {
   return [...new Set(hints)].slice(0, 8);
 }
 
-// Route failures call for a connected-scene repair; size and text failures do not.
 const ROUTE_DIAGNOSTIC = /^(clean-flow\/|composition\/(proper-crossing|ambiguous-corridor|border-run|container-border-run|excessive-route-detour|route-rhythm|arrowhead-collision))/;
 
 export function compactFinalizeReceipt(receipt) {
@@ -611,7 +592,6 @@ export function compactFinalizeReceipt(receipt) {
       message: entry.message,
       ...(entry.subject ? { subject: entry.subject } : {}),
       ...(entry.evidence && Object.keys(entry.evidence).length ? { evidence: entry.evidence } : {}),
-      // Verified repairs may require every edit in the set to be applied together.
       ...(Array.isArray(entry.supportedFixes) && entry.supportedFixes.length
         ? { supportedFixes: [...entry.supportedFixes] } : {}),
     });
@@ -669,7 +649,6 @@ export function compactFinalizeReceipt(receipt) {
   if (receipt.ok && Object.keys(reviewSignals).length) {
     const routeReview = receipt.stages?.check?.receipt?.composition?.routeReview;
     const hints = routeReview ? placementHints(routeReview) : [];
-    // Modes without free node placement cannot act on node-move hints.
     const advisoryOnly = Boolean(receipt.type) && receipt.type !== 'architecture';
     compact.visualReviewRecommendation = {
       action: 'inspect-route-readability',
@@ -760,7 +739,6 @@ export async function runFinalize({
     };
     throw error;
   }
-  // Validate raw native CLI paths before creating directories or normalizing them.
   if (receiptPath !== undefined) resolveOutputPath({ requestedOutput: receiptPath, inputPaths: [resolvedInput], requiredExtension: '.json' });
   fs.mkdirSync(path.dirname(canonicalFuturePath(resolvedOutput)), { recursive: true });
   const resolvedReceipt = resolveOutputPath({
@@ -778,7 +756,6 @@ export async function runFinalize({
     if (summaryCollision) throw new Error(`The finalize summary must be distinct from the full receipt, specification, artifact, and gate sidecars: "${summaryCollision}".`);
   };
   assertReceiptPaths();
-  // Capture both paths before changing either: an unsafe summary cannot leave a new full receipt behind.
   let receiptCapture = captureReceipt(resolvedReceipt);
   let summaryCapture = captureReceipt(resolvedSummary);
 
@@ -813,12 +790,8 @@ export async function runFinalize({
     summaryCapture = writeJsonAtomic(resolvedSummary, compactFinalizeReceipt(receipt), summaryCapture, assertReceiptPaths);
   };
   persistReceipts();
-  // The gates below usually take seconds, so a slower network can finish the
-  // update check in parallel instead of timing out on every delivery.
   const updateCheck = startUpdateCheck({ env, deadlineMs: needsBrowser ? FINALIZE_UPDATE_DEADLINE_MS : 200 });
 
-  // Resolve and launch Chrome only after delivery and strict artifact checks pass.
-  // Invalid candidates must not start a browser that cannot inspect an artifact.
   let chromePath = null;
   let browser;
   let browserStartupError;
@@ -855,21 +828,16 @@ export async function runFinalize({
         }
       }
       if (result) {
-        // The original resources changed between gates; do not run another gate on them.
       } else if (inProcess) {
         try {
           chromePath = resolveChrome({ env });
           if (chromePath) {
             browser = createBrowser(chromePath, { env });
-            // Retain the startup rejection for the browser gate without emitting
-            // an unhandled rejection before inspect() awaits the same promise.
             browser.sessionPromise.catch(() => {});
           }
         } catch (error) {
           browserStartupError = error;
         }
-        // Discovery errors have no executable for the browser factory. Record
-        // a failed gate instead of treating them as ordinary Chrome absence.
         const checked = browserStartupError && !chromePath
           ? { exitCode: 1, receipt: persistBrowserCheckFailure(resolvedOutput, {
             schemaVersion: 1, ok: false, command: 'browser-check', status: 'fail',
@@ -948,8 +916,6 @@ export async function runFinalize({
       };
 
       if (stage === 'deliver' && status === 'pass') {
-        // Non-blocking warnings (for example locale fallbacks) stay visible in
-        // a passing receipt; a later failing gate replaces them.
         receipt.diagnostics = (stageReceipt.diagnostics || []).filter((entry) => entry?.severity === 'warning');
         receipt.stages.validate = {
           status: 'pass',

@@ -1,9 +1,3 @@
-"""Stage the paired skills for Claude's native eval runner; no product writes.
-
-python run-routing.py <repository-root> <new-evidence-directory>
-The runner forbids eval-dir inside skills/, so the suite is copied outside it.
-This evaluates route decisions only; the map-page browser dogfood is separate.
-"""
 from pathlib import Path
 import shutil
 import subprocess

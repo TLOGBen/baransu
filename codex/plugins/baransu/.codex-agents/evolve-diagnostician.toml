@@ -1,7 +1,3 @@
-# Bundled Codex runtime definition generated from evolve-diagnostician.md.
-# This file is package-local. The invoking skill passes its exact path
-# to a generic Codex subagent; plugins do not auto-register custom agents.
-
 name = "evolve-diagnostician"
 description = "Two modes for $baransu:evolve. Diagnose — reads a target SKILL.md against the fixed 9-dimension rubric and the round's evidence, scores it, and traces one observed phenomenon through its impact to the root clause and that clause's original problem, then writes a case-free brief. Seed — given only that brief, rewrites the root clause as one bedrock (add / delete / merge / replace, or keep) with the reason that operation beats the others. Never edits the skill."
 

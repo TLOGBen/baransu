@@ -1,27 +1,17 @@
-// bean.mjs — the brush-ink + watercolour cast: a bean-bodied person with stick limbs, a head-and-
-// shoulders bust, a speech bubble and a waving flag. Drawn with a Pen (lib/pen.mjs), so they draw
-// themselves on and boil like everything else in that style.
-//   pen.begin("hero", reveal); person(pen, x, groundY, scale, { hat: "peci", shirt: "#F2C230", walk: t * 9 }, t);
-// options: skin, shirt, hair, hat (peci|pith|helmet|turban|fez|cap), glasses (sun|round), arms [l, r]
-// (degrees from straight down, outward positive), bend [l, r], face (smile|open|flat|sad), walk (phase),
-// look (eye shift px), mustache, sash, medals, jacketLine, mask, flip, still, dip.
 import { lerp, rad, ellPts, rrect } from "../core.mjs";
 const INK = "#2A2420", RED = "#D0312D", WHITE = "#FBF7EE", GOLD = "#E3B64B", NAVY = "#3C4A6B", SAND = "#D8C7A0";
 export const SKIN = ["#D9A273", "#C68A5A", "#E9C29C", "#A8704A", "#F0CDB0", "#8E5B3A"];
 
-// bean body, stick limbs, washed head and clothes. Local space: feet at 0, 1 unit = 1 px at s=1.
 export function person(p, x, y, s, o, t) {
   const ctx = p.ctx;
   let bob = o.still ? 0 : Math.sin(t * 4.2 + x * .013) * 2.2, lg = [0, 0];
   if (o.walk != null) { const ph = o.walk; lg = [Math.sin(ph) * 24, -Math.sin(ph) * 24]; bob = -Math.abs(Math.cos(ph)) * 7; }
   ctx.save(); ctx.translate(x, y + bob * s); ctx.scale(s * (o.flip ? -1 : 1), s);
   const hy = -212 + (o.dip || 0), sk = o.skin || SKIN[0];
-  // head
   p.wash(ellPts(0, hy, 31, 30, 18), sk, { alpha: .75 });
   p.ring(0, hy, 32, 31, { w: 4.2 });
   if (o.hair) p.wash([[-31, hy - 4], [-28, hy - 24], [-10, hy - 33], [12, hy - 33], [29, hy - 22], [31, hy - 6], [18, hy - 18], [-6, hy - 20]], o.hair, { alpha: .9 });
   hat(p, o.hat, hy, o);
-  // face
   const bl = ((t + x * .0137) % 3.3) < .12;
   const ex = o.look || 0;
   if (o.glasses === "sun") { p.wash(ellPts(-12 + ex, hy - 1, 11, 8, 12), INK, { alpha: .9 }); p.wash(ellPts(12 + ex, hy - 1, 11, 8, 12), INK, { alpha: .9 }); p.stroke([[-2 + ex, hy - 2], [2 + ex, hy - 2]], { w: 3 }); }
@@ -39,17 +29,14 @@ export function person(p, x, y, s, o, t) {
   else if (face === "sad") p.stroke([[-9, hy + 18], [0, hy + 12], [9, hy + 18]], { w: 3 });
   else p.stroke([[-10, hy + 11], [0, hy + 17], [10, hy + 11]], { w: 3.2 });
   if (!o.mask && face !== "sad") { p.wash(ellPts(-20, hy + 9, 6, 4, 8), "#E58B7B", { alpha: .45 }); p.wash(ellPts(20, hy + 9, 6, 4, 8), "#E58B7B", { alpha: .45 }); }
-  // body
   const torso = [[-22, -176], [22, -176], [30, -120], [31, -82], [-31, -82], [-30, -120]];
   p.wash(torso, o.shirt || WHITE, { alpha: .85, round: true });
   if (o.sash) p.wash([[-22, -172], [-10, -176], [30, -96], [22, -86]], o.sash, { alpha: .9 });
   if (o.jacketLine) p.stroke([[0, -176], [0, -84]], { w: 2.4 });
   p.blob(torso, { w: 4 });
   if (o.medals) { p.dot(-12, -150, 4, GOLD); p.dot(-4, -150, 4, RED); }
-  // arms
   const [la, ra] = o.arms || [18, 18], [lb, rb] = o.bend || [0, 0];
   arm(p, -22, -166, la, lb, -1, sk); arm(p, 22, -166, ra, rb, 1, sk);
-  // legs
   for (const [hx, a, sg] of [[-13, lg[0], -1], [13, lg[1], 1]]) {
     const fx = hx + Math.sin(rad(a)) * 80, fy = -82 + Math.cos(rad(a)) * 80;
     p.stroke([[hx, -84], [fx, fy]], { w: 5.2, taper: .3 });
@@ -73,7 +60,6 @@ export function hat(p, kind, hy, o) {
   if (kind === "fez") { const P = [[-22, hy - 22], [-18, hy - 56], [18, hy - 56], [22, hy - 22]]; p.wash(P, RED, { alpha: .9 }); p.poly(P, { w: 3.2 }); p.stroke([[0, hy - 56], [10, hy - 40]], { w: 2.2 }); }
   if (kind === "cap") { p.wash([[-32, hy - 12], [-26, hy - 34], [0, hy - 42], [26, hy - 34], [32, hy - 12], [56, hy - 10]], o.capColor || NAVY, { alpha: .9 }); p.stroke([[-32, hy - 12], [-26, hy - 34], [0, hy - 42], [26, hy - 34], [32, hy - 12], [56, hy - 10]], { w: 3.2 }); }
 }
-// head and shoulders only (delegates, masked faces)
 export function bust(p, x, y, s, o, t) {
   const ctx = p.ctx; ctx.save(); ctx.translate(x, y + Math.sin(t * 3.3 + x) * 1.5); ctx.scale(s, s);
   const sh = [[-50, 0], [-44, -40], [-18, -60], [18, -60], [44, -40], [50, 0]];
@@ -98,7 +84,7 @@ export function bubble(p, x, y, str, o = {}) {
   p.blob(B, { w: 3.6, wt: .6 }); p.stroke(tl, { w: 3.2, smooth: false, wt: .3 });
   p.text(str, x, y + (o.size || 40) * .33, { size: o.size || 40, color: o.color || INK, wt: .8 });
 }
-export function flagCloth(p, x, y, fw, fh, t, amp = 7) {           // waving red-white flag, hoisted at (x, y) top-left
+export function flagCloth(p, x, y, fw, fh, t, amp = 7) {
   const n = 12, top = [], mid = [], bot = [];
   for (let i = 0; i <= n; i++) { const u = i / n, dx = u * fw, wv = Math.sin(u * 5.2 - t * 7.5) * amp * u, sq = Math.sin(u * 5.2 - t * 7.5 + .6) * 2 * u;
     top.push([x + dx - sq, y + wv]); mid.push([x + dx - sq, y + fh / 2 + wv]); bot.push([x + dx - sq, y + fh + wv]); }
@@ -106,4 +92,3 @@ export function flagCloth(p, x, y, fw, fh, t, amp = 7) {           // waving red
   p.wash([...mid, ...bot.slice().reverse()], WHITE, { alpha: .95, ox: x, oy: y + fh * .75, solid: true });
   p.stroke(top, { w: 3.2, taper: .3 }); p.stroke(bot, { w: 3.2, taper: .3 }); p.stroke([top[n], bot[n]], { w: 3, taper: .2, smooth: false });
 }
-
