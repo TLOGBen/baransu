@@ -1,21 +1,14 @@
 # AGENTS.md
 
-**Single source of truth: [CLAUDE.md](CLAUDE.md).** Repo layout, the skills table, non-obvious invariants, versioning, and commit style all live there — read it first and follow it. This file only adds what a non-Claude agent (e.g. Codex CLI) needs to know. (General, plugin-agnostic working principles are user-scoped, not repeated here.)
+`baransu` is a Claude Code plugin (`plugins/baransu/`) with a hand-maintained Codex copy (`codex/plugins/baransu/`). Run `make ship-check` before finishing; `.claude/lint/` checks the mechanical rules at edit and commit time.
 
-`baransu` is a Claude Code plugin distributing twenty-five governance skills. Theme: バランス — deliberate before executing, verify after. The Philosophy (origin and core principle of バランス) lives in CLAUDE.md's Philosophy section — it is not duplicated here.
+## Codex copy conventions
 
-## Notes for non-Claude agents
+These are this repo's own choices, not platform rules. Look platform rules up with `$baransu:codex-skill-transfer`.
 
-- The Codex copy of the skills lives under `codex/plugins/baransu/skills/` and is maintained by hand alongside the Claude side: mirror every Claude-side change into it in the same change, following the repo's mirror conventions in `docs/development.md` and using `$baransu:codex-skill-transfer` to look platform rules up in both vendors' current docs and the Codex source.
-- Skill bodies are English; all user-facing output is 繁體中文. Do not change this convention.
-- Plugin manifests: `.claude-plugin/marketplace.json` (repo root, catalog) and `plugins/baransu/.claude-plugin/plugin.json` (manifest, authoritative version). Never merge them.
-
-## Verification
-
-此 plugin 不寫單元測試，但測試照做。A skill working well has nothing to do with unit tests, a skill failing has nothing to do with them, and when skills change it is the tests that break, not the skills — so since v8.0.0 the repo keeps no unit tests. What still runs: `make test` (structural verifier), `make parity-check`, each skill's `evals/` through `claude plugin eval`, and a real dogfood run of the changed skill. A/B blind-evaluation material stays out of the repo.
-
-```bash
-make test          # scripts/verify-skills.py only (structural verifier)
-make parity-check  # scripts/verify-codex-parity.py
-make ship-check    # both, before a release
-```
+- Mirror every Claude-side change into the Codex copy in the same change, file for file. Shared files stay in `skills/_shared/`; never copy them into a skill or make a skill self-contained for Codex.
+- A skill's own working folder `.claude/<skill>/` becomes `.codex/<skill>/`. A path the skill works on (`~/.claude/projects/*/memory/`, `.claude/settings.local.json`) stays as it is. `CLAUDE.md` meaning the agent's instruction file becomes `AGENTS.md`; meaning Claude Code's own file, it stays.
+- An agent `plugins/baransu/agents/<name>.md` maps to `codex/plugins/baransu/.codex-agents/<name>.toml` (`name`, `description`, `developer_instructions`). A skill that dispatches it says in one sentence: open a subagent that cannot see this conversation, and have it read that file's `developer_instructions` first.
+- `when_to_use` folds into `description` with every trigger word kept: Codex decides whether to call a skill from `description` alone.
+- An input stop is one plain sentence: stop and wait for the user's answer, never answer for them. An authorization stop is always a hard stop.
+- The Codex `lint/SKILL.md` section "What the hook does" describes Codex's actual behaviour and deliberately differs from the Claude one.

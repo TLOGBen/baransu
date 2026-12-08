@@ -2,6 +2,12 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [8.61.0] - 2026-12-08
+
+### Added（/health 可選的最後一步：證明哪些說明文字值得佔 context）
+- `/health` 多了 Step 4，由模型自己決定要不要做：先盤點給 agent 讀的文件、規則和 skill，把能機械檢查的規定改成 lint 或測試再刪掉文字，然後跑盲測消融實驗（全文、只留領域、只剩最小說明三組，每組 3 次），用事先登記的刪減規則決定留下什麼。
+- 這一步會跑很多次 agent，開始前先說成本；刪檔和新增檢查都要使用者確認。Codex 版同步。
+
 ## [8.60.0] - 2026-12-07
 
 ### Added（statechart 支援 Lean 4）

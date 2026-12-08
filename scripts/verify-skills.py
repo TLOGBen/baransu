@@ -11,7 +11,6 @@ SKILLS_DIR = REPO_ROOT / "plugins" / "baransu" / "skills"
 AGENTS_DIR = REPO_ROOT / "plugins" / "baransu" / "agents"
 PLUGIN_MANIFEST = REPO_ROOT / "plugins" / "baransu" / ".claude-plugin" / "plugin.json"
 MARKETPLACE_MANIFEST = REPO_ROOT / ".claude-plugin" / "marketplace.json"
-CLAUDE_MD = REPO_ROOT / "CLAUDE.md"
 CODEX_MANIFEST = REPO_ROOT / "codex" / "plugins" / "baransu" / ".codex-plugin" / "plugin.json"
 
 BODY_LINE_ADVISORY_LIMIT = 500
@@ -423,30 +422,6 @@ def check_philosophy_anchors() -> list[str]:
         v.append("README「核心理念」段無理念表列（預期 ≥1 列、每列含機制錨點）")
     return v
 
-SKILL_TABLE_ROW_RE = re.compile(r"^\|\s*`/([a-z0-9-]+)`\s*\|")
-
-def check_skill_table(skills: list[Path]) -> list[str]:
-    try:
-        lines = CLAUDE_MD.read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeDecodeError) as exc:
-        raise Structural(f"{CLAUDE_MD}: 無法讀取（{exc}）")
-    start = next((i for i, l in enumerate(lines) if l.strip() == "## Skills"), None)
-    if start is None:
-        return ["CLAUDE.md 缺「## Skills」段（skill 表是技能清單的對照基準）"]
-    listed: set[str] = set()
-    for l in lines[start + 1:]:
-        if l.startswith("## "):
-            break
-        m = SKILL_TABLE_ROW_RE.match(l.strip())
-        if m:
-            listed.add(m.group(1))
-    on_disk = {d.name for d in skills}
-    v = []
-    for name in sorted(on_disk - listed):
-        v.append(f"技能目錄 {name}/ 不在 CLAUDE.md skill 表")
-    for name in sorted(listed - on_disk):
-        v.append(f"CLAUDE.md skill 表列了 /{name}，但 plugins/baransu/skills/ 沒有這個目錄")
-    return v
 
 def discover_skills(root: Path) -> list[Path]:
     if not root.is_dir():
@@ -468,10 +443,6 @@ def main(argv: list[str]) -> int:
 
     try:
         skills = [] if flag_mode else discover_skills(skills_root)
-
-        if repo_mode:
-            tv = check_skill_table(skills)
-            violations += tv
 
         for skill in skills:
             sv, body_count, listing_chars = check_skill(skill)
@@ -519,10 +490,6 @@ def main(argv: list[str]) -> int:
                 print(
                     "✅ loop-pauses 註冊表完備"
                     "（drivable/assisted 檔案＋註冊列、無孤兒、無死鏈）"
-                )
-            if not tv:
-                print(
-                    f"✅ 技能目錄與 CLAUDE.md skill 表一致（{len(skills)} 個）"
                 )
 
     except Structural as exc:
