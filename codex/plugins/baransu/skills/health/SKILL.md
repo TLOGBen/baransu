@@ -284,6 +284,31 @@ Outdated items, global vs local placement, context hygiene, stale allowedTools e
 
 If no issues: 「所有相關檢查通過，無需修正。」
 
+## Step 4 (optional): Prove which instruction text earns its context
+
+Take this step when the audit shows a large instruction surface that checks do not enforce, or the user asks whether their docs and skills are worth their context; the choice is yours, and the report says why you took it or skipped it. It runs many agent sessions: announce the cost before starting, as for a deep audit. INV-4 still holds: every deletion and every new check is offered for confirmation, never applied on your own.
+
+Audit all unstructured agent-facing text in this repo (AGENTS.md, skills, cursor rules, architecture/spec markdown docs) and replace as much of it as possible with executable code, types, lints, and tests. Then prove empirically what text actually earns its context window.
+
+1. Inventory: list every doc, rule, and skill file, its byte size, and classify each claim into:
+   - Restates code or types (delete)
+   - Mechanically enforceable (convert into a linter, compiler check, typed API, or test, then delete the prose)
+   - Irreducible judgment call (candidate to keep, only if concise)
+
+2. Prune and enforce: move enforceable rules into CI/lints/tests first, delete the dead prose, and shrink root instructions to only what automated checks cannot catch.
+
+3. Run a blinded ablation eval before keeping any remaining instructions/skills:
+   - Pick 1 to 2 representative real tasks from this repo with an objective rubric and stress tests.
+   - Pre-register a prune rule before running (for example: drop the larger text set unless its median beats the smaller set by at least 2 points).
+   - Run 3 fresh isolated replicates per condition on clean commits that differ ONLY in the text under test:
+     - A: full current instructions/skills
+     - B: domain-only instructions
+     - C: minimal root instructions only (0 skills/extra docs)
+   - Audit transcripts for leaks (verify which files were actually opened vs just sitting in the system prompt).
+   - Grade blinded diffs + built artifacts only (strip branch names, SHAs, and notes) using a separate judge model + automated probe tests.
+
+4. Report the scorecard, which docs/skills were never opened, where extra text hurt or helped, and delete everything that fails the pre-registered prune rule. Turn any recurring failure modes into tests or lints, not new prose.
+
 ## Non-goals
 
 - Never verify baransu's own skill **structure** (frontmatter, registries, skill counts) — that is `scripts/verify-skills.py`'s job. Auditing the baransu repo as a normal audited project — its agent config, instruction surfaces, maintainability — is legitimate and in scope. Plugin-style repos keep their skills under `plugins/*/skills`, so the collector's `.codex/skills`-oriented counting reports 0 there — treat the plugin skill dirs as the project's skill surface when analyzing.
