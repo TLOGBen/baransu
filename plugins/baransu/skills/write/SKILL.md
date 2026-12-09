@@ -154,7 +154,7 @@ Report classification to the user in one line before proceeding:
 
 Apply the rule set for the detected language (zh rules or en rules from the embedded sets above).
 
-Also read `references/writing-principles.md` — the shared section plus the detected language's section — and, for each principle listed there, apply it if and only if the input contains at least one matching instance; when a principle matches, it MUST emit a style tag to the 修正說明 (e.g., `動詞直用`、`具象優先`、`Cut filler`、`Short words`) — a principle that matched but produced no tag is a missed application. One change carries one tag: when several principles motivate the same edit, use the most specific, and a sentence cut whole carries the tag that cut it.
+Also read `references/writing-principles.md` — the shared section plus the detected language's section — and, for each principle listed there, apply it if and only if the input contains at least one matching instance; when a principle matches, it must emit a style tag to the 修正說明 (e.g., `動詞直用`、`具象優先`、`Cut filler`、`Short words`) — a principle that matched but produced no tag is a missed application. One change carries one tag: when several principles motivate the same edit, use the most specific, and a sentence cut whole carries the tag that cut it.
 
 When the text is technical — a README, doc page, RFC, technical article, PR description or commit message — also read `references/technical-writing.md` and apply it the same way, tagging each change with the rule it applied (e.g., `一句一事`、`條件在前`、`真名`、`Pick the mode`).
 

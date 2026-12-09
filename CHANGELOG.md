@@ -2,6 +2,16 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [8.61.2] - 2026-12-09
+
+### Changed（照 prompt audit 清掉為舊模型寫的說明文字）
+- `/how` 不再每次都開子代理人：問題跨很多檔才開，問單一檔案或符號時自己讀。
+- 行為說明裡 19 處大寫 `MUST` 改成小寫或直述句；每一處原本就寫了理由，大寫沒有多帶資訊。安全禁令的大寫不動。
+- 拿掉模型用不到的歷史敘述：health 和 evolve 的 `probe run a928109`、`output-journal.md` 的「since 5.5.0」。
+
+### Fixed
+- hypothesis 的 `loop-pauses.md` 指到 `verify-skills.py` 的「Gate 10」，但那支腳本沒有編號的 Gate，改成只說由它檢查。
+
 ## [8.61.1] - 2026-12-08
 
 ### Fixed（Codex 版叫 skill 的寫法）

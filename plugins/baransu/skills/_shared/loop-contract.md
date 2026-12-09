@@ -78,7 +78,7 @@ of platform:
   tool is absent from the tool list entirely (the skill is hosted as a
   subagent). An
   absent tool is exactly as non-interactive as an unanswered one — both take
-  the recommended default. The final report MUST annotate every substituted
+  the recommended default. The final report must annotate every substituted
   decision as 「此處採預設：{假設}」. A skill's `references/loop-pauses.md`
   table may bind a specific Input row to a stop-and-report default — report
   `no progress: {reason}` and end the run — when no recommended default can
@@ -124,7 +124,7 @@ loop/cron prompt, Workflow script, or a system reminder stating non-interactive
 drive), not detected. The two signals are independent, and either one alone
 marks the run non-interactive.
 
-This detection MUST be a direct tool-list check, **not** an attempt-and-catch.
+This detection must be a direct tool-list check, **not** an attempt-and-catch.
 Tool absence means the tool does not exist in this runtime — there is no call
 to attempt and no error to catch, so invoking a missing tool "to see if it
 fails" is forbidden and would simply be a no-op or an undefined reference, not
@@ -159,7 +159,7 @@ Skill-side obligations (all mandatory):
 3. **Explicit no-progress reporting** — when the skill detects it cannot
    advance, report `no progress: {reason}` instead of silently retrying.
 4. **Machine-checkable outcome signal** — every loop-driven run's final
-   message MUST end with the single line
+   message must end with the single line
    `LOOP_OUTCOME: ok | blocked | no progress: {reason}`.
    Drivers grep this line for go/no-go instead of trusting the process exit
    code (a mid-run kill can still return rc=0 — documented false green,

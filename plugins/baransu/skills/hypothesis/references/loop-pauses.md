@@ -1,6 +1,6 @@
 # loop-pauses — /hypothesis under a non-interactive driver
 
-Registered in `../../_shared/loop-contract.md` §4 (Gate 10 in `scripts/verify-skills.py`). Enumerated from this skill's `SKILL.md`; re-verify when it changes.
+Registered in `../../_shared/loop-contract.md` §4 (checked by `scripts/verify-skills.py`). Enumerated from this skill's `SKILL.md`; re-verify when it changes.
 
 ## Pauses
 

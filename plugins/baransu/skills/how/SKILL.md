@@ -11,18 +11,18 @@ If the scope is ambiguous, state your interpretation and explore. The user can r
 
 ## 1. Explain
 
-Start one read-only subagent (in Claude Code the `Explore` agent; on a host without subagents, do it yourself) that explores and explains in one pass. Give it the user's question and this brief:
+When the question reaches across many files, start one read-only subagent (in Claude Code the `Explore` agent) that explores and explains in one pass, so the reading stays out of this conversation; give it the user's question and the brief below. When it is about one file or symbol you can read directly, or the host has no subagents, explore and explain it yourself to the same brief:
 
 > You are writing an architectural explanation for a senior engineer. Explore the codebase and write an explanation that a senior engineer unfamiliar with this area could read and walk away with a solid mental model. They should understand the architecture well enough to start working in it confidently. You have read-only access to the codebase. Write it in Traditional Chinese, keeping code identifiers in English.
 
 ## 2. Present
 
-Present the subagent's output. Light edits for clarity or context from the conversation are fine. Do not substantially rewrite it.
+Present the explanation. When a subagent wrote it, light edits for clarity or context from the conversation are fine; do not substantially rewrite it.
 
 ## Outcome Contract
 
 - **Outcome**: One explanation of the asked-about code that leaves a senior engineer able to start working in it.
-- **Done when**: The subagent's explanation has been presented.
+- **Done when**: The explanation has been presented.
 - **Evidence**: The files the explanation names.
 - **Output**: A Traditional Chinese explanation in the conversation. No file is written.
 - **Automation**: ultracode=neutral, loop=drivable（when driven non-interactively — /loop, cron, Workflow — read `../_shared/loop-contract.md` first and apply its PAUSE semantics）

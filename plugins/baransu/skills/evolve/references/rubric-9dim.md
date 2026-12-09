@@ -29,7 +29,7 @@ The structure axis scores **decisions a reader gets right**, never the number of
 
 ## Related clusters (do not optimize one in isolation)
 
-- **{3, 4, 5}** — Failure-Mode Encoding and Actionable Specificity pull toward explicitness; Economy pulls toward fewer words. The tension is deliberate: an added clause (dim 3) pays for its words on dim 5 unless it changes a decision worth them, and a deletion that drops a decision pays on dim 3 or 4. When a mutation lands in this cluster, the judge MUST score all three — a gain in one that quietly degrades a sibling is not a strict improvement.
+- **{3, 4, 5}** — Failure-Mode Encoding and Actionable Specificity pull toward explicitness; Economy pulls toward fewer words. The tension is deliberate: an added clause (dim 3) pays for its words on dim 5 unless it changes a decision worth them, and a deletion that drops a decision pays on dim 3 or 4. When a mutation lands in this cluster, the judge must score all three — a gain in one that quietly degrades a sibling is not a strict improvement.
 - **{7, 8}** — Goal Attainment and Output Fidelity correlate: output that does not match the contract usually also misses the goal.
 
 ## Scoring protocol

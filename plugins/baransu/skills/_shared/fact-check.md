@@ -24,7 +24,7 @@ Two rules bracket every count:
   and vendored-dependency directories — whatever they are for the stack (e.g. `bin/` `obj/`
   in .NET, `node_modules/` `dist/` in Node, `target/` in Rust/Java, `__pycache__/` `.venv/`
   in Python). A search rooted in a subdirectory licenses no claim about the whole repo.
-- **Anchor the prose number to the literal output.** The number written in prose MUST be
+- **Anchor the prose number to the literal output.** The number written in prose must be
   the literal number in the pasted fragment of the same command.
 
 ## The counting nouns
@@ -44,7 +44,7 @@ for the stack under check.
    in a `class`-keyword language; a `struct` / `type … struct` / `impl` form elsewhere.)
 
 3. **呼叫點 call sites** — invocations only.
-   The pattern MUST match the invocation form so it EXCLUDES the declaration, the
+   The pattern must match the invocation form so it EXCLUDES the declaration, the
    interface / signature, and comment lines — a pattern that also matches the declaration
    can never back 「呼叫點」. The exact syntax is language-specific, not a fixed leading dot.
    (e.g. in a dot-notation language the leading dot in `\.<Method>\(` drops the declaration

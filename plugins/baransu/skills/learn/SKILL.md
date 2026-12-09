@@ -92,7 +92,7 @@ Triggered when §3 matches the syntactic shape of a slug but `.claude/read/mater
 **Soft-failure invariant**:
 - Any single lane failure (timeout / API error / 0 results / schema-check fail / Chrome unavailable) does NOT stop the other lanes.
 - At least 1 lane returning ≥1 candidate is sufficient to continue to Stage 2.
-- All four lanes failing → first emit the per-lane status surface (the three-state lines below) so the user sees which lanes were `0 hits (no results)` vs `failed (timeout|api_error|...)`, then output 「所有 lane 均無結果，請嘗試其他關鍵字或手動跑 /read --save」 and stop. The aggregate message MUST NOT replace the per-lane breakdown — both appear, in that order.
+- All four lanes failing → first emit the per-lane status surface (the three-state lines below) so the user sees which lanes were `0 hits (no results)` vs `failed (timeout|api_error|...)`, then output 「所有 lane 均無結果，請嘗試其他關鍵字或手動跑 /read --save」 and stop. The aggregate message must not replace the per-lane breakdown — both appear, in that order.
 - (intentional divergence from `/read`, which stops on any failure)
 
 **Lane status surface** (one line per lane, three states):
@@ -175,7 +175,7 @@ Display the scoring results in a 繁中 table for the user to review.
 - 0 distinct (all sources have `lane=null`, i.e. URL/slug-only inputs from §1/§2/§3): combined form, no lane attribution needed.
 - ≥1 distinct (any source has non-null `lane`, even if only one lane survived a fan-out): **lane-grouped form**. Each non-null lane gets its own sub-table; sources with `lane=null` group under a `## direct` heading. This preserves fan-out provenance even when the user-facing pool is small.
 
-You MUST read `references/scoring-tables.md` before rendering the table and render the chosen template exactly as written there: use the lane-grouped form when fan-out was triggered, the combined form otherwise (the two forms are mutually exclusive per run).
+Read `references/scoring-tables.md` before rendering the table and render the chosen template exactly as written there: use the lane-grouped form when fan-out was triggered, the combined form otherwise (the two forms are mutually exclusive per run).
 
 Each per-lane sub-table caps at the lane's hit count (no further truncation). Scoring uses the per-criterion anchor scales in §2.
 
@@ -296,7 +296,7 @@ Receives `$OUTLINE`, `$FILTERED_SOURCES`, and `$TOPIC` from Stage 3. Writes pros
 
 For each section in `$OUTLINE`, write a paragraph or set of paragraphs that expand the bullet points into coherent prose. Use only information grounded in `$FILTERED_SOURCES`. Claims marked `⚠️ 需補充調查` in the outline follow a binary rule: a claim with no supporting entry in `$FILTERED_SOURCES` at all is always excluded from the prose; a claim with partial support is kept, accompanied by a one-sentence note that it requires additional research.
 
-The prose MUST retain source attribution at paragraph level minimum, carrying the outline's `[source: {slug}]` tags (or an equivalent inline tag the note defines once, near the top). Converting a tagged outline into untagged prose is a contract violation.
+The prose must retain source attribution at paragraph level minimum, carrying the outline's `[source: {slug}]` tags (or an equivalent inline tag the note defines once, near the top). Converting a tagged outline into untagged prose is a contract violation.
 
 Track the number of times you revise any single section. This count is used by the gap trigger checks below.
 
@@ -328,7 +328,7 @@ When a gap trigger fires for a section:
 
 ### 4. Critical apparatus — 批判層 (mandatory)
 
-After all sections have been written (or skipped), the draft MUST end with a 批判層 block: four short sections, each grounded in analysis already performed in earlier stages (Stage 2 scoring, Stage 3 grounding, this stage's gap checks) — never fabricated here from scratch:
+After all sections have been written (or skipped), the draft must end with a 批判層 block: four short sections, each grounded in analysis already performed in earlier stages (Stage 2 scoring, Stage 3 grounding, this stage's gap checks) — never fabricated here from scratch:
 
 - 「## 來源矛盾點」 — every place the sources disagree, each with a one-line adjudication (which reading is better supported and why). If a genuine cross-check across `$FILTERED_SOURCES` found no contradictions, state 「已交叉比對，未發現矛盾」 affirmatively — silence is not allowed.
 - 「## 缺少資訊與盲點」 — concrete missing angles the sources do not cover.

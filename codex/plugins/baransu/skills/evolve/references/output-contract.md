@@ -18,7 +18,7 @@ Every run writes its working artifacts under `.codex/evolve/<slug>/`, where `<sl
 
 ## Human-readable delivery (the output is for a human)
 
-The package is read by a person, not a parser. Two user-facing surfaces MUST be made readable before they reach the user — raw, jargon-dense, jumpy output is a defect, not a deliverable:
+The package is read by a person, not a parser. Two user-facing surfaces must be made readable before they reach the user — raw, jargon-dense, jumpy output is a defect, not a deliverable:
 
 - **Convergence summary** (the in-conversation 繁中 wrap-up) and **card copy**: draft through `$baransu:write` (zh) first, so the prose is coherent and plain. A reader who did not watch the run should understand *what changed and why* without decoding `dim`/`headroom`/`alpha-beta` jargon. Do not dump the raw round-by-round technical trace at the user as the summary.
 - **Result card**: render through the `$baransu:draw` page lane — **never hand-assemble HTML**. Hand-built cards drift and read as jumpy; `$baransu:draw` is what keeps the format, structure, and figure conventions correct.
@@ -36,7 +36,7 @@ The held-out **pass criteria** are confirmed by the user, not auto-generated, to
 
 ### Evidence-strength field (required)
 
-`held-out.md` MUST carry one of:
+`held-out.md` must carry one of:
 
 - **硬證據 (hard evidence)** — a ruler-changing independence layer was applied (different rubric weighting or human ground-truth); the held-out gain reflects generalization beyond the training prompts AND beyond the training scoring ruler. A fresh-judge pool alone never qualifies.
 - **題目泛化證據 (prompt-generalization evidence)** — the baseline path (fresh judges, same rubric). The result shows generalization to new prompts only and does **not** defend against rubric overfitting. The report states this explicitly.

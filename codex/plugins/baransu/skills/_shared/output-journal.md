@@ -1,6 +1,6 @@
 # output-journal — work-journal contract (single source)
 
-> Shared contract for the HTML work journal. Since 5.5.0 no skill produces one by
+> Shared contract for the HTML work journal. No skill produces one by
 > default — `$baransu:think` writes a Markdown plan under `.codex/think/` and `$baransu:review` a
 > Markdown report under `.codex/review/` — but any skill or implementer that opts
 > into an HTML journal follows this contract. Skills cite this file; they do not restate it.
@@ -15,7 +15,7 @@ happened during implementation.
 
 ## Trigger
 
-- **Producers**: none by default since 5.5.0; a skill that opts in produces one journal per run,
+- **Producers**: none by default; a skill that opts in produces one journal per run,
   immediately after its primary deliverable is written.
 - **Appenders**: any implementer working from that deliverable (direct implementation
   under `_shared/tdd.md` §7, a delegated executor running one slice, or any later session)
