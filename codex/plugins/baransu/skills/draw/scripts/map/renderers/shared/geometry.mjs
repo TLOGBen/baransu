@@ -11,7 +11,8 @@ export function isFinitePoint(...coords) {
 const NUMERIC_CLEARANCE_PX = 0.0001;
 
 export function rectsOverlap(a, b, gap = 0) {
-  if (!isFinitePoint(a.x, a.y, a.width, a.height, b.x, b.y, b.width, b.height)) {
+  if (!(Number.isFinite(a.x) && Number.isFinite(a.y) && Number.isFinite(a.width) && Number.isFinite(a.height)
+    && Number.isFinite(b.x) && Number.isFinite(b.y) && Number.isFinite(b.width) && Number.isFinite(b.height))) {
     return false;
   }
   return !(
@@ -23,19 +24,17 @@ export function rectsOverlap(a, b, gap = 0) {
 }
 
 export function segmentIntersectsRect(segment, rect, gap = 0) {
-  const box = {
-    x1: rect.x - gap,
-    y1: rect.y - gap,
-    x2: rect.x + rect.width + gap,
-    y2: rect.y + rect.height + gap
-  };
-  const [a, b] = [segment.start, segment.end];
-  if (pointInBox(a, box) || pointInBox(b, box)) return true;
+  const x1 = rect.x - gap;
+  const y1 = rect.y - gap;
+  const x2 = rect.x + rect.width + gap;
+  const y2 = rect.y + rect.height + gap;
+  const { start: a, end: b } = segment;
+  if (pointInBox(a, x1, y1, x2, y2) || pointInBox(b, x1, y1, x2, y2)) return true;
   return (
-    segmentsIntersect(a, b, [box.x1, box.y1], [box.x2, box.y1]) ||
-    segmentsIntersect(a, b, [box.x2, box.y1], [box.x2, box.y2]) ||
-    segmentsIntersect(a, b, [box.x2, box.y2], [box.x1, box.y2]) ||
-    segmentsIntersect(a, b, [box.x1, box.y2], [box.x1, box.y1])
+    segmentsIntersect(a, b, [x1, y1], [x2, y1]) ||
+    segmentsIntersect(a, b, [x2, y1], [x2, y2]) ||
+    segmentsIntersect(a, b, [x2, y2], [x1, y2]) ||
+    segmentsIntersect(a, b, [x1, y2], [x1, y1])
   );
 }
 
@@ -43,18 +42,25 @@ export function segmentRectClearance(segment, rect) {
   if (!segment || !rect) return null;
   const { start, end } = segment;
   if (!Array.isArray(start) || !Array.isArray(end) || start.length !== 2 || end.length !== 2) return null;
-  if (!isFinitePoint(start[0], start[1], end[0], end[1], rect.x, rect.y, rect.width, rect.height)) return null;
+  if (!(Number.isFinite(start[0]) && Number.isFinite(start[1]) && Number.isFinite(end[0]) && Number.isFinite(end[1])
+    && Number.isFinite(rect.x) && Number.isFinite(rect.y) && Number.isFinite(rect.width) && Number.isFinite(rect.height))) return null;
   if (rect.width < 0 || rect.height < 0) return null;
   if (segmentIntersectsRect(segment, rect)) return 0;
+  return disjointSegmentRectClearance(start, end, rect);
+}
 
+function disjointSegmentRectClearance(start, end, rect) {
   const right = rect.x + rect.width;
   const bottom = rect.y + rect.height;
   let clearance = Math.min(pointRectDistance(start, rect), pointRectDistance(end, rect));
-  const corners = [rect.x, rect.y, right, rect.y, right, bottom, rect.x, bottom];
-  for (let index = 0; index < 8; index += 2) {
-    const distance = pointSegmentDistanceXY(corners[index], corners[index + 1], start, end);
-    if (distance < clearance) clearance = distance;
-  }
+  const distance = pointSegmentDistanceXY(rect.x, rect.y, start, end);
+  if (distance < clearance) clearance = distance;
+  const rightTop = pointSegmentDistanceXY(right, rect.y, start, end);
+  if (rightTop < clearance) clearance = rightTop;
+  const rightBottom = pointSegmentDistanceXY(right, bottom, start, end);
+  if (rightBottom < clearance) clearance = rightBottom;
+  const leftBottom = pointSegmentDistanceXY(rect.x, bottom, start, end);
+  if (leftBottom < clearance) clearance = leftBottom;
   return clearance;
 }
 
@@ -62,7 +68,8 @@ export function segmentRectClearanceWithin(segment, rect, limit) {
   if (!segment || !rect) return segmentRectClearance(segment, rect);
   const { start, end } = segment;
   if (!Array.isArray(start) || !Array.isArray(end) || start.length !== 2 || end.length !== 2) return null;
-  if (!isFinitePoint(start[0], start[1], end[0], end[1], rect.x, rect.y, rect.width, rect.height)) return null;
+  if (!(Number.isFinite(start[0]) && Number.isFinite(start[1]) && Number.isFinite(end[0]) && Number.isFinite(end[1])
+    && Number.isFinite(rect.x) && Number.isFinite(rect.y) && Number.isFinite(rect.width) && Number.isFinite(rect.height))) return null;
   if (rect.width < 0 || rect.height < 0) return null;
   if (segmentIntersectsRect(segment, rect)) return 0;
   const minX = Math.min(start[0], end[0]);
@@ -72,7 +79,7 @@ export function segmentRectClearanceWithin(segment, rect, limit) {
   const gapX = Math.max(rect.x - maxX, minX - (rect.x + rect.width));
   const gapY = Math.max(rect.y - maxY, minY - (rect.y + rect.height));
   if (Math.max(gapX, gapY) > limit) return Number.POSITIVE_INFINITY;
-  return segmentRectClearance(segment, rect);
+  return disjointSegmentRectClearance(start, end, rect);
 }
 
 export function segmentRectIntersectionLength(segment, rect) {
@@ -572,6 +579,8 @@ export function cleanCrossingProblems({
   profileIsAuthoritative = false,
   mergeForwardCollinearWaypoints = false,
   includeSharedEndpoints = () => false,
+  visiblePathFor,
+  visibleCrossingFor,
   crossingResolved = () => false,
   warnInStandard = false,
   onDiagnostic = recordDiagnostic,
@@ -581,14 +590,16 @@ export function cleanCrossingProblems({
   if (severity === 'warning' && !warnInStandard) return [];
   const routed = asArray(relations).map((relation, index) => {
     if (!relation || !endpointIds.has(relation.from) || !endpointIds.has(relation.to)) return null;
-    const points = pathFor(relation)?.points;
+    const path = pathFor(relation);
+    const points = path?.points;
     if (!Array.isArray(points) || points.length < 2) return null;
     if (!points.every((point) => Array.isArray(point) && point.length === 2 && isFinitePoint(...point))) return null;
     return {
       relation,
       index,
       points,
-      analysisSegments: mergeForwardCollinearWaypoints
+      visiblePath: visiblePathFor?.(path, relation),
+      analysisSegments: visiblePathFor ? [] : mergeForwardCollinearWaypoints
         ? forwardCollinearAnalysisSegments(points)
         : authoredAnalysisSegments(points),
     };
@@ -602,7 +613,7 @@ export function cleanCrossingProblems({
       if ([left.relation.from, left.relation.to].some((id) => id === right.relation.from || id === right.relation.to)
           && !includeSharedEndpoints(left.relation, right.relation)) continue;
 
-      let hit = null;
+      let hit = left.visiblePath && right.visiblePath ? visibleCrossingFor(left.visiblePath, right.visiblePath) : null;
       for (const leftSegment of left.analysisSegments) {
         if (hit) break;
         for (const rightSegment of right.analysisSegments) {
@@ -1082,6 +1093,11 @@ export function cleanLabelRouteClearanceProblems({
     const from = hit.start.map((value) => Math.round(value * 10) / 10).join(', ');
     const to = hit.end.map((value) => Math.round(value * 10) / 10).join(', ');
     const hint = rePlanHint([hit.labelRelation, hit.otherRelation], routeHint);
+    const canReleaseLabelAt = hit.labelRelation?.labelAt !== undefined
+      && ['labelDx', 'labelDy', 'labelSegment'].every(key => hit.labelRelation[key] === undefined);
+    const supportedFixes = canReleaseLabelAt
+      ? [`If the label position is optional, remove labelAt from ${relationCollection}[${hit.labelRelationIndex}] and validate again.`, hint]
+      : [hint];
     const message = `[composition/label-route-clearance] showcase ${diagramType} label "${hit.label?.label || hit.labelRelation?.label || ''}" on ${describe(hit.labelRelation, hit.labelRelationIndex)} is ${clearance}px from ${describe(hit.otherRelation, hit.otherRelationIndex)} segment ${hit.segmentIndex} [${from}] -> [${to}] (label rect ${formatRect(hit.rect)}; minimum ${threshold}px) — ${hint}.`;
     recordDiagnostic({
       code: 'composition/label-route-clearance',
@@ -1098,7 +1114,7 @@ export function cleanLabelRouteClearanceProblems({
         from: hit.start,
         to: hit.end,
       },
-      supportedFixes: [hint],
+      supportedFixes,
     });
     return message;
   });
@@ -1207,7 +1223,8 @@ const NORMALIZED_ROUTE_POINTS = new WeakMap();
 export function joinRoutePoints(start, via, end) {
   const normalized = [];
   const accept = (point) => {
-    if (!Array.isArray(point) || point.length !== 2 || !isFinitePoint(point[0], point[1])) return;
+    if (!Array.isArray(point) || point.length !== 2
+      || !(Number.isFinite(point[0]) && Number.isFinite(point[1]))) return;
     const previous = normalized.at(-1);
     if (previous
       && Math.abs(point[0] - previous[0]) <= 0.0001
@@ -1224,13 +1241,14 @@ export function joinRoutePoints(start, via, end) {
 }
 
 export function normalizeRoutePoints(points) {
-  if (Array.isArray(points)) {
-    const cached = NORMALIZED_ROUTE_POINTS.get(points);
-    if (cached) return cached;
-  }
+  if (!Array.isArray(points)) return [];
+  const cached = NORMALIZED_ROUTE_POINTS.get(points);
+  if (cached) return cached;
+
   const normalized = [];
-  for (const point of Array.isArray(points) ? points : []) {
-    if (!Array.isArray(point) || point.length !== 2 || !isFinitePoint(point[0], point[1])) continue;
+  for (const point of points) {
+    if (!Array.isArray(point) || point.length !== 2
+      || !(Number.isFinite(point[0]) && Number.isFinite(point[1]))) continue;
     const previous = normalized.at(-1);
     if (previous
       && Math.abs(point[0] - previous[0]) <= 0.0001
@@ -1238,10 +1256,8 @@ export function normalizeRoutePoints(points) {
     while (normalized.length >= 2 && collinearForward(normalized.at(-2), normalized.at(-1), point)) normalized.pop();
     normalized.push(point);
   }
-  if (Array.isArray(points)) {
-    Object.freeze(normalized);
-    NORMALIZED_ROUTE_POINTS.set(points, normalized);
-  }
+  Object.freeze(normalized);
+  NORMALIZED_ROUTE_POINTS.set(points, normalized);
   return normalized;
 }
 
@@ -1258,10 +1274,6 @@ function pointSegmentDistanceXY(px, py, start, end) {
   if (lengthSquared <= 0.0000001) return Math.hypot(px - start[0], py - start[1]);
   const t = Math.max(0, Math.min(1, ((px - start[0]) * dx + (py - start[1]) * dy) / lengthSquared));
   return Math.hypot(px - (start[0] + t * dx), py - (start[1] + t * dy));
-}
-
-function pointSegmentDistance(point, start, end) {
-  return pointSegmentDistanceXY(point[0], point[1], start, end);
 }
 
 function collinearForward(a, b, c) {
@@ -1356,8 +1368,8 @@ function crossProduct(a, b, c) {
   return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 }
 
-function pointInBox(point, box) {
-  return point[0] >= box.x1 && point[0] <= box.x2 && point[1] >= box.y1 && point[1] <= box.y2;
+function pointInBox(point, x1, y1, x2, y2) {
+  return point[0] >= x1 && point[0] <= x2 && point[1] >= y1 && point[1] <= y2;
 }
 
 function segmentsIntersect(a, b, c, d) {
@@ -1559,7 +1571,7 @@ export function automaticPortRhythmBridge(
     )) || null;
 }
 
-export function automaticPortSpread(relations, boxes, { gutter = 16, maxSpacing = 14, sideFor, spacingFor } = {}) {
+export function automaticPortSpread(relations, boxes, { gutter = 16, maxSpacing = 14, sideFor, spacingFor, orderFor } = {}) {
   const groups = new Map();
   const spread = new Map();
 
@@ -1591,9 +1603,11 @@ export function automaticPortSpread(relations, boxes, { gutter = 16, maxSpacing 
   for (const items of groups.values()) {
     if (items.length < 2) continue;
     const verticalSide = items[0].side === 'left' || items[0].side === 'right';
+    const order = item => orderFor?.(item.relation, item.endpoint === 'from' ? 'source' : 'target', item.side)
+      ?? (verticalSide ? item.counterpart.cy : item.counterpart.cx);
     items.sort((a, b) => {
-      const aCoordinate = verticalSide ? a.counterpart.cy : a.counterpart.cx;
-      const bCoordinate = verticalSide ? b.counterpart.cy : b.counterpart.cx;
+      const aCoordinate = order(a);
+      const bCoordinate = order(b);
       if (aCoordinate !== bCoordinate) return aCoordinate - bCoordinate;
       const aKey = `${a.relation.id || ''}\u0000${a.relation.from}\u0000${a.relation.to}\u0000${a.relation.label || ''}`;
       const bKey = `${b.relation.id || ''}\u0000${b.relation.from}\u0000${b.relation.to}\u0000${b.relation.label || ''}`;
@@ -1662,6 +1676,10 @@ export function chosenSide(side, fallback) {
   return side && side !== 'auto' ? side : fallback;
 }
 
+export function polylineSegments(points) {
+  return points.slice(1).map((end, index) => ({ start: points[index], end }));
+}
+
 export function polylinePath(points) {
   return points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'} ${x} ${y}`).join(' ');
 }
@@ -1687,6 +1705,23 @@ export function roundedPath(points, radius) {
   }
 
   const commands = [`M ${points[0][0]} ${points[0][1]}`];
+  walkRoundedPath(points, radius, (end, control) => {
+    commands.push(control ? `Q ${control[0]} ${control[1]} ${end[0]} ${end[1]}` : `L ${end[0]} ${end[1]}`);
+  });
+  return commands.join(' ');
+}
+
+export function roundedPathSegments(points, radius) {
+  const segments = [];
+  let start = points[0];
+  walkRoundedPath(points, radius, (end, control, sourceSegment, nextSourceSegment) => {
+    segments.push({ start, end, control, sourceSegment, nextSourceSegment });
+    start = end;
+  });
+  return segments;
+}
+
+function walkRoundedPath(points, radius, append) {
   for (let i = 1; i < points.length - 1; i += 1) {
     const [px, py] = points[i - 1];
     const [cx, cy] = points[i];
@@ -1695,17 +1730,19 @@ export function roundedPath(points, radius) {
     const nextLen = Math.hypot(nx - cx, ny - cy);
     const r = Math.min(radius, prevLen / 2, nextLen / 2);
     if (r < 1) {
-      commands.push(`L ${cx} ${cy}`);
+      append(points[i], undefined, i - 1);
       continue;
     }
     const before = [cx - ((cx - px) / prevLen) * r, cy - ((cy - py) / prevLen) * r];
     const after = [cx + ((nx - cx) / nextLen) * r, cy + ((ny - cy) / nextLen) * r];
-    commands.push(`L ${before[0]} ${before[1]}`);
-    commands.push(`Q ${cx} ${cy} ${after[0]} ${after[1]}`);
+    append(before, undefined, i - 1);
+    append(after, points[i], i - 1, i);
   }
-  const [endX, endY] = points[points.length - 1];
-  commands.push(`L ${endX} ${endY}`);
-  return commands.join(' ');
+  if (points.length > 1) append(points.at(-1), undefined, points.length - 2);
+}
+
+export function hasAuthoredLabelPlacement(edge) {
+  return ['labelAt', 'labelDx', 'labelDy', 'labelSegment'].some(field => edge?.[field] !== undefined);
 }
 
 export function labelPoint(item, points) {
@@ -1786,23 +1823,26 @@ function clampAnchorToCanvas(anchorValue, offset, size, extent) {
   return max < min ? null : Math.min(Math.max(rounded, min), max);
 }
 
-export function suggestLabelObstacleFix(labelRect, lx, ly, obstacle, obstacleKind = 'component', viewBox, obstacles) {
+export function measureLabelObstacleFix(labelRect, lx, ly, obstacle, obstacleKind = 'component', viewBox, obstacles, {
+  strictObstacles = false, placementFits, exactOnly = false,
+} = {}) {
   const box = asArray(viewBox);
   const [canvasWidth, canvasHeight] = box.length === 4 ? box.slice(2) : box;
   const xOffset = labelRect.x - lx;
   const yOffset = labelRect.y - ly;
   const anchorX = clampAnchorToCanvas(lx, xOffset, labelRect.width, canvasWidth);
   const blockers = obstacles ? [...obstacles] : [obstacle];
+  const clearsObstacles = (x, y) => {
+    const rect = { x: x + xOffset, y: y + yOffset, width: labelRect.width, height: labelRect.height };
+    return blockers.every((blocker) => !rectsOverlap(rect, blocker, strictObstacles ? 0 : -2));
+  };
   const placements = [
     { name: 'below', y: Math.round(obstacle.y + obstacle.height + 4 - yOffset) },
     { name: 'above', y: Math.round(obstacle.y - 4 - labelRect.height - yOffset) },
   ].filter(({ y }) => anchorX !== null
     && anchorFitsCanvas(y, yOffset, labelRect.height, canvasHeight)
-    && blockers.every((blocker) => !rectsOverlap(
-      { x: anchorX + xOffset, y: y + yOffset, width: labelRect.width, height: labelRect.height },
-      blocker,
-      -2,
-    )));
+    && clearsObstacles(anchorX, y)
+    && (!placementFits || placementFits(anchorX, y)));
   const lines = [
     `  label rect: ${formatRect(labelRect)}`,
     `  ${obstacleKind} "${obstacle.id}" rect: ${formatRect(obstacle)}`,
@@ -1810,14 +1850,16 @@ export function suggestLabelObstacleFix(labelRect, lx, ly, obstacle, obstacleKin
   if (!placements.length) {
     lines.push(anchorX === null
       ? `  Suggested fix: the ${Math.round(labelRect.width)}px label rect cannot fit the ${canvasWidth}x${canvasHeight} viewBox at any anchor — shorten the label or enlarge meta.viewBox`
-      : `  Suggested fix: no placement directly above or below "${obstacle.id}" stays clear inside the ${canvasWidth}x${canvasHeight} viewBox — move the label to an open area with labelAt, shorten the label, move the ${obstacleKind}, or enlarge meta.viewBox`);
-    return lines.join('\n');
+      : exactOnly
+        ? `  Suggested fix: move the label to an open area with labelAt and revalidate, shorten the label, move the ${obstacleKind}, or enlarge meta.viewBox`
+        : `  Suggested fix: no placement directly above or below "${obstacle.id}" stays clear inside the ${canvasWidth}x${canvasHeight} viewBox — move the label to an open area with labelAt, shorten the label, move the ${obstacleKind}, or enlarge meta.viewBox`);
+    return { message: lines.join('\n'), placements: [] };
   }
   const authored = labelRect.relation || {};
   const authoredDx = Number.isFinite(authored.labelDx) ? authored.labelDx : 0;
   const authoredDy = Number.isFinite(authored.labelDy) ? authored.labelDy : 0;
   const relativeHint = (y) => {
-    if (Array.isArray(authored.labelAt)) return null;
+    if (exactOnly || Array.isArray(authored.labelAt)) return null;
     const dx = Math.round(authoredDx + anchorX - lx);
     const dy = Math.round(authoredDy + y - ly);
     const movesX = Math.abs(dx - authoredDx) >= 0.5;
@@ -1825,6 +1867,8 @@ export function suggestLabelObstacleFix(labelRect, lx, ly, obstacle, obstacleKin
     const landsAtY = ly - authoredDy + dy;
     if (!anchorFitsCanvas(landsAtX, xOffset, labelRect.width, canvasWidth)) return null;
     if (!anchorFitsCanvas(landsAtY, yOffset, labelRect.height, canvasHeight)) return null;
+    if (strictObstacles && !clearsObstacles(landsAtX, landsAtY)) return null;
+    if (placementFits && !placementFits(landsAtX, landsAtY)) return null;
     return movesX
       ? `set labelDx ${formatValue(dx)} with labelDy ${formatValue(dy)}`
       : `set labelDy ${formatValue(dy)}`;
@@ -1836,7 +1880,11 @@ export function suggestLabelObstacleFix(labelRect, lx, ly, obstacle, obstacleKin
     })
     .join('; or ');
   lines.push(`  Suggested fix: ${hint}`);
-  return lines.join('\n');
+  return { message: lines.join('\n'), placements: placements.map(({ y }) => [anchorX, y]) };
+}
+
+export function suggestLabelObstacleFix(...args) {
+  return measureLabelObstacleFix(...args).message;
 }
 
 export function suggestLabelPairFix(a, b) {

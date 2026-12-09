@@ -53,8 +53,8 @@ Run all checks in this order and report each as `pass`, `warn`, or `fail`.
   - `scripts/verify-mermaid-import.py`
   - `scripts/verify-excalidraw-import.py`
   - `scripts/verify-plantuml-import.py`
-  - `scripts/verify-motion.py`
-  - `scripts/lint-skin.py`
+  - `scripts/diagram/repo/verify-motion.py`
+  - `scripts/diagram/repo/lint-skin.py`
   - `scripts/verify-docs-sync.py`
 - Missing scripts are `fail` in maintainer-checkout mode.
 - In installed-skill mode, report that maintainer scripts are not applicable;

@@ -1,10 +1,12 @@
+const defaultGridCellWidth = 130;
+
 export const DEFAULT_GRID = {
   mode: 'grid',
   origin: [40, 80],
   cols: 4,
   gapX: 30,
   gapY: 40,
-  cellW: 130,
+  cellW: defaultGridCellWidth,
   cellH: 64,
 };
 
@@ -39,7 +41,7 @@ export function validateGridPlacement(arch, grid, problems) {
     const hasPos = Array.isArray(c.pos) && c.pos.length === 2;
     const hasCell = Number.isInteger(c.row) && Number.isInteger(c.col);
     if (hasPos) continue;
-    if (!hasPos && !hasCell) {
+    if (!hasCell) {
       problems.push(`Component "${c.id}" needs pos [x,y] or grid row/col when layout.mode is "grid".`);
       continue;
     }

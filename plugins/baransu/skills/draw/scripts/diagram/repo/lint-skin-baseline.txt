@@ -18,3 +18,4 @@ example-layers-dark.html
 example-sequence-dark.html
 example-timeline-dark.html
 example-venn-dark.html
+template-seek.html

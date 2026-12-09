@@ -25,7 +25,7 @@ Run `node scripts/map/bin/archify.mjs guide "<scenario>" --json`. Its scenario p
 
 ## Authoring
 
-Follow `references/map/authoring-defaults.md`: composition led by the main user journey, boundaries that express real isolation, labels with meaning, placement by actual connections before coordinates, automatic routes first. Set `meta.output` to a portable relative `<slug>.map.html` and `meta.quality_profile: "showcase"` unless a dense `standard` map was asked for. For a real repository follow `references/map/repository-authoring.md`: pin the commit, attach `sources` (path and line) to every asserted node, pass `--repo-root`.
+Follow `references/map/authoring-defaults.md`: composition led by the main user journey, boundaries that express real isolation, labels with meaning, placement by actual connections before coordinates, automatic routes first. Set `meta.feedback_links: false`, so the page carries no upstream Feedback and Star links. Set `meta.output` to a portable relative `<slug>.map.html` and `meta.quality_profile: "showcase"` unless a dense `standard` map was asked for. For a real repository follow `references/map/repository-authoring.md`: pin the commit, attach `sources` (path and line) to every asserted node, pass `--repo-root`.
 
 ## Environment first
 

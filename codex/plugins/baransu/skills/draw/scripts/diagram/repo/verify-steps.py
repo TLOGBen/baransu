@@ -8,6 +8,7 @@ import re
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
+from html_comments import TokenizerComments
 
 ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSET_DIR = ROOT / "assets/diagram"
@@ -73,8 +74,7 @@ class Node:
             node = node.parent
         return found
 
-class Tree(HTMLParser):
-
+class Tree(TokenizerComments, HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.root = Node("#document", {}, None)

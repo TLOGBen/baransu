@@ -12,7 +12,7 @@ These principles correct Claude's observed defaults in Chinese and English prose
 
 ## Shared principles — 中英共通
 
-Source: these five, the en entries 7–10 and the metaphor nouns in en entry 1 are adapted from the upstream skill credited in `../NOTICE.md`, with zh equivalents added. They are tells that look the same in both languages; the language-specific sections below hold the ones that do not.
+Source: S1–S5, the en entries 7–10 and the metaphor nouns in en entry 1 are adapted from the upstream skill credited in `../NOTICE.md`, with zh equivalents added. They are tells that look the same in both languages; the language-specific sections below hold the ones that do not.
 
 ---
 
@@ -71,6 +71,54 @@ The opposite failure of cutting filler: dropped particles and articles, arrows, 
 |---|---|
 | 解析失敗 → exit 2，不寫檔 | 解析器遇到錯的日期會以代碼 2 結束，不寫任何檔案。 |
 | Parser rejects bad date → exit 2, no write | The parser rejects a bad date, exits with code 2, and writes nothing. |
+
+---
+
+Source for S6–S9: Addy Osmani, "Good writing, with or without an agent" (credited in `../NOTICE.md`), restated in this skill's own words. They work above the sentence: what the piece claims, who it is for, how two sentences relate, and what Refine may not reorder.
+
+---
+
+**S6. 主張，不是主題 — A claim, not a subject**
+
+Claude defaults to writing about a subject: everything known about it, in order, with no sentence a reader could disagree with. In Generate, put the piece's one claim in a single sentence near the start, worded so that someone could argue with it, and let every later sentence support, limit or test it. The claim comes from the prompt; when the prompt gives a subject and no position, write shorter and say in the note under the piece that no position was given. In Refine, never write a claim the source does not make: when a piece has none, say so in 修正說明 under this tag.
+
+| Before (default) | After (correction) |
+|---|---|
+| 這篇文章要談談程式碼審查的幾個面向。 | 超過 400 行的 PR，我們團隊沒有一次審出過邏輯錯誤。 |
+| This post looks at several aspects of code review. | Our team has never caught a logic bug in a pull request longer than 400 lines. |
+
+---
+
+**S7. 讀者與差距 — The reader and the gap**
+
+Generate only, and only when the prompt names who will read the piece. Claude defaults to writing for everyone, which explains what an expert already knows and skips what a newcomer needs. Work out two things first: what this reader already has, and what they still need. Write the second and leave out the first. When the prompt names no reader, do not invent one.
+
+| Before (default) | After (correction) |
+|---|---|
+| （寫給資深後端工程師）資料庫索引是一種加快查詢的資料結構。這次我們加了一個複合索引。 | （寫給資深後端工程師）訂單查詢改用 `(user_id, created_at)` 複合索引，原本的全表掃描變成範圍掃描。 |
+| (for senior backend engineers) A database index is a data structure that speeds up queries. We added a composite index. | (for senior backend engineers) Order lookups now use a composite index on `(user_id, created_at)`, which turns the full table scan into a range scan. |
+
+---
+
+**S8. 句間關係 — Say how two sentences relate**
+
+Claude defaults to setting two short statements side by side so that they look like an argument, without saying whether the second follows from the first, contradicts it, or explains it. Test the pair with 「因為」「雖然」「所以」 (because, although, so). When one fits and the reader could not tell which, write it: this is the connective that zh principle 11 keeps. When none fits without making up a relationship, the sentences are not connected: in Generate, do not put them together; in Refine, name the pair in 修正說明 and leave it, because the relationship is the author's to supply.
+
+| Before (default) | After (correction) |
+|---|---|
+| 測試全部通過。上線後還是出錯。 | 雖然測試全部通過，上線後還是出錯。 |
+| Every test passes. The release still broke. | Although every test passes, the release still broke. |
+
+---
+
+**S9. 結構只提醒、原句不磨平 — Flag structure; do not smooth**
+
+Refine only. Two limits on what a refine pass does to someone else's draft. First, problems of order are reported, never applied: the claim sitting in the third paragraph, an opening that defines the topic or announces what the piece will do, an ending that summarises instead of stopping. Name each in 修正說明 under this tag, with where it is and what moving it would do, and let the author decide. Second, do not polish a rough sentence that carries the author's own material (a measurement, a mistake they made, a joke, a position) into a smooth general one. Apply the rules that the sentence breaks and keep the rest of it.
+
+| Before (default) | After (correction) |
+|---|---|
+| 把第三段「我們後來發現根本不用快取」直接搬到開頭 | 修正說明：`結構提醒`——全文的主張在第三段（「我們後來發現根本不用快取」），放到開頭讀者會先知道結論；未搬動。 |
+| "I slipped the release because I guessed the migration at two days and it took nine." → "The release was delayed due to migration complexity." | Kept as written: the sentence names who decided and the two numbers. |
 
 ---
 

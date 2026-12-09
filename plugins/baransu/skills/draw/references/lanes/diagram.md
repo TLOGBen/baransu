@@ -14,7 +14,7 @@ When behaviour, state, enforcement or risk carries the meaning, pick one semanti
 
 Tokens and typography come from `references/diagram/style-guide.md`: a warm-neutral paper, one accent, a serif title, sans names and mono technical sublabels; CJK labels extend the family and keep a 12 px floor.
 
-- **Default skin.** Keep the shipped default skin (or a saved profile). Branding is never a question.
+- **Default skin.** Keep the shipped default skin (or a saved profile). A shipped preset (`references/diagram/presets/`: `blueprint`, `mono-print`, `graphite`) is used when the user names it or asks for that look. Branding is never a question.
 - **A named brand.** Only when the user names a brand or points at a brand source (a URL, a token set, a folder, an installed skill's token file, or `/ui`'s `.claude/design/reference-<slug>.md`), use the extraction and mapping steps in `references/diagram/onboarding.md`, and decide every choice it would ask about yourself: the accent candidate, the dark and light defaults, the slug from the brand name. Log each choice in `docs/skin.md`.
 - **Scope.** The skin applies to this run's output only; the installed `style-guide.md` is never edited. Save the profile per `references/diagram/profiles.md` without a confirmation step. Write the project marker only when the user asked for it (`references/diagram/README.md` § Overrides has the full list of upstream prompts /draw decides).
 
@@ -28,7 +28,7 @@ Tokens and typography come from `references/diagram/style-guide.md`: a warm-neut
 
 ## Markup
 
-- Name the file for its subject: `<slug>.html` in the output folder, with exports `<slug>.svg` / `<slug>.png` beside it; never a generic `index` name.
+- Name the file for its subject: `<slug>.html` in the output folder, with exports `<slug>.svg` / `<slug>.png` / `<slug>.pdf` beside it; never a generic `index` name.
 - Fill `<title>` and `<desc>` with slug-prefixed ids (`references/diagram/output-spec.md` has the accessible-SVG contract).
 - Exact primitives and the six connector rules: `references/diagram/primitives-core.md`. Orthogonal elbows only; masked labels with a visible gap; no overlaps; fan attach points; no transit behind a non-endpoint box; the mask is drawn before the node.
 - Draw arrows before boxes. The legend is a bottom strip.
@@ -53,4 +53,4 @@ Either way the static frame is complete without JavaScript and under reduced mot
 
 ## Export
 
-PNG or SVG only when the user asks: `references/diagram/export.md`, `scripts/diagram/export_png.py` and `scripts/diagram/export_svg.py`. The file to export is the one this run built; a missing export tool is installed, not reported.
+PNG, SVG or PDF only when the user asks: `references/diagram/export.md`, `scripts/diagram/export_png.py`, `scripts/diagram/export_svg.py` and `scripts/diagram/export_pdf.py`. The file to export is the one this run built; a missing export tool is installed, not reported.

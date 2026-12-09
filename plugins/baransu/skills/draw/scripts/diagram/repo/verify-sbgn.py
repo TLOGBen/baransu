@@ -8,6 +8,8 @@ import sys
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
+from css_property_scan import escaped_property_findings
+from html_comments import TokenizerComments
 
 DESCRIPTION = 'Verify the SBGN process-description HTML contract using only the stdlib.\n\nChecks unique IDs, arc kinds, bipartite species/process arcs, compartment\ncontainment, glyph kinds, and the Bruno ceiling. Containment reads x, y, width\nand height, so a transform or positional CSS on a glyph, its bounds or an\nancestor group inside the map is a finding. The crossing check reads raw path\ndata, so the same holds for an arc and its ancestor groups. Every connector drawn in the map\nmust be a declared arc, except legend samples inside <g data-role="legend">.\nArcs are flattened to their drawn stroke (curves and elliptical arcs sampled)\nand may not cross, touch, overlap, or end on another arc, except at a shared\nglyph port or under the documented hop over exactly one other route. An arc\nis one subpath that starts on its data-from glyph\'s edge, ends on its data-to\nglyph\'s edge, and meets no glyph anywhere else; it may not be hidden by\ndisplay, visibility, opacity, stroke-opacity, stroke or stroke-width. Every\ndrawn part of a glyph group stays inside its bounds rect. Files without data-diagram="sbgn" are\nskipped. This verifies authored declarations, not whether they describe an\nexternal SBML model.\n\nUsage: python3 scripts/verify-sbgn.py [--all | FILE ...]\nNo arguments and --all check every shipped SBGN example.\nExit: 0 clean, 1 contract findings, 2 unreadable input/usage.\n'
 
@@ -58,7 +60,7 @@ class Node:
             yield current
             current = current.parent
 
-class Scanner(HTMLParser):
+class Scanner(TokenizerComments, HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.root = Node("document", {}, 1)
@@ -830,6 +832,8 @@ def check_source(path: Path, source: str) -> list[str]:
              if node.tag == "svg" and node.attrs.get("data-diagram") == DIAGRAM]
     if not roots:
         return []
+
+    findings.extend(f"{path.name}: {finding}" for finding in escaped_property_findings(source))
 
     def fail(node: Node, message: str) -> None:
         findings.append(f"{path.name}:{node.line}: {message}")

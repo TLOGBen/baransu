@@ -27,6 +27,7 @@ Templates: `../../assets/diagram/template.html` (minimal light), `template-dark.
 | States + transitions + guards | State machine | `type-state.md` |
 | Entities + fields + relationships | ER / data model | `type-er.md` |
 | Events positioned in time | Timeline | `type-timeline.md` |
+| Branching models, release and hotfix flows, backports, rebase vs merge | Git graph | `type-git-graph.md` |
 | Cross-functional process with handoffs | Swimlane | `type-swimlane.md` |
 | What the customer does vs what the service hides, across stages, with a line of visibility | Service blueprint | `type-service-blueprint.md` |
 | Two-axis positioning | Quadrant | `type-quadrant.md` |
@@ -48,6 +49,9 @@ Templates: `../../assets/diagram/template.html` (minimal light), `template-dark.
 | Value per row × column | Heatmap | `type-heatmap.md` |
 | Trends over time (slopegraph, ridgeline, streamgraph, bump) | Line | `type-line.md` |
 | Tasks and phases on a timeline | Gantt | `type-gantt.md` |
+| Task precedence, critical paths and total float from durations | Schedule network | `type-schedule-network.md` |
+| Fixed-width packet fields positioned and sized by bit offsets and lengths | Packet structure | `type-packet-structure.md` |
+| People and paperwork through an administrative procedure: handoffs, delays, inspections, filing | Procedure chart | `type-procedure-chart.md` |
 | Two variables (bubble, beeswarm, box plot) | Scatter | `type-scatter.md` |
 | End-to-end stack on a cluster | High-level | `type-high-level.md` |
 | Multi-actor sequential process with data handoffs | Process | `type-process.md` |
@@ -95,7 +99,7 @@ This file is read before every other diagram reference, and these overrides win 
 
 ## Export and checks
 
-`export.md` / `export-registry.md`: PNG via `scripts/diagram/export_png.py`, SVG via `scripts/diagram/export_svg.py`. `taste-gate.md`: the universal anti-patterns and the pre-output checklist (remove test, signal test, technical, typography) — run it on every finished diagram. `doctor.md`: the diagnostic walk-through. `scripts/diagram/self_check.py <file>` is the shipped gate (accessible-SVG contract, single-file safety, motion basics). `scripts/diagram/verify_geometry.py <file>` checks label masks and connector routing (`scripts/diagram/repo/verify-geometry.py` runs the same file). The upstream repository gates are vendored under `scripts/diagram/repo/` (`verify-motion.py`, `lint-skin.py`, `lint-render.py`, `verify-skin-polarity.py`, `verify-block-registry.py`, `verify-contrast.py` for the skin's contrast contract (`style-guide.md` § Contrast contract), and the per-type `verify-*.py` for arc-diagram, architecture-containment, architecture-delta, axonometric-plan, beeswarm, box-plot, bubble, dumbbell, event-modeling, exploded, heatmap, marimekko, polar, requirement-traceability, ridgeline, sankey, sbgn, sequence-oauth, service-blueprint, slopegraph, steps, streamgraph, treemap, unit-grid, waterfall); run the one the type reference names when it names one. Upstream repository-maintenance checks are not bundled.
+`export.md` / `export-registry.md`: PNG via `scripts/diagram/export_png.py`, SVG via `scripts/diagram/export_svg.py`, vector PDF via `scripts/diagram/export_pdf.py`. `taste-gate.md`: the universal anti-patterns and the pre-output checklist (remove test, signal test, technical, typography) — run it on every finished diagram. `doctor.md`: the diagnostic walk-through. `scripts/diagram/self_check.py <file>` is the shipped gate (accessible-SVG contract, single-file safety, motion basics). `scripts/diagram/verify_geometry.py <file>` checks label masks and connector routing (`scripts/diagram/repo/verify-geometry.py` runs the same file). The upstream repository gates are vendored under `scripts/diagram/repo/` (`verify-motion.py`, `lint-skin.py`, `lint-render.py`, `verify-skin-polarity.py`, `verify-block-registry.py`, `verify-contrast.py` for the skin's contrast contract (`style-guide.md` § Contrast contract), and the per-type `verify-*.py` for arc-diagram, architecture-containment, architecture-delta, axonometric-plan, beeswarm, box-plot, bubble, dumbbell, event-modeling, exploded, heatmap, marimekko, polar, requirement-traceability, ridgeline, sankey, sbgn, sequence-oauth, service-blueprint, slopegraph, steps, streamgraph, treemap, unit-grid, waterfall); run the one the type reference names when it names one. Upstream repository-maintenance checks are not bundled.
 
 ## Commands
 

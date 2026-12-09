@@ -8,6 +8,7 @@ import sys
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
+from html_comments import TokenizerComments
 
 ROOT = Path(__file__).resolve().parent.parent.parent.parent
 TYPE_SEQ = ROOT / "references/diagram/type-sequence.md"
@@ -22,7 +23,7 @@ OAUTH = [
     ASSETS / "example-sequence-oauth-dark.html",
     ASSETS / "example-sequence-oauth-full.html",
 ]
-LINT = ROOT / "scripts/lint-skin.py"
+LINT = ROOT / "scripts/diagram/repo/lint-skin.py"
 
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 NONRENDERING = {"defs", "title", "desc", "metadata", "marker", "pattern", "symbol", "clippath", "mask", "script", "style", "template"}
@@ -46,8 +47,7 @@ class Element:
             yield node
             node = node.parent
 
-class SequenceParser(HTMLParser):
-
+class SequenceParser(TokenizerComments, HTMLParser):
     def __init__(self, source: str):
         super().__init__(convert_charrefs=True)
         self.root = Element("document", {})

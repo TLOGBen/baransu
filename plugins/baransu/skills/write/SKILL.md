@@ -199,8 +199,8 @@ A **valid selection** is one or more listed change-point numbers, or the exact s
 - [規則標記]：[具體改動說明]
 ```
 
-Rule tag examples for zh: `空格規則`、`標點規則`、`數字規則`、`專有名詞`、`語氣調整`、`動詞直用`、`「的」克制`、`具象優先`、`空洞形容詞`、`密度克制`、`禁對仗句`、`感官錨點`、`禁排比`、`禁名詞化`、`敘事錨點`、`假細節`、`破折號軟規則`、`段末總結`、`升華句`、`套話連接`、`節奏指紋`、`連接詞過密`、`同義迴避`、`動作留白`、`抒情包裝`、`黑話禁詞`、`客服腔`、`模糊出處`、`避險堆疊`、`格式痕跡`、`過度壓縮`、`講機制`、`voice 套用`.
-Rule tag examples for en: `Oxford comma`、`Active voice`、`Sentence length`、`Parallel structure`、`Tone`、`No stale metaphors`、`Cut filler`、`Short words`、`One idea`、`No binary opposition`、`Anchor claims`、`No nominalization chains`、`Em-dash`、`Repeat the word`、`Rhythm variance`、`AI lexicon`、`Hollow tails`、`Rule of three`、`Format tells`、`Chatbot framing`、`Vague attribution`、`Hedge stacking`、`Over-compression`、`Say the mechanism`、`Voice applied`.
+Rule tag examples for zh: `空格規則`、`標點規則`、`數字規則`、`專有名詞`、`語氣調整`、`動詞直用`、`「的」克制`、`具象優先`、`空洞形容詞`、`密度克制`、`禁對仗句`、`感官錨點`、`禁排比`、`禁名詞化`、`敘事錨點`、`假細節`、`破折號軟規則`、`段末總結`、`升華句`、`套話連接`、`節奏指紋`、`連接詞過密`、`同義迴避`、`動作留白`、`抒情包裝`、`黑話禁詞`、`客服腔`、`模糊出處`、`避險堆疊`、`格式痕跡`、`過度壓縮`、`講機制`、`主張`、`句間關係`、`結構提醒`、`voice 套用`.
+Rule tag examples for en: `Oxford comma`、`Active voice`、`Sentence length`、`Parallel structure`、`Tone`、`No stale metaphors`、`Cut filler`、`Short words`、`One idea`、`No binary opposition`、`Anchor claims`、`No nominalization chains`、`Em-dash`、`Repeat the word`、`Rhythm variance`、`AI lexicon`、`Hollow tails`、`Rule of three`、`Format tells`、`Chatbot framing`、`Vague attribution`、`Hedge stacking`、`Over-compression`、`Say the mechanism`、`Claim`、`Sentence relation`、`Structure note`、`Voice applied`.
 
 If no rules were triggered and no tone adjustment is needed, output:
 > 「文字已符合規則，無需修改。」

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+from css_property_scan import escaped_property_findings
+
 import argparse
 import html
 import math
@@ -8,6 +10,7 @@ import re
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
+from html_comments import TokenizerComments
 
 ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSET_DIR = ROOT / "assets/diagram"
@@ -20,7 +23,7 @@ CSS_MOVES_MARK_RE = re.compile(
     r"\s*:",
     re.IGNORECASE,
 )
-HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+HTML_COMMENT_RE = re.compile(r"<!--(?:-?>|.*?--!?>)", re.DOTALL)
 NUMBER_RE = re.compile(
     r"[-+]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d+)?"
 )
@@ -103,8 +106,7 @@ def first_wins(attrs) -> dict:
         seen.setdefault(name, "" if value is None else value)
     return seen
 
-class _Scanner(HTMLParser):
-
+class _Scanner(TokenizerComments, HTMLParser):
     def __init__(self, source: str):
         super().__init__(convert_charrefs=True)
         self.paths: list = []
@@ -714,6 +716,10 @@ def check_captions(layers: list, doc: _Scanner, findings: list, name: str) -> No
             )
 
 def check_source(path: Path, raw: str) -> list:
+    escaped = escaped_property_findings(raw)
+    if escaped:
+        return [f"{path.name}: {finding}" for finding in escaped]
+    """Findings for one already-read document."""
     findings: list = []
     doc = parse_document(raw)
     if doc.error is not None:

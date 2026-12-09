@@ -6,6 +6,7 @@ import sys
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
+from html_comments import TokenizerComments
 
 DESCRIPTION = 'Verify a Traceable block decomposition diagram\'s data-block-* metadata.\n\nsemantic-patterns.md § 8 requires every block to carry a stable, unique,\nnon-blank data-block-id, a non-blank data-block-name, and (when present) a\ndata-block-parent that resolves to another block\'s id in the same file, with\nno cycles in the parent chain -- the same "no orphan blocks, no cycles" shape\nTree\'s own layout already assumes. Nothing in the SVG grammar enforces that\non its own: a copy-pasted node keeps its sibling\'s id, a renamed block leaves\nits children pointing at an id that no longer exists, an empty id="" passes\nas a real identifier, and all of them render as an ordinary,\nunremarkable-looking diagram.\n\nThis does not correlate a block\'s metadata against its drawn position or\nconnector geometry -- see export-registry.md "What this never does". It is a\nmetadata-only structural check, not a visual layout check, and it is\nindependent of verify-geometry.py: that script catches a label mask clipped\nby a node painted after it, this one catches a block registry that does not\ncohere as a tree.\n\nParsing goes through the stdlib html.parser.HTMLParser rather than a regex,\nso a block is recognized exactly when a browser would recognize its\ndata-block-* attributes: unquoted values, whitespace around `=`, and\ncase-insensitive attribute names all parse the same as their canonical form,\na comment\'s contents are never scanned as live markup (HTMLParser routes\n`<!-- ... -->` to handle_comment, never to handle_starttag), and a repeated\nattribute name keeps its first value, matching how a browser resolves a\nduplicate attribute in one tag. A blank or boolean attribute (data-block-id\npresent with no value at all) still counts as the attribute being present --\nwith an empty string -- so it is reported as a blank id or blank name\nfinding rather than silently making the whole block invisible to the scan.\nThe prior regex scanner\'s quoted-`>` fix is superseded by this: a real regex\ntag matcher cannot separate "not yet closed" from "attribute value contains\na literal `>`" for every valid quoting and spacing HTML allows, and each\nsuch gap was the same failure shape -- a real block silently vanishing from\nthe scan, CI green as if the file had none.\n\nUsage:\n    python3 scripts/verify-block-registry.py --all\n    python3 scripts/verify-block-registry.py assets/diagram/example-x.html\n'
 
@@ -21,8 +22,7 @@ class Block:
     name: str | None
     line: int
 
-class _BlockScanner(HTMLParser):
-
+class _BlockScanner(TokenizerComments, HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.blocks: list[Block] = []

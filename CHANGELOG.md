@@ -2,6 +2,35 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [8.63.0] - 2026-12-09
+
+### Added（/write 多四條管段落和整篇的原則）
+- 寫新文章時，開頭附近用一句話講出整篇的主張，而且是別人可以反駁的說法；prompt 只給主題、沒給立場時寫短一點，並在文末註明。
+- prompt 有講讀者是誰時，只寫這位讀者還不知道的部分；沒講就不替使用者編一個讀者。
+- 兩個短句並排、看不出關係時，用「因為、雖然、所以」測：填得進就寫出來；填不進，潤稿時在修正說明點出這兩句，不代作者補關係。
+- 潤稿不搬段落：主張埋在後面、開頭在解釋題目、結尾在做總結，這些只在修正說明裡提醒。帶有作者自己的數字、失誤或立場的粗糙句子，只改違規的地方，不磨成通用的句子。
+- 四條的出處是 Addy Osmani 的〈Good writing, with or without an agent〉，記在 write 的 `NOTICE.md`。Codex 版同步。
+
+## [8.62.0] - 2026-12-09
+
+### Added（/draw 的圖解系統更新到 diagram-design 2.6.210，map 引擎更新到 archify 3.3.5）
+- 多四種圖：Git graph（分支、release、hotfix、backport）、Schedule network（工作先後、要徑、寬裕時間）、Packet structure（封包欄位照 bit 位置和長度畫）、Procedure chart（行政流程的交接、等待、檢查、歸檔）。每種各有參考文件、三個範例和檢查器。
+- 多三套現成配色：`blueprint`、`mono-print`、`graphite`，使用者點名或要那種樣子時才用。
+- 可以匯出向量 PDF（`scripts/diagram/export_pdf.py`），預設照 viewBox 裁切，也可以放進 A4、A3、Letter。它啟動 Chromium 的方式和 PNG 匯出一樣走預先寫好的 profile，不會觸發 Windows 登入失敗。
+- Mermaid 匯入多支援 `quadrantChart`。
+- map 的引擎 archify 從 v3.2.0 更新到 v3.3.5：可以用 `layout.mode: "auto"` 自動擺位、節點可帶說明、圖之間可以互相連結（`drilldowns`），`validate` 多了 `--with-layout`，Architecture 的連線計算快約 27%。上游的 story、PR 視覺化隨套件附上但 /draw 不走；`modules/code-analysis/`（16.5 MB）和俄文、泰文語系沒搬。
+- archify 從 v3.3.0 起授權由 MIT 改成 Apache-2.0，`LICENSE`、`NOTICE`、`LICENSE-MIT` 都附上，改過的地方記在 draw 的 `NOTICE.md`。
+- map 輸出的頁尾預設不放上游的 Feedback 和 Star 連結（`meta.feedback_links: false`）。
+
+### Changed
+- 上游 92 個 commit 的修正併進既有的參考文件、匯入匯出腳本和 26 支檢查器；本地改過的路徑、UTF-8 輸出和 Chromium 修補都保留，程式照舊不帶註解。
+- 上游的 `mcp_server.py` 和 `report_issue.py` 沒有搬進來，記在 draw 的 `NOTICE.md`。
+
+### Fixed
+- `verify-polar.py`、`verify-sequence-oauth.py` 和 `lint-skin.py` 還在找上游 repo 的路徑，在 draw 裡一直跑不過；改成從 draw 的目錄找，三支現在都通過。
+- map 從 8.60.0 起完全畫不出來：去註解時把 `template.html` 裡 16 個當插槽用的 HTML 註解一起刪了，`render` 一律報 `template missing ARCHIFY:SVG_SLOT sentinel`。插槽改成 `<meta data-archify>`，Codex 版同樣修好。
+- `template-seek.html` 的 `<title>`、`<desc>` id 改成和檔名一致，並列進 `lint-skin` 的 baseline。
+
 ## [8.61.2] - 2026-12-09
 
 ### Changed（照 prompt audit 清掉為舊模型寫的說明文字）

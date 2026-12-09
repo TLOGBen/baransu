@@ -196,6 +196,20 @@ export function registerLocale(locale, translations = undefined) {
   return report;
 }
 
+export function withScopedLocale(locale, fn) {
+  const key = documentKey(locale);
+  const hadPrevious = Boolean(locale) && DOCUMENT_CATALOGS.has(key);
+  const previous = hadPrevious ? DOCUMENT_CATALOGS.get(key) : undefined;
+  try {
+    return fn();
+  } finally {
+    if (locale) {
+      if (hadPrevious) DOCUMENT_CATALOGS.set(key, previous);
+      else DOCUMENT_CATALOGS.delete(key);
+    }
+  }
+}
+
 export function localeDiagnostics(diagramType, meta) {
   const locale = meta?.locale;
   if (!locale) return [];

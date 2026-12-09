@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlparse
 ROOT = Path(__file__).resolve().parent.parent.parent.parent
 STYLE_GUIDE = ROOT / "references/diagram/style-guide.md"
 ASSET_DIR = ROOT / "assets/diagram"
-BASELINE = ROOT / "scripts/lint-skin-baseline.txt"
+BASELINE = ROOT / "scripts/diagram/repo/lint-skin-baseline.txt"
 MOTION_TEMPLATE = ASSET_DIR / "template-motion.html"
 
 HEX_RE = re.compile(

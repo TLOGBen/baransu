@@ -10,9 +10,10 @@ import re
 import sys
 from typing import Sequence
 from urllib.parse import urlsplit
+from html_comments import TokenizerComments
 
 ROOT = Path(__file__).resolve().parent.parent.parent.parent
-ASSET_DIR = ROOT / "skills" / "diagram-design" / "assets"
+ASSET_DIR = ROOT / "assets" / "diagram"
 DEFAULT_PATHS = (
     ASSET_DIR / "example-polar.html",
     ASSET_DIR / "example-polar-dark.html",
@@ -210,8 +211,7 @@ def _presentation_property(attrs: dict[str, str], property_name: str) -> str:
         return style_value
     return attrs.get(property_name, "").strip().casefold()
 
-class PolarParser(HTMLParser):
-
+class PolarParser(TokenizerComments, HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.charts: list[Chart] = []

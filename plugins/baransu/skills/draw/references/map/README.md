@@ -1,4 +1,4 @@
-# Map lane — vendored from tt-a1i/archify (MIT, v3.1.0)
+# Map lane — vendored from tt-a1i/archify (Apache-2.0, v3.3.5)
 
 Interactive, validated diagrams from typed JSON: `architecture`, `workflow`, `sequence`, `dataflow`, `lifecycle`, `erd`, `class`, `tree`, `timeline`, `waterfall`. The output is one standalone HTML with inline SVG, light/dark themes, focus / route / reach / lens exploration, deep links, a presentation stage, and PNG / JPEG / WebP / SVG / WebM export. The runnable package lives in `scripts/map/` (CLI `bin/archify.mjs`, renderers, schemas, examples, template); these references are copies of its authoring docs with paths rewritten (see `../../NOTICE.md`). The package needs only Node ≥ 18. Its browser gate finds a browser only through `ARCHIFY_CHROME` (plus `ARCHIFY_CHROME_NO_SANDBOX=1` in a container); point it at Playwright's Chromium or a local Chrome before `finalize`, as SKILL.md § Lane: map shows. `ARCHIFY_UPDATE_CHECK_DISABLED=1` keeps `finalize` off the network.
 

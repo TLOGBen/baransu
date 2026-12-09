@@ -212,7 +212,7 @@ Rules: `references/lanes/diagram.md`.
 | `lookup.py --step diagram-seek-overlay` *(seek-overlay)* | static twin via `seek_split.py` |
 | `lookup.py --step diagram-check` | → `docs/self_check.txt` |
 | `lookup.py --step diagram-taste-gate` | → `docs/taste_gate.md` |
-| `lookup.py --step diagram-export` *(export)* | → `<slug>.svg` / `<slug>.png` |
+| `lookup.py --step diagram-export` *(export)* | → `<slug>.svg` / `<slug>.png` / `<slug>.pdf` |
 
 ## Lane: map
 

@@ -120,6 +120,7 @@ Diagram system (vendored diagram-design): types, tokens, primitives, layout, siz
 - `diagram-export-registry-procedure` — Procedure — § Procedure
 - `diagram-export-registry-edge-cases` — Edge cases — § Edge cases
 - `diagram-export-registry-what-never-does` — What this never does — § What this never does
+- `diagram-export-registry-procedure-chart-extension` — Procedure chart extension — § Procedure chart extension
 
 ### `references/diagram/export.md`
 
@@ -137,6 +138,7 @@ Diagram system (vendored diagram-design): types, tokens, primitives, layout, siz
 - `diagram-export-hitting-exact-pixel-size` — Hitting an exact pixel size — § Hitting an exact pixel size
 - `diagram-export-edge-cases` — Edge cases — § Edge cases
 - `diagram-export-what-command-never-does` — What this command never does — § What this command never does
+- `diagram-export-pdf-export-procedure` — PDF export procedure — § PDF export procedure
 
 ### `references/diagram/import-drawio.md`
 
@@ -223,6 +225,7 @@ Diagram system (vendored diagram-design): types, tokens, primitives, layout, siz
 - `brand-onboarding-multiple-clients-save-profile` — Multiple clients? Save a profile — § Multiple clients? Save a profile
 - `brand-onboarding-trust-confirmation` — Trust confirmation — § Trust confirmation
 - `brand-onboarding-final-step-user-verifies-output` — Final step — user verifies the output — § Final step — user verifies the output
+- `brand-onboarding-unattended-runs` — Unattended runs — § Unattended runs
 
 ### `references/diagram/output-spec.md`
 
@@ -403,6 +406,8 @@ Diagram system (vendored diagram-design): types, tokens, primitives, layout, siz
 - `brand-profiles-reset` — `reset` — § `reset`
 - `brand-profiles-delete` — `delete [slug]` — § `delete [slug]`
 - `brand-profiles-failure-recovery-cases` — Failure and recovery cases — § Failure and recovery cases
+- `brand-profiles-shipped-presets` — Shipped presets — § Shipped presets
+- `brand-profiles-make-own-preset` — Make your own preset — § Make your own preset
 
 ### `references/diagram/README.md`
 
@@ -1196,6 +1201,112 @@ Diagram system (vendored diagram-design): types, tokens, primitives, layout, siz
 - `type-unit-grid-anti-patterns` — Anti-patterns — § Anti-patterns
 - `type-unit-grid-examples` — Examples — § Examples
 
+### `references/diagram/type-git-graph.md`
+
+- `type-git-graph` — Git graph — § Git graph
+- `type-git-graph-1-inputs` — 1. Inputs — § 1. Inputs
+- `type-git-graph-2-layout-grammar` — 2. Layout grammar — § 2. Layout grammar
+- `type-git-graph-lanes` — Lanes — § Lanes
+- `type-git-graph-commits` — Commits — § Commits
+- `type-git-graph-connectors` — Connectors — § Connectors
+- `type-git-graph-tags` — Tags — § Tags
+- `type-git-graph-3-focal-color-rules` — 3. Focal and color rules — § 3. Focal and color rules
+- `type-git-graph-4-legend` — 4. Legend — § 4. Legend
+- `type-git-graph-5-reproducibility-checklist` — 5. Reproducibility checklist — § 5. Reproducibility checklist
+- `type-git-graph-6-what-verify-git-graph-py` — 6. What verify-git-graph.py requires — § 6. What `verify-git-graph.py` requires
+- `type-git-graph-7-anti-patterns` — 7. Anti-patterns — § 7. Anti-patterns
+- `type-git-graph-examples` — Examples — § Examples
+
+### `references/diagram/type-packet-structure.md`
+
+- `type-packet-structure` — Packet structure — § Packet structure
+- `type-packet-structure-layout-conventions` — Layout conventions — § Layout conventions
+- `type-packet-structure-machine-readable-contract` — Machine-readable contract — § Machine-readable contract
+- `type-packet-structure-complexity-budget` — Complexity budget — § Complexity budget
+- `type-packet-structure-worked-illustrative-schema` — Worked illustrative schema — § Worked illustrative schema
+- `type-packet-structure-anti-patterns` — Anti-patterns — § Anti-patterns
+- `type-packet-structure-examples` — Examples — § Examples
+
+### `references/diagram/type-procedure-chart.md`
+
+- `type-procedure-chart` — Procedure chart — § Procedure chart
+- `type-procedure-chart-layout-conventions` — Layout conventions — § Layout conventions
+- `type-procedure-chart-symbols-figure-11-4` — Symbols (Figure 11.4) — § Symbols (Figure 11.4)
+- `type-procedure-chart-machine-readable-contract` — Machine-readable contract — § Machine-readable contract
+- `type-procedure-chart-budget` — Budget — § Budget
+- `type-procedure-chart-anti-patterns` — Anti-patterns — § Anti-patterns
+- `type-procedure-chart-examples` — Examples — § Examples
+
+### `references/diagram/type-schedule-network.md`
+
+- `type-schedule-network` — Schedule network — § Schedule network
+- `type-schedule-network-input-calculation` — Input and calculation — § Input and calculation
+- `type-schedule-network-layout-grammar` — Layout grammar — § Layout grammar
+- `type-schedule-network-machine-readable-printed-bindings` — Machine-readable and printed bindings — § Machine-readable and printed bindings
+- `type-schedule-network-verification-boundary` — Verification boundary — § Verification boundary
+- `type-schedule-network-anti-patterns` — Anti-patterns — § Anti-patterns
+- `type-schedule-network-examples` — Examples — § Examples
+
+### `references/diagram/presets/blueprint.md`
+
+- `blueprint` — Style Guide — § Style Guide
+- `blueprint-tokens` — Tokens — § Tokens
+- `blueprint-semantic-roles` — Semantic roles — § Semantic roles
+- `blueprint-contrast-contract` — Contrast contract — § Contrast contract
+- `blueprint-inversion-rule-light-dark` — Inversion rule (light → dark) — § Inversion rule (light → dark)
+- `blueprint-series-palette-multi-series-chart-types` — Series palette (multi-series chart types only) — § Series palette (multi-series chart types only)
+- `blueprint-terminal-skin-opt-alternate` — Terminal skin (opt-in alternate) — § Terminal skin (opt-in alternate)
+- `blueprint-typography` — Typography — § Typography
+- `blueprint-font-stack` — Font stack — § Font stack
+- `blueprint-font-source` — Font source — § Font source
+- `blueprint-korean-labels` — Korean labels — § Korean labels
+- `blueprint-traditional-chinese-labels` — Traditional Chinese labels — § Traditional Chinese labels
+- `blueprint-cyrillic-labels` — Cyrillic labels — § Cyrillic labels
+- `blueprint-stroke-radius-spacing` — Stroke, radius, spacing — § Stroke, radius, spacing
+- `blueprint-node-type-treatment` — Node type → treatment — § Node type → treatment
+- `blueprint-customizing-skin` — Customizing the skin — § Customizing the skin
+- `blueprint-constraints-don-t-break-these` — Constraints (don't break these) — § Constraints (don't break these)
+
+### `references/diagram/presets/graphite.md`
+
+- `graphite` — Style Guide — § Style Guide
+- `graphite-tokens` — Tokens — § Tokens
+- `graphite-semantic-roles` — Semantic roles — § Semantic roles
+- `graphite-contrast-contract` — Contrast contract — § Contrast contract
+- `graphite-inversion-rule-light-dark` — Inversion rule (light → dark) — § Inversion rule (light → dark)
+- `graphite-series-palette-multi-series-chart-types` — Series palette (multi-series chart types only) — § Series palette (multi-series chart types only)
+- `graphite-terminal-skin-opt-alternate` — Terminal skin (opt-in alternate) — § Terminal skin (opt-in alternate)
+- `graphite-typography` — Typography — § Typography
+- `graphite-font-stack` — Font stack — § Font stack
+- `graphite-font-source` — Font source — § Font source
+- `graphite-korean-labels` — Korean labels — § Korean labels
+- `graphite-traditional-chinese-labels` — Traditional Chinese labels — § Traditional Chinese labels
+- `graphite-cyrillic-labels` — Cyrillic labels — § Cyrillic labels
+- `graphite-stroke-radius-spacing` — Stroke, radius, spacing — § Stroke, radius, spacing
+- `graphite-node-type-treatment` — Node type → treatment — § Node type → treatment
+- `graphite-customizing-skin` — Customizing the skin — § Customizing the skin
+- `graphite-constraints-don-t-break-these` — Constraints (don't break these) — § Constraints (don't break these)
+
+### `references/diagram/presets/mono-print.md`
+
+- `mono-print` — Style Guide — § Style Guide
+- `mono-print-tokens` — Tokens — § Tokens
+- `mono-print-semantic-roles` — Semantic roles — § Semantic roles
+- `mono-print-contrast-contract` — Contrast contract — § Contrast contract
+- `mono-print-inversion-rule-light-dark` — Inversion rule (light → dark) — § Inversion rule (light → dark)
+- `mono-print-series-palette-multi-series-chart-types` — Series palette (multi-series chart types only) — § Series palette (multi-series chart types only)
+- `mono-print-terminal-skin-opt-alternate` — Terminal skin (opt-in alternate) — § Terminal skin (opt-in alternate)
+- `mono-print-typography` — Typography — § Typography
+- `mono-print-font-stack` — Font stack — § Font stack
+- `mono-print-font-source` — Font source — § Font source
+- `mono-print-korean-labels` — Korean labels — § Korean labels
+- `mono-print-traditional-chinese-labels` — Traditional Chinese labels — § Traditional Chinese labels
+- `mono-print-cyrillic-labels` — Cyrillic labels — § Cyrillic labels
+- `mono-print-stroke-radius-spacing` — Stroke, radius, spacing — § Stroke, radius, spacing
+- `mono-print-node-type-treatment` — Node type → treatment — § Node type → treatment
+- `mono-print-customizing-skin` — Customizing the skin — § Customizing the skin
+- `mono-print-constraints-don-t-break-these` — Constraints (don't break these) — § Constraints (don't break these)
+
 ## map
 
 Map form (vendored archify): authoring, contracts, finalize and delivery, viewer runtime.
@@ -1297,14 +1408,16 @@ Map form (vendored archify): authoring, contracts, finalize and delivery, viewer
 - `map-delivery-last-good-live-preview` — Last-Good Live Preview — § Last-Good Live Preview
 - `map-perceptual-review` — Perceptual review — § Perceptual review
 - `map-delivery-handoff-receipt` — Handoff receipt — § Handoff receipt
+- `map-architecture-diagnosis-offer` — Architecture Diagnosis offer — § Architecture Diagnosis offer
+- `map-comparison-presentation-changes` — Comparison presentation changes — § Comparison presentation changes
 
 ### `references/map/README.md`
 
-- `map-readme` — Map lane — vendored from tt-a1i/archify (MIT, v3.1.0) — § Map lane — vendored from tt-a1i/archify (MIT, v3.1.0)
 - `map-readme-authoring-path` — Authoring path — § Authoring path
 - `map-readme-when-read-what` — When to read what — § When to read what
 - `map-readme-mermaid-in` — Mermaid in — § Mermaid in
 - `map-readme-everyday-subjects` — Everyday subjects — § Everyday subjects
+- `map-readme` — Map lane — vendored from tt-a1i/archify (Apache-2.0, v3.3.5) — § Map lane — vendored from tt-a1i/archify (Apache-2.0, v3.3.5)
 
 ### `references/map/repository-authoring.md`
 
@@ -1313,6 +1426,7 @@ Map form (vendored archify): authoring, contracts, finalize and delivery, viewer
 - `map-repo-authoring-author-from-evidence` — Author from evidence — § Author from evidence
 - `map-repo-authoring-repository-backed-authoring` — Repository-backed authoring — § Repository-backed authoring
 - `map-repo-authoring-evidence-by-diagram-type` — Evidence by diagram type — § Evidence by diagram type
+- `map-repo-authoring-check-reader-s-answer` — Check the reader's answer — § Check the reader's answer
 
 ### `references/map/schemas-README.md`
 

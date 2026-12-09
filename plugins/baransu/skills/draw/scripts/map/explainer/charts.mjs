@@ -1,4 +1,4 @@
-import { PeleError, detectType, register, render } from './vendor/pele/core.js';
+import { PeleError, detectType, parse, register, render } from './vendor/pele/core.js';
 import pie from './vendor/pele/diagrams/pie.js';
 import xychart from './vendor/pele/diagrams/xychart.js';
 import quadrantChart from './vendor/pele/diagrams/quadrantChart.js';
@@ -8,21 +8,34 @@ import venn from './vendor/pele/diagrams/venn.js';
 
 register(pie, xychart, quadrantChart, sankey, radar, venn);
 
-const NATIVE = { flowchart: 'workflow or architecture', sequence: 'sequence', class: 'class', er: 'erd', state: 'lifecycle', timeline: 'timeline', gantt: 'timeline or waterfall', mindmap: 'tree', treeview: 'tree' };
+const NATIVE = { flowchart: 'workflow or architecture', sequence: 'sequence', class: 'class', er: 'erd', state: 'lifecycle', timeline: 'timeline', gantt: 'timeline or waterfall', mindmap: 'tree', treeView: 'tree' };
 
-function pieLegend(text) {
+function pieInput(text) {
   if (!/^\s*pie\b/u.test(text)) return text;
-  const slice = /^(\s*)"((?:[^"\\]|\\.)*)"\s*:\s*(-?\d+(?:\.\d+)?)\s*$/gmu;
-  const total = [...text.matchAll(slice)].reduce((sum, match) => sum + Number(match[3]), 0);
-  if (!(total > 0)) return text;
-  return text.replace(/^(\s*pie)\s+showData\b/u, '$1').replace(slice, (_, indent, label, value) => { const share = Math.round(Number(value) / total * 100); return `${indent}"${label} · ${value}${/\p{Script=Han}/u.test(label) ? `（${share}%）` : ` (${share}%)`}" : ${value}`; });
+  return text.replace(/^(\s*pie)(\s+)showData\b/u, (_, pie, gap) => pie + ' showData' + gap.replace(/[^\r\n]/g, ''))
+    .replace(/^(\s*)"((?:[^"\\]|\\.)*)"\s*:\s*(-?\d+(?:\.\d+)?)\s*$/gmu, (matched, indent, label, value) => {
+      const breaks = matched.slice(indent.length + label.length + 2).replace(/[^\r\n]/g, '');
+      return `${indent}"${label}" : ${value}${breaks}`;
+    });
+}
+
+function pieLegend(model) {
+  const total = [...model.sections.values()].reduce((sum, value) => sum + value, 0);
+  if (!(total > 0)) return model;
+  model.showData = false;
+  model.sections = new Map([...model.sections].map(([label, value]) => {
+    const share = Math.round(value / total * 100);
+    return [`${label} · ${value}${/\p{Script=Han}/u.test(label) ? `（${share}%）` : ` (${share}%)`}`, value];
+  }));
+  return model;
 }
 
 export function compileExplainerChart(text) {
   const type = detectType(text);
   if (type && NATIVE[type]) return { error: `Mermaid ${type} is drawn with the native ${NATIVE[type]} shorthand, which Archify validates and lets readers explore.`, example: `@${NATIVE[type].split(' ')[0]} id=...` };
   try {
-    const result = render(pieLegend(text), { padding: 8, fontSize: 13, links: false, images: false, config: { xyChart: { width: 480, height: 260, showDataLabel: true }, quadrantChart: { chartWidth: 400, chartHeight: 400 } } });
+    const input = type === 'pie' ? pieLegend(parse(pieInput(text))) : text;
+    const result = render(input, { padding: 8, fontSize: 13, links: false, images: false, config: { xyChart: { width: 480, height: 260, showDataLabel: true }, quadrantChart: { chartWidth: 400, chartHeight: 400 } } });
     const svg = result.svg.replace(/<g transform="translate\(([\d.-]+),([\d.-]+)\) rotate\(-90\)"><text x="0" y="[\d.-]+" text-anchor="middle">([^<]*\p{Script=Han}[^<]*)<\/text><\/g>/gu, (_, x, y, label) => `<text x="${x}" y="${y}" text-anchor="middle" writing-mode="vertical-rl">${label}</text>`);
     return { svg, width: result.width, height: result.height, type: result.type };
   } catch (error) {
@@ -32,32 +45,195 @@ export function compileExplainerChart(text) {
   }
 }
 
-export function chartFromData(bytes, filePath, { kind, x, y, unit }) {
+function csvRecords(text) {
+  const records = [];
+  let fields = [], field = '', state = 'plain', line = 1, startLine = 1, quoteLine = 1;
+  let hasRecord = false;
+  const error = message => ({ error: `CSV line ${line}, field ${fields.length + 1}: ${message}` });
+  const endField = () => {
+    fields.push(field);
+    field = '';
+    state = 'plain';
+  };
+  const endRecord = () => {
+    if (hasRecord || fields.length || field.trim()) {
+      endField();
+      records.push({ fields, line: startLine });
+    }
+    fields = [];
+    field = '';
+    state = 'plain';
+    hasRecord = false;
+  };
+  for (let index = 0; index < text.length; index++) {
+    const character = text[index];
+    if (state === 'quoted') {
+      if (character === '"') {
+        if (text[index + 1] === '"') { field += '"'; index++; }
+        else state = 'closed';
+      } else if (character === '\r' || character === '\n') {
+        field += '\n';
+        if (character === '\r' && text[index + 1] === '\n') index++;
+        line++;
+      } else field += character;
+      continue;
+    }
+    if (character === ',') { endField(); hasRecord = true; continue; }
+    if (character === '\r' || character === '\n') {
+      endRecord();
+      if (character === '\r' && text[index + 1] === '\n') index++;
+      line++;
+      startLine = line;
+      continue;
+    }
+    if (state === 'closed') {
+      if (/\s/u.test(character)) continue;
+      return error('Unexpected text after a closing quote. End the field with a comma or newline; double a literal quote inside the quoted field.');
+    }
+    if (character === '"') {
+      if (field.trim()) return error('A quote must start a quoted field. Quote the whole field and write each literal quote as "".');
+      field = '';
+      state = 'quoted';
+      quoteLine = line;
+      hasRecord = true;
+    } else field += character;
+  }
+  if (state === 'quoted') return error(`The quoted field opened on line ${quoteLine} is not closed. Add its closing quote; escape literal quotes as "".`);
+  endRecord();
+  return { records };
+}
+
+const DATA_LABEL_ENTITIES = {
+  '&': '&amp;', '"': '&quot;', '\\': '&bsol;', '<': '&lt;', '>': '&gt;',
+  '#': '&num;', '%': '&percnt;', ':': '&colon;', '¶': '&para;',
+};
+
+function dataLabel(value, subject) {
+  if (value === null || value === undefined || !['string', 'number', 'boolean'].includes(typeof value)
+      || (typeof value === 'number' && !Number.isFinite(value))) {
+    return { error: `${subject} must be text, a finite number or a boolean. Supply an explicit category label.` };
+  }
+  let text = String(value).replace(/\r\n?/gu, '\n');
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029\ud800-\udfff]/u.test(text)) {
+    return { error: `${subject} contains a control character, Unicode line/paragraph separator or unpaired surrogate that the chart renderer cannot preserve. Use valid display text and LF line breaks.` };
+  }
+  text = text.split('\n').map(line => line.replace(/[ \t]+/gu, ' ').trim()).join('\n').trim();
+  if (!text) return { error: `${subject} is empty. Supply a nonblank category label.` };
+  return { text: `"${text.replace(/[&"\\<>#%:¶]/gu, character => DATA_LABEL_ENTITIES[character])}"` };
+}
+
+function jsonRowNumberTokens(text) {
+  const rows = [];
+  let depth = 0, numbers, key;
+  const tokens = /"[^"\\]*(?:\\.[^"\\]*)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null|[[\]{},:]/gu;
+  for (const [token] of text.matchAll(tokens)) {
+    if (depth === 2 && key !== undefined) {
+      if (token === ':') continue;
+      if (/^[-\d]/u.test(token)) numbers.set(key, token);
+      else numbers.delete(key);
+      key = undefined;
+    } else if (depth === 2 && token[0] === '"') {
+      key = JSON.parse(token);
+    }
+    if (depth === 1 && token === '{') {
+      numbers = new Map();
+      rows.push(numbers);
+    }
+    if (token === '{' || token === '[') depth++;
+    if (token === '}' || token === ']') depth--;
+  }
+  return rows;
+}
+
+function losesPlotPrecision(rawLexeme, parsedNumber) {
+  if (!Number.isFinite(parsedNumber)) return false;
+  const decimal = rawLexeme.trim().replace(/,/gu, '');
+  const parts = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/u.exec(decimal);
+  if (!parts) return false;
+  const [, sign, intDigits, fraction = '', exponent = '0'] = parts;
+  const digits = (intDigits + fraction).replace(/^0+/u, '');
+  if (!digits) return false;
+  if (parsedNumber === 0) return true;
+  let end = digits.length;
+  while (digits[end - 1] === '0') end--;
+  const zeros = Number(exponent) - fraction.length + (digits.length - end);
+  if (zeros < 0) return false;
+  if (zeros > 310) return true;
+  const exact = (sign === '-' ? -1n : 1n) * BigInt(digits.slice(0, end) + '0'.repeat(zeros));
+  return exact !== BigInt(parsedNumber);
+}
+
+export function chartFromData(bytes, filePath, { kind, x, y, unit }, { quality } = {}) {
   let rows;
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/u, '');
-  if (/\.json$/iu.test(filePath)) {
+  const isJson = /\.json$/iu.test(filePath);
+  if (isJson) {
     try { rows = JSON.parse(text); } catch { return { error: 'The data file is not valid JSON.' }; }
     if (!Array.isArray(rows) || !rows.every(row => row && typeof row === 'object' && !Array.isArray(row))) return { error: 'JSON chart data must be an array of objects.' };
   } else {
-    const cells = line => { const out = []; let cell = '', quoted = false; for (let i = 0; i < line.length; i++) { const c = line[i]; if (quoted) { if (c === '"' && line[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = false; else cell += c; } else if (c === '"') quoted = true; else if (c === ',') { out.push(cell.trim()); cell = ''; } else cell += c; } out.push(cell.trim()); return out; };
-    const lines = text.split(/\r?\n/u).filter(line => line.trim());
-    if (lines.length < 2) return { error: 'CSV chart data needs a header row and at least one data row.' };
-    const header = cells(lines[0]);
-    rows = lines.slice(1).map(line => Object.fromEntries(cells(line).map((value, i) => [header[i], value])));
+    const parsed = csvRecords(text);
+    if (parsed.error) return parsed;
+    const [heading, ...records] = parsed.records;
+    if (!heading || !records.length) return { error: 'CSV chart data needs a header row and at least one data row.' };
+    const header = heading.fields.map(name => name.trim());
+    const duplicate = [x, ...y].find(column => header.filter(name => name === column).length > 1);
+    if (duplicate !== undefined) return { error: `CSV header repeats selected column ${JSON.stringify(duplicate)}. Give the selected columns distinct names.` };
+    const uneven = records.find(record => record.fields.length !== header.length);
+    if (uneven) return { error: `CSV line ${uneven.line} has ${uneven.fields.length} fields; the header has ${header.length}. Supply one field per column, quoting commas and line breaks inside a field.` };
+    rows = records.map(record => Object.fromEntries(record.fields.map((value, index) => [header[index], value])));
   }
   const columns = new Set(rows.flatMap(row => Object.keys(row)));
   const missing = [x, ...y].find(column => !columns.has(column));
   if (missing) return { error: `The data file has no column "${missing}". Columns: ${[...columns].join(', ')}.` };
   if (rows.length > (kind === 'pie' ? 12 : 60)) return { error: `A ${kind} chart takes at most ${kind === 'pie' ? 12 : 60} rows; this file has ${rows.length}.` };
-  const quote = value => `"${String(value).replace(/["\\]/gu, '')}"`;
+  const numberTokens = isJson && quality === 'showcase' ? jsonRowNumberTokens(text) : null;
   const blank = value => value === undefined || value === null || String(value).trim() === '';
   const numbers = column => rows.map(row => blank(row[column]) ? NaN : Number(String(row[column]).replace(/,/gu, '')));
   for (const column of y) {
-    const bad = numbers(column).findIndex(value => !Number.isFinite(value));
+    const values = numbers(column);
+    if (quality === 'showcase') {
+      const ambiguous = rows.findIndex(row => {
+        const value = row[column];
+        if (blank(value) || typeof value === 'number') return false;
+        return typeof value !== 'string'
+          || (value.includes(',') && !/^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?(?:[eE][+-]?\d+)?$/u.test(value.trim()));
+      });
+      if (ambiguous >= 0) return {
+        error: `Column "${column}" in data row ${ambiguous + 1} needs a single numeric value with unambiguous decimal and grouping separators.`,
+        fix: 'Confirm the recorded number in the source and write it as a decimal scalar.',
+      };
+      const lexemes = rows.map((row, index) => typeof row[column] === 'string' ? row[column] : numberTokens?.[index].get(column));
+      const imprecise = lexemes.findIndex((value, index) => value !== undefined && losesPlotPrecision(value, values[index]));
+      if (imprecise >= 0) return {
+        error: `Column "${column}" in data row ${imprecise + 1} loses numeric precision when converted for plotting: ${lexemes[imprecise]}.`,
+        fix: 'Rescale the column into an exact unit (such as thousands, millions, or basis points) and name that unit in the chart.',
+      };
+    }
+    const bad = values.findIndex(value => !Number.isFinite(value));
     if (bad < 0) continue;
     if (blank(rows[bad][column])) return { error: `Column "${column}" is empty in data row ${bad + 1}. A blank is missing data, not zero: fill in the value, or leave the row out and say so in the caption.` };
     return { error: `Column "${column}" has a non-numeric value in data row ${bad + 1}: ${rows[bad][column]}.` };
   }
-  if (kind === 'pie') { const values = numbers(y[0]); return { text: `pie\n${rows.map((row, i) => `  ${quote(row[x])} : ${values[i]}`).join('\n')}` }; }
-  return { text: `xychart-beta\n  x-axis [${rows.map(row => quote(row[x])).join(', ')}]\n${unit ? `  y-axis ${quote(unit)}\n` : ''}${y.map(column => `  ${kind} ${quote(column)} [${numbers(column).join(', ')}]`).join('\n')}` };
+  const labels = rows.map((row, index) => dataLabel(row[x], `Label column ${JSON.stringify(x)}, data row ${index + 1}`));
+  const invalidLabel = labels.find(label => label.error);
+  if (invalidLabel) return invalidLabel;
+  if (kind === 'pie' && quality === 'showcase') {
+    const firstRows = new Map();
+    for (const [index, { text }] of labels.entries()) {
+      const row = index + 1;
+      const firstRow = firstRows.get(text);
+      if (firstRow !== undefined) return {
+        error: `Data rows ${firstRow} and ${row} have the same pie label after display normalization.`,
+        fix: 'Confirm the intended categories, then distinguish their labels or supply one verified total for that category.',
+      };
+      firstRows.set(text, row);
+    }
+  }
+  if (kind === 'pie') { const values = numbers(y[0]); return { text: `pie\n${labels.map((label, index) => `  ${label.text} : ${values[index]}`).join('\n')}` }; }
+  const series = y.map(column => dataLabel(column, `Series column ${JSON.stringify(column)}`));
+  const invalidSeries = series.find(label => label.error);
+  if (invalidSeries) return invalidSeries;
+  const axis = unit ? dataLabel(unit, 'Chart unit') : null;
+  if (axis?.error) return axis;
+  return { text: `xychart-beta\n  x-axis [${labels.map(label => label.text).join(', ')}]\n${axis ? `  y-axis ${axis.text}\n` : ''}${y.map((column, index) => `  ${kind} ${series[index].text} [${numbers(column).join(', ')}]`).join('\n')}` };
 }

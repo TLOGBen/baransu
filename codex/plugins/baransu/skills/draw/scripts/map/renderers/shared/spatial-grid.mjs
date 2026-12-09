@@ -4,7 +4,6 @@ export function createSpatialGrid(cellSize, { maxCells = DEFAULT_MAX_CELLS } = {
   const buckets = new Map();
   const items = [];
   const overflow = [];
-  const keyOf = (x, y) => x + ':' + y;
   const rangeOf = (box) => ({
     x0: Math.floor(box.minX / cellSize), x1: Math.floor(box.maxX / cellSize),
     y0: Math.floor(box.minY / cellSize), y1: Math.floor(box.maxY / cellSize),
@@ -21,11 +20,13 @@ export function createSpatialGrid(cellSize, { maxCells = DEFAULT_MAX_CELLS } = {
         overflow.push(item);
         return;
       }
+      if (range.y0 > range.y1) return;
       for (let x = range.x0; x <= range.x1; x += 1) {
+        let column = buckets.get(x);
+        if (!column) { column = new Map(); buckets.set(x, column); }
         for (let y = range.y0; y <= range.y1; y += 1) {
-          const key = keyOf(x, y);
-          let bucket = buckets.get(key);
-          if (!bucket) { bucket = []; buckets.set(key, bucket); }
+          let bucket = column.get(y);
+          if (!bucket) { bucket = []; column.set(y, bucket); }
           bucket.push(item);
         }
       }
@@ -36,8 +37,10 @@ export function createSpatialGrid(cellSize, { maxCells = DEFAULT_MAX_CELLS } = {
       const seen = new Set();
       const found = [];
       for (let x = range.x0; x <= range.x1; x += 1) {
+        const column = buckets.get(x);
+        if (!column) continue;
         for (let y = range.y0; y <= range.y1; y += 1) {
-          const bucket = buckets.get(keyOf(x, y));
+          const bucket = column.get(y);
           if (!bucket) continue;
           for (const item of bucket) {
             if (seen.has(item)) continue;

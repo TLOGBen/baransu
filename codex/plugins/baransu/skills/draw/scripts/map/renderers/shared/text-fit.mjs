@@ -20,6 +20,32 @@ export function availableNodeTextWidth(width) {
   return width - nodeTextFit.horizontalPadding;
 }
 
+const ZERO_WIDTH_OR_MARK_RE = /[\u200B-\u200F\u2060\uFE00-\uFE0F\uFEFF]|\p{Mark}/u;
+const NARROW_ASCII_RE = /[ \t:.,;!'|()[\]{}\-/·]/u;
+
+export function minimumRenderedTextWidth(text, fontSize, { tabularDigits = false } = {}) {
+  let em = 0;
+  for (const ch of String(text ?? '')) {
+    if (ZERO_WIDTH_OR_MARK_RE.test(ch)) continue;
+    if (NARROW_ASCII_RE.test(ch)) em += 0.24;
+    else if (textUnits(ch) === 2) em += 0.94;
+    else if (ch >= '0' && ch <= '9') em += tabularDigits ? 0.52 : 0.48;
+    else if (ch >= 'A' && ch <= 'Z') em += 0.54;
+    else em += 0.44;
+  }
+  return em * fontSize;
+}
+
+export function conservativeHeaderTextWidth(text, fontSize, { bold = false } = {}) {
+  let em = 0;
+  const weight = bold ? 1.04 : 1;
+  for (const ch of String(text ?? '')) {
+    if (ZERO_WIDTH_OR_MARK_RE.test(ch)) continue;
+    em += textUnits(ch) === 2 ? 1.02 : 0.6 * weight;
+  }
+  return em * fontSize;
+}
+
 export function nodeLabelLayout({ width, height, rows, side = 'left', brand = false, source = false, step = '' }) {
   const result = { x: width / 2, ys: rows.map(row => row.y), sigilY: SEMANTIC_SIGIL_INSET, sigilSize: SEMANTIC_SIGIL_SIZE };
   const labelWidth = minimumNodeTextWidth(rows[0].text, rows[0].font);

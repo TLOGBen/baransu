@@ -8,6 +8,8 @@ import sys
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
+from css_property_scan import escaped_property_findings
+from html_comments import TokenizerComments
 
 DESCRIPTION = 'Verify the Architecture containment HTML contract using only the stdlib.\n\nChecks unique IDs, resolving parents, no cycles, geometric containment,\ninnermost-scope parents (only the outermost scope may omit data-parent),\n<rect> bounds, admin-band vs traffic-box shapes with supported literal\nstroke-dasharray declarations resolved by priority (unresolved computed values\nare findings), PaaS placement, endpoint targets, declared peerings, sibling axes\n(nested children perpendicular to their parent\'s), and the 4px grid. Geometry\nis read from raw x/y/width/height, so a transform, moving inline CSS, nested\n<svg> viewport, matching <style> rule, or geometry animation on a checked\nelement or its ancestors is a finding. External stylesheets and script are not\nevaluated. Files without data-grammar="architecture-containment" are skipped.\nThis verifies authored declarations, not whether they describe an external\nsystem.\n\nUsage: python3 scripts/verify-architecture-containment.py [--all | FILE ...]\nNo arguments and --all check every shipped architecture-containment example.\nExit: 0 clean, 1 contract findings, 2 unreadable input/usage.\n'
 
@@ -45,8 +47,7 @@ class Node:
             yield parent
             parent = parent.parent
 
-class Scanner(HTMLParser):
-
+class Scanner(TokenizerComments, HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.root = Node("document", {}, 1)
@@ -534,6 +535,8 @@ def check_source(path: Path, source: str) -> list[str]:
              if node.tag == "svg" and node.attrs.get("data-grammar") == GRAMMAR]
     if not roots:
         return []
+
+    findings.extend(f"{path.name}: {finding}" for finding in escaped_property_findings(source))
 
     def fail(node: Node, message: str) -> None:
         findings.append(f"{path.name}:{node.line}: {message}")

@@ -1042,6 +1042,19 @@
    "heading": "What this never does"
   },
   {
+   "id": "diagram-export-registry-procedure-chart-extension",
+   "title": "Procedure chart extension",
+   "area": "diagram",
+   "keywords": [
+    "chart",
+    "export-registry",
+    "extension",
+    "procedure"
+   ],
+   "file": "references/diagram/export-registry.md",
+   "heading": "Procedure chart extension"
+  },
+  {
    "id": "diagram-export",
    "title": "Export to PNG / SVG",
    "area": "diagram",
@@ -1215,6 +1228,18 @@
    ],
    "file": "references/diagram/export.md",
    "heading": "What this command never does"
+  },
+  {
+   "id": "diagram-export-pdf-export-procedure",
+   "title": "PDF export procedure",
+   "area": "diagram",
+   "keywords": [
+    "export",
+    "pdf",
+    "procedure"
+   ],
+   "file": "references/diagram/export.md",
+   "heading": "PDF export procedure"
   },
   {
    "id": "import-drawio",
@@ -2128,6 +2153,18 @@
    ],
    "file": "references/diagram/onboarding.md",
    "heading": "Final step — user verifies the output"
+  },
+  {
+   "id": "brand-onboarding-unattended-runs",
+   "title": "Unattended runs",
+   "area": "diagram",
+   "keywords": [
+    "onboarding",
+    "runs",
+    "unattended"
+   ],
+   "file": "references/diagram/onboarding.md",
+   "heading": "Unattended runs"
   },
   {
    "id": "output",
@@ -4005,6 +4042,31 @@
    ],
    "file": "references/diagram/profiles.md",
    "heading": "Failure and recovery cases"
+  },
+  {
+   "id": "brand-profiles-shipped-presets",
+   "title": "Shipped presets",
+   "area": "diagram",
+   "keywords": [
+    "presets",
+    "profiles",
+    "shipped"
+   ],
+   "file": "references/diagram/profiles.md",
+   "heading": "Shipped presets"
+  },
+  {
+   "id": "brand-profiles-make-own-preset",
+   "title": "Make your own preset",
+   "area": "diagram",
+   "keywords": [
+    "make",
+    "own",
+    "preset",
+    "profiles"
+   ],
+   "file": "references/diagram/profiles.md",
+   "heading": "Make your own preset"
   },
   {
    "id": "diagram-readme",
@@ -11617,7 +11679,9 @@
     "brand-marks"
    ],
    "file": "references/map/brand-marks.md",
-   "heading": "Agent decision path"
+   "heading": "Agent decision path",
+   "whole": true,
+   "whole_reason": "one decision path with its catalog table and no sub-headings; a split would separate the rules from the names they choose between"
   },
   {
    "id": "map-delivery",
@@ -11937,20 +12001,30 @@
    "heading": "Handoff receipt"
   },
   {
-   "id": "map-readme",
-   "title": "Map lane — vendored from tt-a1i/archify (MIT, v3.1.0)",
+   "id": "map-architecture-diagnosis-offer",
+   "title": "Architecture Diagnosis offer",
    "area": "map",
    "keywords": [
-    "map",
-    "lane",
-    "vendored",
-    "tt-a1i",
-    "archify",
-    "mit",
-    "readme"
+    "architecture",
+    "delivery-contract",
+    "diagnosis",
+    "offer"
    ],
-   "file": "references/map/README.md",
-   "heading": "Map lane — vendored from tt-a1i/archify (MIT, v3.1.0)"
+   "file": "references/map/delivery-contract.md",
+   "heading": "Architecture Diagnosis offer"
+  },
+  {
+   "id": "map-comparison-presentation-changes",
+   "title": "Comparison presentation changes",
+   "area": "map",
+   "keywords": [
+    "changes",
+    "comparison",
+    "delivery-contract",
+    "presentation"
+   ],
+   "file": "references/map/delivery-contract.md",
+   "heading": "Comparison presentation changes"
   },
   {
    "id": "map-readme-authoring-path",
@@ -11999,6 +12073,32 @@
    ],
    "file": "references/map/README.md",
    "heading": "Everyday subjects"
+  },
+  {
+   "id": "map-readme",
+   "title": "Map lane — vendored from tt-a1i/archify (Apache-2.0, v3.3.5)",
+   "area": "map",
+   "keywords": [
+    "0",
+    "2",
+    "3",
+    "5",
+    "README",
+    "a1i",
+    "apache",
+    "archify",
+    "from",
+    "lane",
+    "map",
+    "mit",
+    "readme",
+    "tt",
+    "tt-a1i",
+    "v3",
+    "vendored"
+   ],
+   "file": "references/map/README.md",
+   "heading": "Map lane — vendored from tt-a1i/archify (Apache-2.0, v3.3.5)"
   },
   {
    "id": "map-repo-authoring-explore-on-demand",
@@ -12064,6 +12164,20 @@
    ],
    "file": "references/map/repository-authoring.md",
    "heading": "Evidence by diagram type"
+  },
+  {
+   "id": "map-repo-authoring-check-reader-s-answer",
+   "title": "Check the reader's answer",
+   "area": "map",
+   "keywords": [
+    "answer",
+    "check",
+    "reader",
+    "repository-authoring",
+    "s"
+   ],
+   "file": "references/map/repository-authoring.md",
+   "heading": "Check the reader's answer"
   },
   {
    "id": "map-schemas",
@@ -26637,6 +26751,1075 @@
    ],
    "file": "scripts/anatomy/references/print.md",
    "heading": "Longer detailed sheets"
+  },
+  {
+   "id": "type-git-graph",
+   "title": "Git graph",
+   "area": "diagram",
+   "keywords": [
+    "git",
+    "graph",
+    "type-git-graph"
+   ],
+   "file": "references/diagram/type-git-graph.md",
+   "heading": "Git graph",
+   "overview": true
+  },
+  {
+   "id": "type-git-graph-1-inputs",
+   "title": "1. Inputs",
+   "area": "diagram",
+   "keywords": [
+    "1",
+    "inputs",
+    "type-git-graph"
+   ],
+   "file": "references/diagram/type-git-graph.md",
+   "heading": "1. Inputs"
+  },
+  {
+   "id": "type-git-graph-2-layout-grammar",
+   "title": "2. Layout grammar",
+   "area": "diagram",
+   "keywords": [
+    "2",
+    "grammar",
+    "layout",
+    "type-git-graph"
+   ],
+   "file": "references/diagram/type-git-graph.md",
+   "heading": "2. Layout grammar"
+  },
+  {
+   "id": "type-git-graph-lanes",
+   "title": "Lanes",
+   "area": "diagram",
+   "keywords": [
+    "lanes",
+    "type-git-graph"
+   ],
+   "file": "references/diagram/type-git-graph.md",
+   "heading": "Lanes"
+  },
+  {
+   "id": "type-git-graph-commits",
+   "title": "Commits",
+   "area": "diagram",
+   "keywords": [
+    "commits",
+    "type-git-graph"
+   ],
+   "file": "references/diagram/type-git-graph.md",
+   "heading": "Commits"
+  },
+  {
+   "id": "type-git-graph-connectors",
+   "title": "Connectors",
+   "area": "diagram",
+   "keywords": [
+    "connectors",
+    "type-git-graph"
+   ],
+   "file": "references/diagram/type-git-graph.md",
+   "heading": "Connectors"
+  },
+  {
+   "id": "type-git-graph-tags",
+   "title": "Tags",
+   "area": "diagram",
+   "keywords": [
+    "tags",
+    "type-git-graph"
+   ],
+   "file": "references/diagram/type-git-graph.md",
+   "heading": "Tags"
+  },
+  {
+   "id": "type-git-graph-3-focal-color-rules",
+   "title": "3. Focal and color rules",
+   "area": "diagram",
+   "keywords": [
+    "3",
+    "color",
+    "focal",
+    "rules",
+    "type-git-graph"
+   ],
+   "file": "references/diagram/type-git-graph.md",
+   "heading": "3. Focal and color rules"
+  },
+  {
+   "id": "type-git-graph-4-legend",
+   "title": "4. Legend",
+   "area": "diagram",
+   "keywords": [
+    "4",
+    "legend",
+    "type-git-graph"
+   ],
+   "file": "references/diagram/type-git-graph.md",
+   "heading": "4. Legend"
+  },
+  {
+   "id": "type-git-graph-5-reproducibility-checklist",
+   "title": "5. Reproducibility checklist",
+   "area": "diagram",
+   "keywords": [
+    "5",
+    "checklist",
+    "reproducibility",
+    "type-git-graph"
+   ],
+   "file": "references/diagram/type-git-graph.md",
+   "heading": "5. Reproducibility checklist"
+  },
+  {
+   "id": "type-git-graph-6-what-verify-git-graph-py",
+   "title": "6. What verify-git-graph.py requires",
+   "area": "diagram",
+   "keywords": [
+    "6",
+    "git",
+    "graph",
+    "py",
+    "requires",
+    "type-git-graph",
+    "verify",
+    "what"
+   ],
+   "file": "references/diagram/type-git-graph.md",
+   "heading": "6. What `verify-git-graph.py` requires"
+  },
+  {
+   "id": "type-git-graph-7-anti-patterns",
+   "title": "7. Anti-patterns",
+   "area": "diagram",
+   "keywords": [
+    "7",
+    "anti",
+    "patterns",
+    "type-git-graph"
+   ],
+   "file": "references/diagram/type-git-graph.md",
+   "heading": "7. Anti-patterns"
+  },
+  {
+   "id": "type-git-graph-examples",
+   "title": "Examples",
+   "area": "diagram",
+   "keywords": [
+    "examples",
+    "type-git-graph"
+   ],
+   "file": "references/diagram/type-git-graph.md",
+   "heading": "Examples"
+  },
+  {
+   "id": "type-packet-structure",
+   "title": "Packet structure",
+   "area": "diagram",
+   "keywords": [
+    "packet",
+    "structure",
+    "type-packet-structure"
+   ],
+   "file": "references/diagram/type-packet-structure.md",
+   "heading": "Packet structure"
+  },
+  {
+   "id": "type-packet-structure-layout-conventions",
+   "title": "Layout conventions",
+   "area": "diagram",
+   "keywords": [
+    "conventions",
+    "layout",
+    "type-packet-structure"
+   ],
+   "file": "references/diagram/type-packet-structure.md",
+   "heading": "Layout conventions"
+  },
+  {
+   "id": "type-packet-structure-machine-readable-contract",
+   "title": "Machine-readable contract",
+   "area": "diagram",
+   "keywords": [
+    "contract",
+    "machine",
+    "readable",
+    "type-packet-structure"
+   ],
+   "file": "references/diagram/type-packet-structure.md",
+   "heading": "Machine-readable contract"
+  },
+  {
+   "id": "type-packet-structure-complexity-budget",
+   "title": "Complexity budget",
+   "area": "diagram",
+   "keywords": [
+    "budget",
+    "complexity",
+    "type-packet-structure"
+   ],
+   "file": "references/diagram/type-packet-structure.md",
+   "heading": "Complexity budget"
+  },
+  {
+   "id": "type-packet-structure-worked-illustrative-schema",
+   "title": "Worked illustrative schema",
+   "area": "diagram",
+   "keywords": [
+    "illustrative",
+    "schema",
+    "type-packet-structure",
+    "worked"
+   ],
+   "file": "references/diagram/type-packet-structure.md",
+   "heading": "Worked illustrative schema"
+  },
+  {
+   "id": "type-packet-structure-anti-patterns",
+   "title": "Anti-patterns",
+   "area": "diagram",
+   "keywords": [
+    "anti",
+    "patterns",
+    "type-packet-structure"
+   ],
+   "file": "references/diagram/type-packet-structure.md",
+   "heading": "Anti-patterns"
+  },
+  {
+   "id": "type-packet-structure-examples",
+   "title": "Examples",
+   "area": "diagram",
+   "keywords": [
+    "examples",
+    "type-packet-structure"
+   ],
+   "file": "references/diagram/type-packet-structure.md",
+   "heading": "Examples"
+  },
+  {
+   "id": "type-procedure-chart",
+   "title": "Procedure chart",
+   "area": "diagram",
+   "keywords": [
+    "chart",
+    "procedure",
+    "type-procedure-chart"
+   ],
+   "file": "references/diagram/type-procedure-chart.md",
+   "heading": "Procedure chart"
+  },
+  {
+   "id": "type-procedure-chart-layout-conventions",
+   "title": "Layout conventions",
+   "area": "diagram",
+   "keywords": [
+    "conventions",
+    "layout",
+    "type-procedure-chart"
+   ],
+   "file": "references/diagram/type-procedure-chart.md",
+   "heading": "Layout conventions"
+  },
+  {
+   "id": "type-procedure-chart-symbols-figure-11-4",
+   "title": "Symbols (Figure 11.4)",
+   "area": "diagram",
+   "keywords": [
+    "11",
+    "4",
+    "figure",
+    "symbols",
+    "type-procedure-chart"
+   ],
+   "file": "references/diagram/type-procedure-chart.md",
+   "heading": "Symbols (Figure 11.4)"
+  },
+  {
+   "id": "type-procedure-chart-machine-readable-contract",
+   "title": "Machine-readable contract",
+   "area": "diagram",
+   "keywords": [
+    "contract",
+    "machine",
+    "readable",
+    "type-procedure-chart"
+   ],
+   "file": "references/diagram/type-procedure-chart.md",
+   "heading": "Machine-readable contract"
+  },
+  {
+   "id": "type-procedure-chart-budget",
+   "title": "Budget",
+   "area": "diagram",
+   "keywords": [
+    "budget",
+    "type-procedure-chart"
+   ],
+   "file": "references/diagram/type-procedure-chart.md",
+   "heading": "Budget"
+  },
+  {
+   "id": "type-procedure-chart-anti-patterns",
+   "title": "Anti-patterns",
+   "area": "diagram",
+   "keywords": [
+    "anti",
+    "patterns",
+    "type-procedure-chart"
+   ],
+   "file": "references/diagram/type-procedure-chart.md",
+   "heading": "Anti-patterns"
+  },
+  {
+   "id": "type-procedure-chart-examples",
+   "title": "Examples",
+   "area": "diagram",
+   "keywords": [
+    "examples",
+    "type-procedure-chart"
+   ],
+   "file": "references/diagram/type-procedure-chart.md",
+   "heading": "Examples"
+  },
+  {
+   "id": "type-schedule-network",
+   "title": "Schedule network",
+   "area": "diagram",
+   "keywords": [
+    "network",
+    "schedule",
+    "type-schedule-network"
+   ],
+   "file": "references/diagram/type-schedule-network.md",
+   "heading": "Schedule network",
+   "overview": true
+  },
+  {
+   "id": "type-schedule-network-input-calculation",
+   "title": "Input and calculation",
+   "area": "diagram",
+   "keywords": [
+    "calculation",
+    "input",
+    "type-schedule-network"
+   ],
+   "file": "references/diagram/type-schedule-network.md",
+   "heading": "Input and calculation"
+  },
+  {
+   "id": "type-schedule-network-layout-grammar",
+   "title": "Layout grammar",
+   "area": "diagram",
+   "keywords": [
+    "grammar",
+    "layout",
+    "type-schedule-network"
+   ],
+   "file": "references/diagram/type-schedule-network.md",
+   "heading": "Layout grammar"
+  },
+  {
+   "id": "type-schedule-network-machine-readable-printed-bindings",
+   "title": "Machine-readable and printed bindings",
+   "area": "diagram",
+   "keywords": [
+    "bindings",
+    "machine",
+    "printed",
+    "readable",
+    "type-schedule-network"
+   ],
+   "file": "references/diagram/type-schedule-network.md",
+   "heading": "Machine-readable and printed bindings"
+  },
+  {
+   "id": "type-schedule-network-verification-boundary",
+   "title": "Verification boundary",
+   "area": "diagram",
+   "keywords": [
+    "boundary",
+    "type-schedule-network",
+    "verification"
+   ],
+   "file": "references/diagram/type-schedule-network.md",
+   "heading": "Verification boundary"
+  },
+  {
+   "id": "type-schedule-network-anti-patterns",
+   "title": "Anti-patterns",
+   "area": "diagram",
+   "keywords": [
+    "anti",
+    "patterns",
+    "type-schedule-network"
+   ],
+   "file": "references/diagram/type-schedule-network.md",
+   "heading": "Anti-patterns"
+  },
+  {
+   "id": "type-schedule-network-examples",
+   "title": "Examples",
+   "area": "diagram",
+   "keywords": [
+    "examples",
+    "type-schedule-network"
+   ],
+   "file": "references/diagram/type-schedule-network.md",
+   "heading": "Examples"
+  },
+  {
+   "id": "blueprint",
+   "title": "Style Guide",
+   "area": "diagram",
+   "keywords": [
+    "blueprint",
+    "guide",
+    "style"
+   ],
+   "file": "references/diagram/presets/blueprint.md",
+   "heading": "Style Guide",
+   "overview": true
+  },
+  {
+   "id": "blueprint-tokens",
+   "title": "Tokens",
+   "area": "diagram",
+   "keywords": [
+    "blueprint",
+    "tokens"
+   ],
+   "file": "references/diagram/presets/blueprint.md",
+   "heading": "Tokens"
+  },
+  {
+   "id": "blueprint-semantic-roles",
+   "title": "Semantic roles",
+   "area": "diagram",
+   "keywords": [
+    "blueprint",
+    "roles",
+    "semantic"
+   ],
+   "file": "references/diagram/presets/blueprint.md",
+   "heading": "Semantic roles"
+  },
+  {
+   "id": "blueprint-contrast-contract",
+   "title": "Contrast contract",
+   "area": "diagram",
+   "keywords": [
+    "blueprint",
+    "contract",
+    "contrast"
+   ],
+   "file": "references/diagram/presets/blueprint.md",
+   "heading": "Contrast contract"
+  },
+  {
+   "id": "blueprint-inversion-rule-light-dark",
+   "title": "Inversion rule (light → dark)",
+   "area": "diagram",
+   "keywords": [
+    "blueprint",
+    "dark",
+    "inversion",
+    "light",
+    "rule"
+   ],
+   "file": "references/diagram/presets/blueprint.md",
+   "heading": "Inversion rule (light → dark)"
+  },
+  {
+   "id": "blueprint-series-palette-multi-series-chart-types",
+   "title": "Series palette (multi-series chart types only)",
+   "area": "diagram",
+   "keywords": [
+    "blueprint",
+    "chart",
+    "multi",
+    "only",
+    "palette",
+    "series",
+    "types"
+   ],
+   "file": "references/diagram/presets/blueprint.md",
+   "heading": "Series palette (multi-series chart types only)"
+  },
+  {
+   "id": "blueprint-terminal-skin-opt-alternate",
+   "title": "Terminal skin (opt-in alternate)",
+   "area": "diagram",
+   "keywords": [
+    "alternate",
+    "blueprint",
+    "opt",
+    "skin",
+    "terminal"
+   ],
+   "file": "references/diagram/presets/blueprint.md",
+   "heading": "Terminal skin (opt-in alternate)"
+  },
+  {
+   "id": "blueprint-typography",
+   "title": "Typography",
+   "area": "diagram",
+   "keywords": [
+    "blueprint",
+    "typography"
+   ],
+   "file": "references/diagram/presets/blueprint.md",
+   "heading": "Typography"
+  },
+  {
+   "id": "blueprint-font-stack",
+   "title": "Font stack",
+   "area": "diagram",
+   "keywords": [
+    "blueprint",
+    "font",
+    "stack"
+   ],
+   "file": "references/diagram/presets/blueprint.md",
+   "heading": "Font stack"
+  },
+  {
+   "id": "blueprint-font-source",
+   "title": "Font source",
+   "area": "diagram",
+   "keywords": [
+    "blueprint",
+    "font",
+    "source"
+   ],
+   "file": "references/diagram/presets/blueprint.md",
+   "heading": "Font source"
+  },
+  {
+   "id": "blueprint-korean-labels",
+   "title": "Korean labels",
+   "area": "diagram",
+   "keywords": [
+    "blueprint",
+    "korean",
+    "labels"
+   ],
+   "file": "references/diagram/presets/blueprint.md",
+   "heading": "Korean labels"
+  },
+  {
+   "id": "blueprint-traditional-chinese-labels",
+   "title": "Traditional Chinese labels",
+   "area": "diagram",
+   "keywords": [
+    "blueprint",
+    "chinese",
+    "labels",
+    "traditional"
+   ],
+   "file": "references/diagram/presets/blueprint.md",
+   "heading": "Traditional Chinese labels"
+  },
+  {
+   "id": "blueprint-cyrillic-labels",
+   "title": "Cyrillic labels",
+   "area": "diagram",
+   "keywords": [
+    "blueprint",
+    "cyrillic",
+    "labels"
+   ],
+   "file": "references/diagram/presets/blueprint.md",
+   "heading": "Cyrillic labels"
+  },
+  {
+   "id": "blueprint-stroke-radius-spacing",
+   "title": "Stroke, radius, spacing",
+   "area": "diagram",
+   "keywords": [
+    "blueprint",
+    "radius",
+    "spacing",
+    "stroke"
+   ],
+   "file": "references/diagram/presets/blueprint.md",
+   "heading": "Stroke, radius, spacing"
+  },
+  {
+   "id": "blueprint-node-type-treatment",
+   "title": "Node type → treatment",
+   "area": "diagram",
+   "keywords": [
+    "blueprint",
+    "node",
+    "treatment",
+    "type"
+   ],
+   "file": "references/diagram/presets/blueprint.md",
+   "heading": "Node type → treatment"
+  },
+  {
+   "id": "blueprint-customizing-skin",
+   "title": "Customizing the skin",
+   "area": "diagram",
+   "keywords": [
+    "blueprint",
+    "customizing",
+    "skin"
+   ],
+   "file": "references/diagram/presets/blueprint.md",
+   "heading": "Customizing the skin"
+  },
+  {
+   "id": "blueprint-constraints-don-t-break-these",
+   "title": "Constraints (don't break these)",
+   "area": "diagram",
+   "keywords": [
+    "blueprint",
+    "break",
+    "constraints",
+    "don",
+    "t",
+    "these"
+   ],
+   "file": "references/diagram/presets/blueprint.md",
+   "heading": "Constraints (don't break these)"
+  },
+  {
+   "id": "graphite",
+   "title": "Style Guide",
+   "area": "diagram",
+   "keywords": [
+    "graphite",
+    "guide",
+    "style"
+   ],
+   "file": "references/diagram/presets/graphite.md",
+   "heading": "Style Guide",
+   "overview": true
+  },
+  {
+   "id": "graphite-tokens",
+   "title": "Tokens",
+   "area": "diagram",
+   "keywords": [
+    "graphite",
+    "tokens"
+   ],
+   "file": "references/diagram/presets/graphite.md",
+   "heading": "Tokens"
+  },
+  {
+   "id": "graphite-semantic-roles",
+   "title": "Semantic roles",
+   "area": "diagram",
+   "keywords": [
+    "graphite",
+    "roles",
+    "semantic"
+   ],
+   "file": "references/diagram/presets/graphite.md",
+   "heading": "Semantic roles"
+  },
+  {
+   "id": "graphite-contrast-contract",
+   "title": "Contrast contract",
+   "area": "diagram",
+   "keywords": [
+    "contract",
+    "contrast",
+    "graphite"
+   ],
+   "file": "references/diagram/presets/graphite.md",
+   "heading": "Contrast contract"
+  },
+  {
+   "id": "graphite-inversion-rule-light-dark",
+   "title": "Inversion rule (light → dark)",
+   "area": "diagram",
+   "keywords": [
+    "dark",
+    "graphite",
+    "inversion",
+    "light",
+    "rule"
+   ],
+   "file": "references/diagram/presets/graphite.md",
+   "heading": "Inversion rule (light → dark)"
+  },
+  {
+   "id": "graphite-series-palette-multi-series-chart-types",
+   "title": "Series palette (multi-series chart types only)",
+   "area": "diagram",
+   "keywords": [
+    "chart",
+    "graphite",
+    "multi",
+    "only",
+    "palette",
+    "series",
+    "types"
+   ],
+   "file": "references/diagram/presets/graphite.md",
+   "heading": "Series palette (multi-series chart types only)"
+  },
+  {
+   "id": "graphite-terminal-skin-opt-alternate",
+   "title": "Terminal skin (opt-in alternate)",
+   "area": "diagram",
+   "keywords": [
+    "alternate",
+    "graphite",
+    "opt",
+    "skin",
+    "terminal"
+   ],
+   "file": "references/diagram/presets/graphite.md",
+   "heading": "Terminal skin (opt-in alternate)"
+  },
+  {
+   "id": "graphite-typography",
+   "title": "Typography",
+   "area": "diagram",
+   "keywords": [
+    "graphite",
+    "typography"
+   ],
+   "file": "references/diagram/presets/graphite.md",
+   "heading": "Typography"
+  },
+  {
+   "id": "graphite-font-stack",
+   "title": "Font stack",
+   "area": "diagram",
+   "keywords": [
+    "font",
+    "graphite",
+    "stack"
+   ],
+   "file": "references/diagram/presets/graphite.md",
+   "heading": "Font stack"
+  },
+  {
+   "id": "graphite-font-source",
+   "title": "Font source",
+   "area": "diagram",
+   "keywords": [
+    "font",
+    "graphite",
+    "source"
+   ],
+   "file": "references/diagram/presets/graphite.md",
+   "heading": "Font source"
+  },
+  {
+   "id": "graphite-korean-labels",
+   "title": "Korean labels",
+   "area": "diagram",
+   "keywords": [
+    "graphite",
+    "korean",
+    "labels"
+   ],
+   "file": "references/diagram/presets/graphite.md",
+   "heading": "Korean labels"
+  },
+  {
+   "id": "graphite-traditional-chinese-labels",
+   "title": "Traditional Chinese labels",
+   "area": "diagram",
+   "keywords": [
+    "chinese",
+    "graphite",
+    "labels",
+    "traditional"
+   ],
+   "file": "references/diagram/presets/graphite.md",
+   "heading": "Traditional Chinese labels"
+  },
+  {
+   "id": "graphite-cyrillic-labels",
+   "title": "Cyrillic labels",
+   "area": "diagram",
+   "keywords": [
+    "cyrillic",
+    "graphite",
+    "labels"
+   ],
+   "file": "references/diagram/presets/graphite.md",
+   "heading": "Cyrillic labels"
+  },
+  {
+   "id": "graphite-stroke-radius-spacing",
+   "title": "Stroke, radius, spacing",
+   "area": "diagram",
+   "keywords": [
+    "graphite",
+    "radius",
+    "spacing",
+    "stroke"
+   ],
+   "file": "references/diagram/presets/graphite.md",
+   "heading": "Stroke, radius, spacing"
+  },
+  {
+   "id": "graphite-node-type-treatment",
+   "title": "Node type → treatment",
+   "area": "diagram",
+   "keywords": [
+    "graphite",
+    "node",
+    "treatment",
+    "type"
+   ],
+   "file": "references/diagram/presets/graphite.md",
+   "heading": "Node type → treatment"
+  },
+  {
+   "id": "graphite-customizing-skin",
+   "title": "Customizing the skin",
+   "area": "diagram",
+   "keywords": [
+    "customizing",
+    "graphite",
+    "skin"
+   ],
+   "file": "references/diagram/presets/graphite.md",
+   "heading": "Customizing the skin"
+  },
+  {
+   "id": "graphite-constraints-don-t-break-these",
+   "title": "Constraints (don't break these)",
+   "area": "diagram",
+   "keywords": [
+    "break",
+    "constraints",
+    "don",
+    "graphite",
+    "t",
+    "these"
+   ],
+   "file": "references/diagram/presets/graphite.md",
+   "heading": "Constraints (don't break these)"
+  },
+  {
+   "id": "mono-print",
+   "title": "Style Guide",
+   "area": "diagram",
+   "keywords": [
+    "guide",
+    "mono-print",
+    "style"
+   ],
+   "file": "references/diagram/presets/mono-print.md",
+   "heading": "Style Guide",
+   "overview": true
+  },
+  {
+   "id": "mono-print-tokens",
+   "title": "Tokens",
+   "area": "diagram",
+   "keywords": [
+    "mono-print",
+    "tokens"
+   ],
+   "file": "references/diagram/presets/mono-print.md",
+   "heading": "Tokens"
+  },
+  {
+   "id": "mono-print-semantic-roles",
+   "title": "Semantic roles",
+   "area": "diagram",
+   "keywords": [
+    "mono-print",
+    "roles",
+    "semantic"
+   ],
+   "file": "references/diagram/presets/mono-print.md",
+   "heading": "Semantic roles"
+  },
+  {
+   "id": "mono-print-contrast-contract",
+   "title": "Contrast contract",
+   "area": "diagram",
+   "keywords": [
+    "contract",
+    "contrast",
+    "mono-print"
+   ],
+   "file": "references/diagram/presets/mono-print.md",
+   "heading": "Contrast contract"
+  },
+  {
+   "id": "mono-print-inversion-rule-light-dark",
+   "title": "Inversion rule (light → dark)",
+   "area": "diagram",
+   "keywords": [
+    "dark",
+    "inversion",
+    "light",
+    "mono-print",
+    "rule"
+   ],
+   "file": "references/diagram/presets/mono-print.md",
+   "heading": "Inversion rule (light → dark)"
+  },
+  {
+   "id": "mono-print-series-palette-multi-series-chart-types",
+   "title": "Series palette (multi-series chart types only)",
+   "area": "diagram",
+   "keywords": [
+    "chart",
+    "mono-print",
+    "multi",
+    "only",
+    "palette",
+    "series",
+    "types"
+   ],
+   "file": "references/diagram/presets/mono-print.md",
+   "heading": "Series palette (multi-series chart types only)"
+  },
+  {
+   "id": "mono-print-terminal-skin-opt-alternate",
+   "title": "Terminal skin (opt-in alternate)",
+   "area": "diagram",
+   "keywords": [
+    "alternate",
+    "mono-print",
+    "opt",
+    "skin",
+    "terminal"
+   ],
+   "file": "references/diagram/presets/mono-print.md",
+   "heading": "Terminal skin (opt-in alternate)"
+  },
+  {
+   "id": "mono-print-typography",
+   "title": "Typography",
+   "area": "diagram",
+   "keywords": [
+    "mono-print",
+    "typography"
+   ],
+   "file": "references/diagram/presets/mono-print.md",
+   "heading": "Typography"
+  },
+  {
+   "id": "mono-print-font-stack",
+   "title": "Font stack",
+   "area": "diagram",
+   "keywords": [
+    "font",
+    "mono-print",
+    "stack"
+   ],
+   "file": "references/diagram/presets/mono-print.md",
+   "heading": "Font stack"
+  },
+  {
+   "id": "mono-print-font-source",
+   "title": "Font source",
+   "area": "diagram",
+   "keywords": [
+    "font",
+    "mono-print",
+    "source"
+   ],
+   "file": "references/diagram/presets/mono-print.md",
+   "heading": "Font source"
+  },
+  {
+   "id": "mono-print-korean-labels",
+   "title": "Korean labels",
+   "area": "diagram",
+   "keywords": [
+    "korean",
+    "labels",
+    "mono-print"
+   ],
+   "file": "references/diagram/presets/mono-print.md",
+   "heading": "Korean labels"
+  },
+  {
+   "id": "mono-print-traditional-chinese-labels",
+   "title": "Traditional Chinese labels",
+   "area": "diagram",
+   "keywords": [
+    "chinese",
+    "labels",
+    "mono-print",
+    "traditional"
+   ],
+   "file": "references/diagram/presets/mono-print.md",
+   "heading": "Traditional Chinese labels"
+  },
+  {
+   "id": "mono-print-cyrillic-labels",
+   "title": "Cyrillic labels",
+   "area": "diagram",
+   "keywords": [
+    "cyrillic",
+    "labels",
+    "mono-print"
+   ],
+   "file": "references/diagram/presets/mono-print.md",
+   "heading": "Cyrillic labels"
+  },
+  {
+   "id": "mono-print-stroke-radius-spacing",
+   "title": "Stroke, radius, spacing",
+   "area": "diagram",
+   "keywords": [
+    "mono-print",
+    "radius",
+    "spacing",
+    "stroke"
+   ],
+   "file": "references/diagram/presets/mono-print.md",
+   "heading": "Stroke, radius, spacing"
+  },
+  {
+   "id": "mono-print-node-type-treatment",
+   "title": "Node type → treatment",
+   "area": "diagram",
+   "keywords": [
+    "mono-print",
+    "node",
+    "treatment",
+    "type"
+   ],
+   "file": "references/diagram/presets/mono-print.md",
+   "heading": "Node type → treatment"
+  },
+  {
+   "id": "mono-print-customizing-skin",
+   "title": "Customizing the skin",
+   "area": "diagram",
+   "keywords": [
+    "customizing",
+    "mono-print",
+    "skin"
+   ],
+   "file": "references/diagram/presets/mono-print.md",
+   "heading": "Customizing the skin"
+  },
+  {
+   "id": "mono-print-constraints-don-t-break-these",
+   "title": "Constraints (don't break these)",
+   "area": "diagram",
+   "keywords": [
+    "break",
+    "constraints",
+    "don",
+    "mono-print",
+    "t",
+    "these"
+   ],
+   "file": "references/diagram/presets/mono-print.md",
+   "heading": "Constraints (don't break these)"
   }
  ]
 }

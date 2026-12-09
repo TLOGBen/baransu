@@ -9,6 +9,7 @@ import sys
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
+from html_comments import TokenizerComments
 
 DESCRIPTION = 'Verify the public Architecture delta HTML contract using only the stdlib.\n\nChecks identity, snapshot membership, shared local grids, declared semantic and\ngeometric changes, relationship endpoints, and exact ledger coverage. Panel\ntranslations are excluded from movement; object transforms and CSS geometry\noverrides are refused. This verifies authored declarations, not whether their\nsemantic signatures accurately describe an external system.\n\nUsage: python3 scripts/verify-architecture-delta.py [--all | FILE ...]\nNo arguments and --all check every shipped architecture-delta example.\nExit: 0 clean, 1 contract findings, 2 unreadable input/usage.\n'
 
@@ -86,8 +87,7 @@ class Node:
             yield parent
             parent = parent.parent
 
-class Scanner(HTMLParser):
-
+class Scanner(TokenizerComments, HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.root = Node("document", {}, 1)

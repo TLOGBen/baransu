@@ -8,16 +8,18 @@ import html
 import sys
 from pathlib import Path
 
+from css_property_scan import escaped_property_findings
+
 ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASSET_DIR = ROOT / "assets/diagram"
 
 _ATTRS = r"""(?:"[^"]*"|'[^']*'|[^"'<>])*"""
 RECT_RE = re.compile(rf"<rect\b(?P<attrs>{_ATTRS})/?>", re.IGNORECASE)
 TEXT_RE = re.compile(rf"<text\b(?P<attrs>{_ATTRS})>", re.IGNORECASE)
-COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+COMMENT_RE = re.compile(r"<!--(?:-?>|.*?--!?>)", re.DOTALL)
 STYLE_RE = re.compile(r"<style\b[^>]*>(?P<body>.*?)</style>", re.IGNORECASE | re.DOTALL)
 COMMENT_OR_STYLE_RE = re.compile(
-    r"<!--.*?(?:-->|$)|" + STYLE_RE.pattern, re.IGNORECASE | re.DOTALL
+    r"<!--(?:-?>|.*?(?:--!?>|$))|" + STYLE_RE.pattern, re.IGNORECASE | re.DOTALL
 )
 CSS_NONCODE_RE = re.compile(
     r'''"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|/\*.*?(?:\*/|$)''',
@@ -258,13 +260,16 @@ def parse_text_labels(source: str, errors: list[str] | None = None) -> list[dict
 def check_file(path: Path) -> list[str]:
     errors: list[str] = []
     try:
-        source = path.read_text(encoding="utf-8")
+        raw_source = path.read_text(encoding="utf-8")
     except OSError as exc:
         return [f"{path.name}: cannot read: {exc}"]
 
-    styles = [match.group("body") for match in COMMENT_OR_STYLE_RE.finditer(source)
+    for finding in escaped_property_findings(raw_source):
+        errors.append(f"{path.name}: {finding}")
+
+    styles = [match.group("body") for match in COMMENT_OR_STYLE_RE.finditer(raw_source)
               if match.group("body") is not None]
-    source = COMMENT_RE.sub("", source)
+    source = COMMENT_RE.sub("", raw_source)
 
     for style_body in styles:
         live_css = CSS_NONCODE_RE.sub(" ", style_body)

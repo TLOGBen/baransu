@@ -99,7 +99,7 @@ TRANSPARENT_ATTR_RE = re.compile(r'(fill|stroke)="transparent"')
 def slug_for(path: Path) -> str:
     slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", path.stem).strip("-")
     if not slug:
-        raise ValueError(f"cannot derive an ID slug from {path.name!r}")
+        return "u-" + path.stem.encode("utf-8").hex() + "-"
     if slug[0].isdigit():
         slug = f"d-{slug}"
     return slug
