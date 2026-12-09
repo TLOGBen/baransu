@@ -8,8 +8,9 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-BUDGET_SECONDS = 3600
-HEAP = "-Xmx3g"
+BUDGET_SECONDS = 9000
+HEAP = "-Xmx6g"
+THREADS = "8"
 
 SAFETY = ["TypeOK", "R1", "R3", "R4", "R5", "R9", "R11"]
 SAFETY_PROPS = ["R2", "R10", "R12"]
@@ -24,8 +25,8 @@ SCOPES = {
 }
 
 RUNS = {
-    "safety1": ("s1", "Spec", SAFETY, SAFETY_PROPS, "none", 0, 600, "Q1 safety, scope 1"),
-    "safety2": ("s2", "Spec", SAFETY, SAFETY_PROPS, "none", 0, 600, "Q1 safety, scope 2 (seats)"),
+    "safety1": ("s1", "Spec", SAFETY, SAFETY_PROPS, "none", 0, 1800, "Q1 safety, scope 1"),
+    "safety2": ("s2", "Spec", SAFETY, SAFETY_PROPS, "none", 0, 1800, "Q1 safety, scope 2 (seats)"),
     "live-answer-dep": ("ld", "SpecAnswer", [], ["R4live", "R6", "R7"], "none", 0, 600, "Q2 liveness, user answers, dependency"),
     "live-silent-dep": ("ld", "Spec", [], ["R4live", "R7", "R8"], "none", 0, 600, "Q2 liveness, user silent, dependency"),
     "live-answer-ind": ("li", "SpecAnswer", [], ["R4live", "R6"], "none", 0, 600, "Q2 liveness, user answers, independent"),
@@ -43,6 +44,7 @@ RUNS = {
     "v-waves": ("s2", "Spec", [], ["R12"], "waves", 13, 120, "R12 can say no (waves)"),
     "v-noCascade": ("ld", "Spec", [], ["R7"], "noCascade", 13, 300, "R7 can say no"),
     "v-unboundedBlocks": ("li", "SpecAnswer", [], ["R6"], "unboundedBlocks", 13, 300, "R6 can say no"),
+    "v-unboundedCarry": ("li", "SpecAnswer", [], ["R6"], "unboundedCarry", 13, 300, "R6 can say no (carry-on without progress)"),
 }
 QUICK = ["safety1", "safety2"]
 
@@ -77,7 +79,7 @@ def run(name):
     tlc = shutil.which("tlc") or shutil.which("tlc.cmd")
     start = time.time()
     log = open(work / "tlc.out", "w", encoding="utf-8")
-    p = subprocess.Popen([tlc, "-workers", "1", "-metadir", str(work / "meta"), "-config", cfg, module],
+    p = subprocess.Popen([tlc, "-workers", THREADS, "-metadir", str(work / "meta"), "-config", cfg, module],
                          cwd=work, env=env, stdout=log, stderr=subprocess.STDOUT, text=True)
     try:
         code = p.wait(timeout=limit)

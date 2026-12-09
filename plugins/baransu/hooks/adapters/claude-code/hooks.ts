@@ -130,6 +130,14 @@ export const register: Register = on => {
 
   registerView(on)
 
+  on('session.append', { door: 'command' }, async ($, e: any, next) => {
+    const content = e.message?.content
+    const text = typeof content === 'string' ? content : Array.isArray(content) ? content.map((b: any) => String(b?.text ?? '')).join('\n') : ''
+    const m = /<command-name>\/?([\w.:-]+)<\/command-name>/.exec(text)
+    if (m && !e.agentId && e.uuid) (await engine.ready(hostOf($))).typedRow(m[1], String(e.uuid))
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
   on('skill.prompt', async ($, e, next) => {
     const result = await next(e)
     const ev = skillEvent(e)

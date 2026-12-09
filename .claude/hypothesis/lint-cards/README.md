@@ -66,17 +66,32 @@
 | E6 | 不能發生 | 同一張卡片同時在呼叫底下和輸入框上方 | 守住 |
 | E7 | 不能發生 | 沒有畫面能畫那條時沒改送文字（W2 問卷、W3 手機都算） | 修正前 W2（P6）、W3（P7）打破；修正後守住（沒呼叫的卡片一律同時送文字） |
 
-## 2026-11-03 原始主張
-- **已證明**（往上推）：修正版（模型 `Variant = "new"`）在範圍內（2 次呼叫、MaxSteps 8、卡片上限 1 與 2）守住 A、B、D、Q1；24 種「顯示方式 × 呼叫結果 × 桌面／終端機」在真的 lint 程式碼上全過。現在的程式（`"old"`）打破 A、B、Q1，24 種錯 12 種。
+## 2026-11-03 原始主張（`check.toml` 的 `cards`；2026-12-09 維護到 8.65.0）
+- **現況（8.65.0，commit `04974997`）**：現在的程式（模型 `Variant = "now"`）在範圍內（2 次呼叫、MaxSteps 8、卡片上限 1 與 2）守住 A、B、D、F。Q1 在 8.46.0 退役，換成 F（lint 不改組的展開或收合）；收成一行的組裡有帶卡片的呼叫時，那一組維持一行，卡片要展開才看得到（P3 的畫面照決定回來了）。下面「已證明」到「規則確認」是 8.45.0 當時的紀錄，Q1、UserClose、`"new"` 的說法以這一行和維護紀錄為準。
+- **已證明**（往上推，8.45.0 當時）：修正版（模型 `Variant = "new"`）在範圍內（2 次呼叫、MaxSteps 8、卡片上限 1 與 2）守住 A、B、D、Q1；24 種「顯示方式 × 呼叫結果 × 桌面／終端機」在真的 lint 程式碼上全過。現在的程式（`"old"`）打破 A、B、Q1，24 種錯 12 種。
 - **最好可能**（往下壓）：理想本身——修正版在範圍內達到。
 - **差距**：範圍內相遇；但修正版靠兩個還沒在真的 App 驗證的前提（見前提表的「假設」），以及一條開著的讀法（UserClose）。
 - **主張與量詞**：在所有事件順序下（呼叫開始、結束、存卡片、收進組、展開或收合、捲動重畫、重新載入、卡片超過上限被刪、`/clear`），以及每種顯示方式（獨立列、組裡展開的列、收成一行的組），每張還在的卡片都畫在它那一列。
 - **規則確認**：A、B、D、Q1 已確認（使用者 2026-11-03：Q1 選 b「我還是想看到」、Q2 上限 500 刪掉的不算、Q3 只在 session 內）。UserClose **未確認**，是開著的讀法。
 - **涵蓋的對象**：`plugins/baransu/hooks/adapters/claude-code/view/hooks.ts`（`ui.render` 的 ToolUse、ToolResult、ToolGroup hook；8.45.0 從 `hooks.ts` 搬來，判斷不變，ToolUse 多畫同一次呼叫底下各 subagent 的卡片）、`view/card.ts`（`drawCard`）、`engine/engine.ts`（`keepCard` 與上限、`cardFor`、`cleared`、`callAfterTake` 存卡片的時機）。
-- **描述的版本**：8.45.0（未 commit 的工作樹，2026-11-04；被擋下的獨立列，ToolResult 直接回空區塊，不靠改寫 output）。
-- **定稿雜湊（8.45.0）**：view/hooks.ts `3a6d544bbeab…`、view/card.ts `31828d1835ef…`、engine.ts `4a6586c2cf41…`、CardRules.tla `b84dc49e0d00…`、CardRender.tla `2df7aa4b996c…`（只改了來源路徑的註解）、check.py `d28538e2a686…`
+- **描述的版本**：8.65.0（commit `04974997`，涵蓋的檔案沒有未 commit 的改動；被擋下的獨立列，ToolResult 直接回空區塊，不靠改寫 output）。各檔雜湊由 `run.py sync` 記在 `record.json`。
+- **定稿雜湊（8.45.0，舊）**：view/hooks.ts `3a6d544bbeab…`、view/card.ts `31828d1835ef…`、engine.ts `4a6586c2cf41…`、CardRules.tla `b84dc49e0d00…`、CardRender.tla `2df7aa4b996c…`（只改了來源路徑的註解）、check.py `d28538e2a686…`
 - **維護紀錄**：2026-11-04 `--maintain`（8.45.0，卡片改照 11/03 的設計稿「Lint 卡片設計」）：`card.ts` 換了顏色與圖示，多了「已改」「只給你看」兩種卡片，刪除預覽改畫成分組的路徑清單；`engine.ts` 存的卡片多了 `paths`，種類多了 `edited`、`note`。模型描述的是卡片畫在哪一列、會不會漏畫或畫兩次，這些都沒變（`keepCard`、`cardFor`、ToolUse／ToolResult／ToolGroup 三個 hook 沒動），分類為「沒有影響」。重跑 `--quick` 0 unexpected（47 秒），`cards.test.ts` 24 個全過。結果：in step。同日稍晚，三個 hook 搬進 `view/hooks.ts`（判斷不變；ToolUse 多畫同一次呼叫底下各 subagent 的卡片，ToolGroup 展開時也算它們），再重跑 `--quick` 0 unexpected（47 秒），`cards.test.ts` 24 個全過。結果：in step。
-- **重跑**：快速 `python .claude/verify/run.py quick lint-cards/cards`（即 `check.py --quick`，MaxSteps 6，約 1 分鐘）；完整 `cd model && python check.py --quick`（MaxSteps 6，約 45 秒）；`python check.py`（MaxSteps 8，約 50 秒）。情境判斷：測試複本 `claude plugin test .` 的 `cards.test.ts`（24 個，約 3 秒）。
+- **維護紀錄 2026-12-09** `--maintain`（8.45.0 → 8.65.0，commit `04974997`）。結果：updated。
+  - 改之前照原樣跑 `python check.py`（MaxSteps 8）：0 unexpected，45 秒。這只說舊的描述自己還成立；它的 `"new"` 會把收合的組打開，程式從 8.46.0 起已經不會。
+  - 逐筆看過 `8be4e929..04974997` 動到涵蓋檔案的 11 個 commit：
+    - `b339cedd`（8.46.0）**承諾刻意改變**：`view/hooks.ts` 拿掉 ToolGroup hook。證據：commit 訊息「拿掉…收合組的強制展開」；本檔最上面 2026-11-04 的紀錄「使用者定下『用途 > 顯示』…Q1 退役」。舊：Q1「收成一行的組裡有帶卡片的呼叫，卻維持一行」不能發生。新：F「lint 不改組的展開或收合，維持平台與使用者設的樣子」。F 的字是這次維護照 commit 訊息寫的，使用者還沒逐字確認。開著的讀法 UserClose 併入 F（F 成立時它一定成立）。同一個 commit 拿掉輸入框上方那條、放行時不再重畫：模型沒有那條，放行的呼叫是新的 id，沒有影響。
+    - `f1e54a87`（8.46.1）**不再描述**：你自己打的 `/lint` 的卡片存成 `typed:<名稱>`，由新的 UserMessage hook 畫在你那則訊息底下；它和 `#answer`、`#agent:` 一樣佔同一個 500 張的上限，可能擠掉最舊的呼叫卡片。模型加了 `Crowd` 這一步。
+    - `11b2cc63`（8.49.0）**沒有影響**：`callAfterTake` 拆成 `callBefore`、`callAfter`（給 Codex 分兩半呼叫）；Claude Code 仍走 `toolCall`，卡片還是在交回 hook 之前存好（`engine.ts` 784-785、1058、728-744）。只更新行號。
+    - `01e6d293`（8.47.1）、`3e633362`（8.51.1）、`7b29f8fc`（8.57.2）、`1198be2c`（8.58.0）**沒有影響**：改的是發現的等級、卡片上的字、連結路徑、ship 改名 wrap，不動卡片存在哪、畫在哪一列。
+    - `d0b50c51`（8.51.0）、`fc6c4b85`（8.52.0）、`37f2f5c7`（8.53.0）**沒有影響**：只動 `runtime.toml` 的檢查內容。
+    - `748442c5`（8.60.0）**沒有影響**：只刪註解。規則 A、B、C 的出處原本是 `hooks.ts` 的註解，現在要看 `git show 8be4e929` 的那個檔。
+  - 模型照程式改：代表現在程式的變體從 `"new"` 改成 `"now"`（沒有 ToolGroup hook）；舊的強制展開留成改壞的變體 `"unfold"`；`"nogroup"` 併入 `"now"`；`noempty`、`double` 改成以 `"now"` 為底。規則 Q1 換成 F，Q1 留作只回報的讀法。另外修掉一個原本就不對的地方：最舊的卡片是照「存的順序」算（`Object.keys`），不是呼叫開始的順序，`seq` 改在存卡片時給。範圍沒變。
+  - 改完重跑 `python check.py`（MaxSteps 8）：0 unexpected，40 秒。`now` 守住 A、B、D、F（上限 2：4,142 個狀態；上限 1：3,950 個）。說得出不：`old` 打破 A、B，`unfold` 打破 F，`noempty` 打破 B，`double` 打破 D，各自只打破自己那條。讀法：`KeepFirst = FALSE` 打破 A、B（Q4 的前提照舊）；Q1 被打破（照決定）。
+  - 24 種情境：原本的 `cards.test.ts` 和它的支架都找不到了，2026-12-09 重寫成自足的 `model/cards.test.ts`（桌面／終端機 × 獨立列／展開的組／收成一行的組 × 有卡片／被擋／沒卡片／執行中），在 8.65.1 的程式上 24 種全過：獨立列和展開的組裡，有卡片就畫、執行中不畫、被擋的只留卡片不留紅字；收成一行的組 lint 不動（規則 F）。卡片是直接放進狀態的，畫的是真的畫面程式。
+  - 8.65.1 修正（維護時發現）：你打的 `/lint` 的卡片原本只用 skill 名稱當鍵，同一個 session 打兩次，第一則訊息底下會變成第二次的結果。改成用那則訊息的列 id 當鍵（`typed:#<row>`）。`model/typed-card.test.ts` 在舊程式上失敗、在新程式上通過，兩種事件先後都測。這不影響模型：那張卡片照樣佔 500 張上限的一格（`Crowd`）。真的 app 上還沒看過。
+  - 沒做：上面兩個擴充（`card-content`、`view-judge`、`view-more`、`view_mutants.py`）不屬於這條檢查，仍是 8.45.0／舊規則，沒有重跑。
+- **重跑**：快速 `python .claude/verify/run.py quick lint-cards/cards`（即 `check.py --quick`，MaxSteps 6，約 1 分鐘）；完整 `cd model && python check.py --quick`（MaxSteps 6，約 40 秒）；`python check.py`（MaxSteps 8，約 40 秒）。24 種情境與你打的 `/lint`：把 `model/cards.test.ts`、`model/typed-card.test.ts` 複製到 plugin 複本的 `hooks/`，`claude plugin test .`（27 個，不到 1 秒）。情境判斷：測試複本 `claude plugin test .` 的 `cards.test.ts`（24 個，約 3 秒）。
 
 ## 問題帳
 
@@ -96,8 +111,9 @@
 | B | 不能發生 | 被擋下的呼叫，卡片和紅字同時出現，或只剩紅字 | 同處「in place of the error text for a held or refused call」 |
 | C | 不能發生 | 跑完的呼叫，卡片蓋掉工具本身的結果 | 同處「below the tool's own result otherwise」（情境判斷檢查；TLC 模型不畫結果內容） |
 | D | 不能發生 | 同一張卡片在同一列畫兩次 | 理想 |
-| Q1 | 不能發生 | 收成一行的組裡有帶卡片的呼叫，卻維持一行 | 使用者 Q1-b |
-| UserClose | 讀法 | 使用者收合的組維持收合 | 開著的讀法，只回報 |
+| F | 不能發生 | lint 改了組的展開或收合（畫面上的狀態和平台、使用者設的不一樣） | 8.46.0 commit `b339cedd`「拿掉…收合組的強制展開」；使用者 2026-11-04「用途 > 顯示」。字是 2026-12-09 維護時寫的；使用者 2026-12-09 確認「拿掉了，當時測過」 |
+| Q1 | 讀法（8.46.0 退役） | 收成一行的組裡有帶卡片的呼叫，卻維持一行 | 原為使用者 Q1-b；現在只回報，照決定會被打破 |
+| UserClose | 已併入 F | 使用者收合的組維持收合 | F 成立時一定成立 |
 
 ## 前提
 
@@ -106,24 +122,25 @@
 | 獨立列畫 ToolUse，結果由 ToolResult 畫在下面 | 實測（HUNT-2026-002：`Lhvr4VrP` use 與 render 都有） | 是 |
 | 收進組後，每一列由 ToolUse 直接畫結果，不呼叫 ToolResult | 實測（`Gciu2RD1`、`4fCYvDC1` 只有 use）＋讀出（`ToolUse.output`：「An expanded group's rows draw it inline」） | 是 |
 | 收成一行的組只畫 ToolGroup | 讀出（`ToolGroup`：「the group draws one line」） | 是 |
-| ToolGroup hook 設 `isExpanded` 就會展開 | 讀出（「A hook that sets `isExpanded` unfolds the group where it is」） | 是 |
+| ToolGroup hook 設 `isExpanded` 就會展開 | 讀出（「A hook that sets `isExpanded` unfolds the group where it is」） | 是；8.46.0 起程式不再用，只有改壞的變體 `unfold` 用到 |
 | 組裡每個呼叫帶 `tool_use_id` | 讀出（「Absent on a desktop host that predates it」） | 假設：目前的桌面版有 |
 | 把 ToolUse 的 `output` 改成空字串，組裡那一列的紅字就不見 | — | **假設**，要在真的 App 驗證（`/prove-it`） |
 | 收進組、展開或收合時，平台重畫組裡每一列 | 部分實測（重新載入後每列都有 use） | 假設 |
 | 呼叫跑完時，該列從「執行中」重畫成「結束」 | 實測（use `running=true` 之後 `running=false`） | 是 |
-| 卡片在 tool.call hook 回傳之前存好 | 讀出（`engine.ts` 371、513-518） | 是 |
+| 卡片在 tool.call hook 回傳之前存好 | 讀出（8.65.0：`engine.ts` 784-785、1058、728-744） | 是 |
 
 ## 界與證據
 
 | 界 | 值 | 依據 | 證明／範圍內 | 模型外 |
 |---|---|---|---|---|
-| 已證明 | 修正版守住 A、B、D、Q1 | TLC，2 次呼叫、MaxSteps 8、3,834 個狀態；24 種情境在真的程式碼上全過 | 範圍內 | 卡片的外觀；subagent 的列（同一套 id 機制，未另外建模）；終端機的進度列；`$.state` 寫入失敗 |
+| 已證明 | 8.65.0 的程式守住 A、B、D、F | TLC，2 次呼叫、MaxSteps 8、4,142 個狀態（2026-12-09）；24 種情境在 8.65.1 的程式上重跑全過（`model/cards.test.ts`，2026-12-09） | 範圍內 | 卡片的外觀；subagent 的列與你打的 `/lint` 那則訊息的列（只建模它們佔上限這件事）；終端機的進度列；`$.state` 寫入失敗 |
 | 最好可能 | 理想 | 修正版達到 | 範圍內 | — |
 
 ## 檢查會說「不」
 
 - 現在的程式：TLC 打破 A、B、Q1；情境判斷錯 12 種。
 - 修正版各拿掉一處：nogroup → Q1、noempty → B、double → D；情境判斷各自重新變紅。
+- 8.65.0（2026-12-09）：old → A、B；unfold（把 8.46.0 拿掉的強制展開加回去）→ F；noempty → B；double → D。
 - 情境判斷的校準：第一次把被擋的獨立列判成沒卡片，對照已知事實（`lint.test.ts` 的 `a held rm is drawn as a card`）找到判斷的比對條件漏了「先確認」，修正後才採用。
 
 ## 出錯路徑（現在的程式）

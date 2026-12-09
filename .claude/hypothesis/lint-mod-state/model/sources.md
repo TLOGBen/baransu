@@ -14,5 +14,5 @@
 | `LintMod.tla` | `SubAct` | the result or the refusal, so a call that ran and failed delivers neither (engine.ts callAfterTake: redo[], |
 | `LintMod.tla` | `SubAct` | lint.ts tool.call with e.agentId, Edit/Write/Bash. The first source dropped a pending restate here. |
 | `LintMod.tla` | `TurnComplete` | lint.ts turn.complete (main loop). The fixes also clear a report owed from before when this turn reported. |
-| `LintMod.tla` | `Ship` | lint.ts sessionRecord, read when skill.prompt for ship runs. |
+| `LintMod.tla` | `Ship` | lint.ts sessionRecord, read when skill.prompt for ship runs. Since 8.58.0 (1198be2c) the closing skill is /wrap: translate.ts DONE_SKILLS maps wrap and baransu:wrap, engine.ts skillPrompt tests e.skill === 'wrap', moments.ts sessionRecord is unchanged. The action keeps the name Ship. |
 | `LintMod.tla` | `Stop` | classic.Stop (8.43, engine.ts stopping): the main loop wants to end its turn. err: an error check on its last words |

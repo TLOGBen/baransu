@@ -26,7 +26,8 @@ export function registerView(on: On) {
 
   on('ui.render', { component: 'UserMessage' }, async ($, e: any, next) => {
     const m = /^\s*\/(?:[\w.-]+:)?([\w.-]+)(\s|$)/.exec(String(e.props?.text ?? ''))
-    const d = m ? (await lintOf($)).cardFor(`typed:${m[1]}`) : undefined
+    const lint = await lintOf($)
+    const d = lint.cardFor(`typed:#${e.requestId}`) ?? (m ? lint.cardFor(`typed:${m[1]}`) : undefined)
     if (!d) return next(e)
     const row = await next(e)
     const { Box } = $.ui.resolve(e) as any

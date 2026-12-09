@@ -11,17 +11,17 @@ HERE = Path(__file__).resolve().parent
 TLC = shutil.which("tlc") or str(Path.home() / ".local" / "bin" / "tlc")
 TIME_LIMIT = 240
 BUDGET = 900
-RULES = ["A", "B", "D", "Q1"]
+RULES = ["A", "B", "D", "F"]
 
 RUNS = [
-    ("old", True, 2, {"A", "B", "Q1"}),
-    ("new", True, 2, set()),
-    ("new", True, 1, set()),
-    ("new", False, 2, None),
-    ("nogroup", True, 2, {"Q1"}),
+    ("old", True, 2, {"A", "B"}),
+    ("now", True, 2, set()),
+    ("now", True, 1, set()),
+    ("now", False, 2, None),
+    ("unfold", True, 2, {"F"}),
     ("noempty", True, 2, {"B"}),
     ("double", True, 2, {"D"}),
-    ("new", True, 2, "reading"),
+    ("now", True, 2, "reading"),
 ]
 
 def cfg(variant, keep, cap, steps, rules):
@@ -63,7 +63,7 @@ def main():
         if spent > BUDGET:
             print(f"budget spent ({spent:.0f}s)")
             return 2
-        rules = ["UserClose"] if expected == "reading" else RULES
+        rules = ["Q1"] if expected == "reading" else RULES
         broken, states, secs, text = set(), 0, 0.0, ""
         for r in rules:
             b, s, t, x = run(variant, keep, cap, steps, [r])

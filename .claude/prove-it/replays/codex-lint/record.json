@@ -11,18 +11,18 @@
    "files": {
     ".claude/prove-it/fixtures/codex-lint/checks.toml": "a4bab69a74ea297eec1c16c75f8ec74738768da19460d7af2ecd3c93d59fdb40",
     "codex/plugins/baransu/hooks/hooks.json": "ae54b1e0616d3892550dbd91c1b4a086b74fe1f274cae779856e745e4cfd788e",
-    "codex/plugins/baransu/hooks/lint.mjs": "7960a39ce2d36f8a014caa4af82e8eef918de9b9969107cb29ba817237c1703a",
+    "codex/plugins/baransu/hooks/lint.mjs": "c199a78f49d6d3ddda1a867e92e0baddf8b743ecceadcf8302d7947955de0911",
     "plugins/baransu/hooks/adapters/codex/main.ts": "b6ba20e829911d805a502977723751d8f281f0109ae5710f18eb8447f6e9a11e",
     "plugins/baransu/hooks/adapters/codex/patch.ts": "61ac69e79f5b9c95b0fd4dfe7ce2adc6e20d6e8f188cd081deef095da6de5628",
     "plugins/baransu/hooks/adapters/codex/ports.ts": "9b371f202e671cdc8673180f6fd6f015c78e83268a6ac0e412940e3100dc81c7",
     "plugins/baransu/hooks/adapters/codex/store.ts": "8ad1749c54d298ae4d547491c8aad4168c27d9afaf209e6de11fe1f43f2ee00e",
     "plugins/baransu/hooks/engine/around.ts": "50c1ea452229a1e04562334d26bd02cef4eb5dc3918444b3220bc899114a0137",
     "plugins/baransu/hooks/engine/check.ts": "a9b32b9b126a941be9371bed8a7cd85dab88e7a2f7e07ce1e96e82c284ddd776",
-    "plugins/baransu/hooks/engine/engine.ts": "f3bc73ddbcbfaac5c7a764e7854d97408e6d457faad7a9162cfda1c0a799c01a",
+    "plugins/baransu/hooks/engine/engine.ts": "d8f5103446b1321a057a937d9554783412005f5a8831baeb56fa6d62c3c2a1ff",
     "plugins/baransu/hooks/engine/folder.ts": "f760bf3458f369e809b8cdabed01ae873d780663cff20b9b788a013a19dc49e8",
     "plugins/baransu/hooks/engine/index.ts": "e3f4594fa4266e919e5e15bf2f73f09c8fcf6e353b487c15fa782553367f076f",
     "plugins/baransu/hooks/engine/moments.ts": "a2222da5a0a7b5c3fe007ee41b4755f31e790c9b3206d03f9252e28a17a3cac5",
-    "plugins/baransu/hooks/engine/ports.ts": "ded13cce31d77e6716213abd17ddead82c44b083ab73ab4e187a5befe3db27ce",
+    "plugins/baransu/hooks/engine/ports.ts": "aee56b52c85238cfc213bb105499493da6509c0f48d914021790801a8740c37c",
     "plugins/baransu/hooks/engine/scope/evaluate.ts": "a29634ec40220ebe3836264ca06fa2a5c65a94227130466581fda499402f9559",
     "plugins/baransu/hooks/engine/scope/glob.ts": "cb71260585bd1f2ca3ae92d17b2044e6fc3f2f05e71c5ee7af558cbd8241fb21",
     "plugins/baransu/hooks/engine/scope/lens.ts": "5d227be8257f881f5e4e486b29cef06ab1de21c3415906b4bdd95ba2890b2ac6",
@@ -45,8 +45,8 @@
     "plugins/baransu/hooks/util/languages/rust.ts": "f314ca2994ddca12b9afbb02b398a5e1d1a3e80003ff27f47a19e396b850adcb",
     "plugins/baransu/hooks/util/languages/typescript.ts": "ffebbe092ac2519d0ec769e5021a3feb712267fa20b610dce1f2cee9991ea966"
    },
-   "head": "9cd0e42faf3c2355dd81109efd0f631a7493c05f",
-   "when": "2026-12-07T04:37:37+00:00"
+   "head": "04974997011a143032d4b96ef7274f5969a0128e",
+   "when": "2026-12-09T09:40:06+00:00"
   }
  }
 }

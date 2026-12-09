@@ -9,11 +9,12 @@ VARIABLES
   held,
   kept,
   open,
+  openBase,
   cardDrawn,
   errDrawn,
   user
 
-judgeVars == <<mode, running, held, kept, open, cardDrawn, errDrawn, user>>
+judgeVars == <<mode, running, held, kept, open, openBase, cardDrawn, errDrawn, user>>
 
 Seen(c) == mode[c] = "solo" \/ (mode[c] = "group" /\ open)
 
@@ -23,7 +24,7 @@ B == \A c \in Calls : (Seen(c) /\ ~running[c] /\ held[c] /\ kept[c]) => ~errDraw
 
 D == \A c \in Calls : cardDrawn[c] <= 1
 
-Q1 == (\E c \in Calls : mode[c] = "group" /\ ~running[c] /\ kept[c]) => open
+F == open = openBase
 
-UserClose == user = "close" => ~open
+Q1 == (\E c \in Calls : mode[c] = "group" /\ ~running[c] /\ kept[c]) => open
 ====

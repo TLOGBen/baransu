@@ -2,6 +2,13 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [8.65.1] - 2026-12-09
+
+### Fixed
+
+- 同一個 session 打兩次 `/lint`（或其他會留卡片的 skill），第一則訊息底下的卡片會變成第二次的結果。卡片改記在那則訊息自己的列上，每則各留各的。只影響 Claude Code 的畫面，Codex 不畫卡片。
+- 蜜蜂沒交回報就結束時，巢先叫回一次：換一隻接手同一次嘗試，再沒回報才算失敗。8.65.0 少了這一步，直接算失敗。
+
 ## [8.65.0] - 2026-12-09
 
 ### Changed

@@ -8,7 +8,22 @@
 - **主張與量詞**：在所有事件順序下（prompt.submit 的各種訊息、turn.start、turn.step、session.append、主迴圈與 subagent 的 tool.call、turn.complete、skill.prompt、mod 重新載入、`/clear` 任意交錯）
 - **規則確認**：R1–R10 已確認（使用者 2026-11-02；讀法 D1 選 B、D2 選 A）。R11 **未經確認**：它把 R6 收緊成「看過預覽才放行」，來自 0917b911 的 review（使用者要求全部修好），沒有另外請使用者確認這條文字。 R4、R5 的 8.43 改寫，以及 R19、R21，已確認（使用者 2026-11-04）。
 - **涵蓋的對象**：`plugins/baransu/hooks/engine/engine.ts` 的狀態（`Memory`：`ready` 載入、`take`／`giveBack`、`save`）與讀寫它的方法：`promptSubmit`、`turnStarted`、`stepBegan`／`textStreamed`、`replyAppended`、`cleared`、`toolCall`、`turnCompleted`、`skillPrompt`、`cardFor`，8.43 起加上 `stopping`（`classic.Stop`）與 `enqueue`／`queued`；平台事件到這些方法的翻譯 `hooks/adapters/claude-code/hooks.ts`、`translate.ts`；存取 `$.state` 的 `ports.ts`（`hostState`）；`hooks/main.ts` 註冊的 `turn.step`；型別 `plugins/baransu/types/index.d.ts`。模型的每個動作原本對應 lint.ts 的一個 hook，現在對應一個引擎方法（一對一，見 Q6）。8.43 新增、但模型沒有描述的入口：`agentStarted`／`agentStopped`（spans）、`compacting`、`fileChanged`、`bump`／`rearm`／`wake`（timers），R18、R20 只靠論證
-- **描述的版本**：8.49.0 工作樹，還沒 commit（engine.ts sha256 `6990010f069c…`）：a741eba5 加上工具呼叫拆成前後兩半（TLC 55 個 run 已重跑），壓縮拆成前後兩半、新增 `wake()` 和 `toolRefused()`，以及 `stopFrom`（被留住之後 pre:stop 的檢查只讀新的回答；模型的 `textLong` 只管「有沒有交代現況」，那一項仍然讀整段，所以 `stopFrom` 不在模型裡；加了這個欄位之後重跑 `--quick` 55/55 符合預期，2026-11-18）。後面這些沒有重跑 TLC：它們只是把同一段邏輯分成兩個函式、多一個入口，Claude Code 走的路徑由新舊引擎比對證實逐字相同（壓縮略過、出錯、正常、沒有欠帳四種，`.claude/prove-it/records/2026-11-18-codex-lint-pilot.md`）。拆分前一版是 engine.ts sha256 `95aae7a99e22…`。上一版是 8.45.0（commit `c0d8ba13`；engine.ts sha256 `4a6586c2cf41…`）。
+- **描述的版本**：8.65.0（commit `04974997`，涵蓋的六個檔都沒有未 commit 的改動；engine.ts sha256 `f3bc73ddbcbf…`）。上一版是 8.49.0（commit `11b2cc63`，engine.ts sha256 `6990010f069c…`，當時記為還沒 commit 的工作樹）：a741eba5 加上工具呼叫拆成前後兩半（TLC 55 個 run 已重跑），壓縮拆成前後兩半、新增 `wake()` 和 `toolRefused()`，以及 `stopFrom`（被留住之後 pre:stop 的檢查只讀新的回答；模型的 `textLong` 只管「有沒有交代現況」，那一項仍然讀整段，所以 `stopFrom` 不在模型裡；加了這個欄位之後重跑 `--quick` 55/55 符合預期，2026-11-18）。後面這些沒有重跑 TLC：它們只是把同一段邏輯分成兩個函式、多一個入口，Claude Code 走的路徑由新舊引擎比對證實逐字相同（壓縮略過、出錯、正常、沒有欠帳四種，`.claude/prove-it/records/2026-11-18-codex-lint-pilot.md`）。拆分前一版是 engine.ts sha256 `95aae7a99e22…`。上一版是 8.45.0（commit `c0d8ba13`；engine.ts sha256 `4a6586c2cf41…`）。
+- **定稿雜湊（8.65.0）**：LintRules.tla `34477196ebaf…`、LintMod.tla `43db4ba48ce2…`、check.py `4755ed66f4f1…`（三個在 8.60.0 拿掉註解、出處搬到 `model/sources.md`，這次沒改）、engine.ts `f3bc73ddbcbf…`、timing.ts `7e73a6cc7951…`、adapters hooks.ts `9ed930eef40a…`、translate.ts `7354ad0950da…`、engine/ports.ts `ded13cce31d7…`、main.ts `46ac905910df…`、types/index.d.ts `8b9f3b3c332a…`
+- **維護紀錄（8.65.0，2026-12-09，`--maintain`）**：
+  - 先照原樣跑：`run.py quick` 的兩個檢查都沒有錯，各 1,188,960 個狀態（`invariants` 67.7 秒、`actions` 63.6 秒）。完整清單（`check.py --quick`，55 個 run）同一天補跑：55/55 符合預期，一次跑完 3,040 秒（預算臨時放寬到 4,000 秒，同時有別的 TLC 在跑所以比平常的 1,400 秒慢）。
+  - 8.65.1（2026-12-09）：`engine.ts` 多了 `typedRow`，`skillPrompt` 把你打的 skill 的卡片記在那則訊息的列 id 底下（`typed:#<row>`），狀態多兩個欄位 `typedRows`、`typedWaiting`。只改卡片存在哪個鍵，模型沒有卡片、也沒有這兩個欄位，R1–R21 管的狀態沒動：沒有影響。改完後 `run.py quick` 兩條重跑通過。
+  - 上一版的位置：engine.ts 的雜湊 `6990010f069c…` 就是 commit `11b2cc63`（8.49.0）的內容，所以要讀的是它之後動到涵蓋檔的五個 commit。
+  - 逐條分類，全部是「沒有影響」：
+    - `3e633362`（8.51.1）：engine.ts 把 push 被擋時的文字從「commit 前」改成「push 前」，commit／push 之後的檢查改寫「commit 後」「push 後」。只改送出的字，拿走、還回、送達的時機沒動。
+    - `ff16f02b`（8.56.1）：ports.ts 的 `RunResult` 多一個 `missing`（程式不在 PATH）。是檢查怎麼跑的結果，不是跨事件狀態。
+    - `7b29f8fc`（8.57.2）：engine.ts 改檔路徑和外部改檔路徑從 `relTo` 換成 `fileIn`（連結目標換回連結底下的寫法）。只決定哪個檔受檢查；模型假設「是不是改檔」的判斷正確，`touched` 不在模型裡。
+    - `1198be2c`（8.58.0）：收尾 skill 從 /ship 改名 /wrap，translate.ts 的 `DONE_SKILLS` 和 engine.ts `skillPrompt` 的 `e.skill === 'wrap'` 跟著改，`sessionRecord` 沒動。模型的 `Ship` 動作現在對應 /wrap 的 `skillPrompt`，動作本身和 R8、R9、R13 不變；`model/sources.md` 補上這個對應，動作名稱留著。
+    - `748442c5`（8.60.0）：六個涵蓋檔共刪 422 行、新增 0 行，刪掉的只有整行註解和 12 行空白，程式沒變。
+  - 模型：`LintMod.tla`、`LintRules.tla`、四個 `quick-*.cfg` 都沒改，所以原樣跑的結果就是這一版的結果，沒有另外重跑。
+  - 檢查會說「不」：`quick-fault.cfg`（Break=R11）紅在 `Invariant R11 is violated`，`quick-fault-R5.cfg`（Break=R5）紅在 `Action property R5 is violated`，各自只違反自己那一條。沒有改任何規則，所以沒有另外的壞版本要跑。
+  - 沒跑的：`--mutants`。
+  - 結果：in step（更新版本、雜湊與 `sources.md` 的出處）。
 - **定稿雜湊（8.45.0）**：LintRules.tla `0efaf38df2b2…`、LintMod.tla `74501647702a…`（兩個都沒變）、check.py `148453ec0cb6…`（加了 `--from`）、engine.ts `4a6586c2cf41…`、timing.ts `ea961ab7e008…`、adapters hooks.ts `b0784a8e5f63…`、translate.ts `cc2ca5999cfe…`、engine/ports.ts `e4b22e015c35…`、types/index.d.ts `2987bb06a0cd…`
 - **維護紀錄（Codex adapter 試點，2026-11-18）**：
   - 改動：`toolCall` 拆成 `callBefore`／`callAfter`，Claude Code 照樣在同一次呼叫裡把兩半接起來。另外新增 `toolBefore`／`toolAfter`／`toolAbandoned` 給 Codex 用。
@@ -57,7 +72,7 @@
   
   結果：updated（涵蓋與雜湊），in step。
   之後兩次 review 的修正（commit 的檢查改在所在的子 repo、`edited` 回傳是否清掉快取、`/lint` 逐檔跑）分類為「沒有影響」：都發生在拿走欠的東西之後，不寫 `$.state`，跨事件狀態沒變；沒有重跑 TLC，只更新雜湊（engine.ts `adea58e89a1e…`、ports.ts `6822c45ff5cf…`）。
-- **重跑**：快速 `python .claude/verify/run.py quick lint-mod-state`（兩個檢查，`invariants` 與 `actions`，合起來 R1–R21 全部在一個範圍 7 的狀態空間上，約 2 分鐘；`quick-*.cfg` 另有兩個植入的壞版本）；完整 `cd model && python check.py --quick`（51 個 run，MaxSteps 7，約 23 分鐘；預算 1500 秒）；不加 `--quick` 是 MaxSteps 8，會在預算用完時停下，結論不靠它。關鍵節點：`python check.py --mutants --quick`（約 26 分鐘，會超過預算停在最後一個，`clear-keeps` 另外跑）
+- **重跑**：快速 `python .claude/verify/run.py quick lint-mod-state`（兩個檢查，`invariants` 與 `actions`，合起來 R1–R21 全部在一個範圍 7 的狀態空間上，約 2 分鐘；`quick-*.cfg` 另有兩個植入的壞版本）；完整 `cd model && python check.py --quick`（55 個 run，MaxSteps 7，約 23 分鐘；預算 1500 秒，一次跑不完，用 `--from <規則>` 接著跑）；不加 `--quick` 是 MaxSteps 8，會在預算用完時停下，結論不靠它。關鍵節點：`python check.py --mutants --quick`（約 26 分鐘，會超過預算停在最後一個，`clear-keeps` 另外跑）
 - **設計期擴充（範圍類型，2026-11-03）**：替 `.claude/draft/lint-scope.md` 的新狀態 `LintState.answering`（「重新」的回應檢查）加上 R14–R17。模型新增：常數 `Ans`、變數 `answering`／`ansStep`／`rowLate`／`rowStep`、動作 `RowAppend`／`EmptyRow`，ghost `ansOwedG`／`ansStepG`／`answerRowG`／`checkNow`／`checksG`。結果：`--quick` 51 題中 50 題符合預期；第一版的 R3 因為狀態變多而逾時，放寬上限後守住（2,325,929 個狀態，123 秒），所以 `TIME_LIMIT` 改成 180 秒。現在的版本守住 R1–R17，每條 788,904 個狀態。這部分描述的是骨架，不是程式：實作後要跑 `--maintain`，從真正的程式重畫模型。雜湊：LintRules.tla `cfff4d96c89e…`、LintMod.tla `59458642a541…`、check.py `4c83ecd2187c…`。
 - **維護紀錄（8.40.2，2026-11-03）**：一輪結束分成「答完」與「被打斷」，被打斷的不欠交代（使用者 2026-11-03），模型的 `TurnComplete(answered)` 照改；新增 R12（8.40.1 的規則 A）、R13（答完的 /review 要記下）。重跑 `--quick` 41/41 符合預期（舊版本仍照之前打破，新版本守住 R1–R13，植入 bug 各被抓到）；`review-ignored` 突變現在打破 R13。
 

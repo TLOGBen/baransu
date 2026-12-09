@@ -329,6 +329,13 @@ function bind<H>(h: H, ports: Ports<H>, memory: Memory<H>): Lint<H> {
     },
 
     async skillPrompt(e: DoneSkillEvent): Promise<SkillPreface> {
+      const short = e.name.split(':').pop() as string
+      const row = S().typedRows?.[short]
+      if (row) {
+        const rows = { ...S().typedRows }
+        delete rows[short]
+        S().typedRows = rows
+      }
       if (e.skill === 'lint') {
         ports.config.reload()
         S().lintTurn = true
@@ -351,7 +358,8 @@ function bind<H>(h: H, ports: Ports<H>, memory: Memory<H>): Lint<H> {
       const where = manual ? '/lint' : `/${e.name}`
       const text = render(label, where, findings)
       const held = settle(manual ? 'manual' : 'pre:skill', findings).gate === 'hold'
-      const under = S().skillCalls?.[e.name] ?? `typed:${e.name.split(':').pop()}`
+      const under = S().skillCalls?.[e.name] ?? (row ? `typed:#${row}` : `typed:${short}`)
+      if (under === `typed:${short}`) S().typedWaiting = { ...(S().typedWaiting ?? {}), [short]: true }
       if (manual || findings.length) await post(h, ports, memory, skillCard(text.split('\n')[0], findings, e.skill === 'wrap' && held, isReview), under)
       const tailLine = manual
         ? '這是叫 /lint 時先跑的全部檢查。先把結果用一兩句話交代給使用者（沒有發現也說），再做使用者這次要求的事。'
@@ -372,6 +380,21 @@ function bind<H>(h: H, ports: Ports<H>, memory: Memory<H>): Lint<H> {
       if (callId) calls[name] = callId
       else delete calls[name]
       S().skillCalls = calls
+      save()
+    },
+
+    typedRow(name: string, row: string) {
+      const short = name.split(':').pop() as string
+      const waiting = S().typedWaiting?.[short] ? S().cards[`typed:${short}`] : undefined
+      if (S().typedWaiting?.[short]) {
+        const left = { ...S().typedWaiting }
+        delete left[short]
+        S().typedWaiting = left
+      }
+      if (waiting) {
+        delete S().cards[`typed:${short}`]
+        keepCard(S(), `typed:#${row}`, waiting)
+      } else S().typedRows = { ...(S().typedRows ?? {}), [short]: row }
       save()
     },
 

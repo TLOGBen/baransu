@@ -258,7 +258,7 @@ const validate = (spec, others = tasks) => {
   return {
     id, title: spec.title.trim(), kind: spec.kind, judge: spec.judge ?? "other-model", brief: spec.brief ?? "", accept: spec.accept ?? "", models: models.map((m) => [m[0], m[1], m[2] ?? ""]), allow,
     limit_s: Number(spec.limit_s ?? 900), owner: null, model: null, effort: null, paths: [...new Map(given.map((p) => [key(p), clean(p)])).values()],
-    depends: [...new Set(depends)], state: depends.length ? "waiting" : "ready", attempt: 0, questions: 0, env_fixed: false, respawn: false, answers: [], awaits: null, evidence: null,
+    depends: [...new Set(depends)], state: depends.length ? "waiting" : "ready", attempt: 0, questions: 0, env_fixed: false, respawn: false, recalled: false, answers: [], awaits: null, evidence: null,
   };
 };
 const enter = (t) => {
@@ -341,7 +341,7 @@ const hatch = (t, source, fresh) => {
   const u = { id: `b${n}`, task: t.id, harness: source[0], model: source[1], effort: source[2] ?? "", pass: crypto.randomBytes(4).toString("hex") };
   if (fresh) {
     move(t, "running", `attempt ${t.attempt + 1}, ${u.id} on ${u.harness}:${u.model}${u.effort ? `/${u.effort}` : ""}`);
-    Object.assign(t, { attempt: t.attempt + 1, questions: 0, awaits: null });
+    Object.assign(t, { attempt: t.attempt + 1, questions: 0, awaits: null, recalled: false });
   } else say(`${t.id}: ${u.id} on ${u.harness}:${u.model} carries on attempt ${t.attempt}`);
   Object.assign(t, { owner: u.id, model: u.model, effort: u.effort, respawn: false });
   let pid = null;
@@ -385,7 +385,12 @@ const settle = (t, u, stops) => {
       t.respawn = true;
       return say(`${t.id}: ${u.id} ended with ${openFinds(t, u).length} finds left; another bee carries on`);
     }
-    failAttempt(t, `${u.id} ended without a report (${u.cause})`);
+    if (!t.recalled && t.models.length) {
+      t.recalled = true;
+      t.respawn = true;
+      return say(`${t.id}: ${u.id} ended without a report (${u.cause}); called back once: another bee carries on attempt ${t.attempt}`);
+    }
+    failAttempt(t, `${u.id} ended without a report (${u.cause}), and so did the bee called back`);
     return t.state === "gap" && stops.push(`${t.id} is a gap: ${t.evidence}`);
   }
   if (t.accept) {
@@ -476,6 +481,7 @@ if (["brief", "find", "question", "report", "review", "verdict", "items", "summa
       if (meta("goal")) say(`\nThe job this task belongs to: ${meta("goal")}`);
       if (t.brief) say(`\n${t.brief}`);
       for (const a of t.answers) say(`\nAn earlier bee on this task asked: ${a.question}\nThe answer: ${a.answer}`);
+      if (t.recalled) say(`\nAn earlier bee on this attempt ended without a report. Look at what it left in your paths before you redo anything.`);
       say(`\nRules`);
       say(t.paths.length ? `- You may change only these paths: ${t.paths.join(", ")}. A change you need anywhere else is a question, never a workaround.` : `- You change no file of the project.`);
       say(`- Do not commit, push or delete anything the task did not make. A step that cannot be undone, or that a permission check holds, is a question.`);

@@ -7,7 +7,7 @@ tier = "quick"
 cwd = "model"
 cmd = ["python", "quick.py", "quick-base.cfg", "MC.tla"]
 needs = ["python", "tlc"]
-timeout = 150
+timeout = 300
 [check.admission]
 fault = "planted in the model, run separately: quick-fault.cfg sets Variant noPathCheck (the queen gives one path to two tasks)"
 red = "Error: Invariant R3 is violated."

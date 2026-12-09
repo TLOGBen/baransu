@@ -1,0 +1,23 @@
+{
+ "cards": {
+  "admitted": {
+   "head": "04974997011a143032d4b96ef7274f5969a0128e",
+   "identical": true,
+   "runs": 3,
+   "seconds": 35,
+   "when": "2026-12-09T08:23:16+00:00"
+  },
+  "synced": {
+   "files": {
+    "plugins/baransu/hooks/adapters/claude-code/view/card.ts": "4aef4ce3f58b9839c97a0d644e8972db809585e5efb4ec1ee8dc00acf0fa0bf8",
+    "plugins/baransu/hooks/adapters/claude-code/view/hooks.ts": "0a58404677dc571a20754b7ea89e5e451f0f5dfbd9384fc0734c0c6be96a0226",
+    "plugins/baransu/hooks/engine/engine.ts": "d8f5103446b1321a057a937d9554783412005f5a8831baeb56fa6d62c3c2a1ff",
+    "plugins/baransu/hooks/engine/text.ts": "3103bb892cca5f09fccb3d463a0988a11ac3da3ed598dab4dc6e480dd56e50d7",
+    "plugins/baransu/hooks/engine/timing.ts": "7e73a6cc7951442fa15a6a7de1bc070c351cf8ee01375a943d361faa61e74cbd",
+    "plugins/baransu/skills/lint/preset/sets/runtime.toml": "5533b1eaac9e526d818c9a3386e0fd3f852cfd8a3849d6ac684d1906c708d8c1"
+   },
+   "head": "04974997011a143032d4b96ef7274f5969a0128e",
+   "when": "2026-12-09T09:30:56+00:00"
+  }
+ }
+}

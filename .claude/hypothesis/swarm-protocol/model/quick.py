@@ -25,7 +25,7 @@ def main():
                 shutil.copy(f, work / f.name)
         shutil.copy(HERE / cfg, work / cfg)
         p = subprocess.run(
-            [tlc, "-workers", "1", "-deadlock", "-metadir", str(work / "meta"), "-config", cfg, module],
+            [tlc, "-workers", "4", "-deadlock", "-metadir", str(work / "meta"), "-config", cfg, module],
             cwd=work, env=dict(os.environ, JAVA_TOOL_OPTIONS="-Xmx3g"),
             capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
         )

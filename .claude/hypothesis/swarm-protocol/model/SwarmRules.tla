@@ -82,7 +82,7 @@ TypeOK ==
     /\ attempt \in [Tasks -> 0..(MaxAttempt + 1)]
     /\ awaiting \in [Tasks -> {"none", "lead", "user"}]
     /\ owner \in [Tasks -> Workers \cup {None}]
-    /\ report \in [Tasks -> {"none", "ev", "noev", "blockedLead", "blockedUser", "envFail"}]
+    /\ report \in [Tasks -> {"none", "ev", "noev", "partial", "blockedLead", "blockedUser", "envFail"}]
     /\ jobsAt \in [Tasks -> BOOLEAN]
     /\ wstate \in [Workers -> {"idle", "working", "jobs", "ended"}]
     /\ asked \in [Tasks -> BOOLEAN]

@@ -1,0 +1,20 @@
+{
+ "protocol": {
+  "admitted": {
+   "head": "04974997011a143032d4b96ef7274f5969a0128e",
+   "identical": true,
+   "runs": 3,
+   "seconds": 126,
+   "when": "2026-12-09T09:30:30+00:00"
+  },
+  "synced": {
+   "files": {
+    "plugins/baransu/skills/_shared/nest.md": "6715bc9b3998608e31f5b8fc6410ec070b2f04a04b430372cd90d8f140b1202f",
+    "plugins/baransu/skills/_shared/scripts/nest/nest.mjs": "8100014cc3557f8a821cb1260a429a5f9fc3707e605b776d88b9963f4a53ec96",
+    "plugins/baransu/skills/swarm/SKILL.md": "7efa67e73d4f4cf70130b25e54c077f2ef47ac40e0749705d5fc054352b67a8e"
+   },
+   "head": "04974997011a143032d4b96ef7274f5969a0128e",
+   "when": "2026-12-09T09:24:16+00:00"
+  }
+ }
+}

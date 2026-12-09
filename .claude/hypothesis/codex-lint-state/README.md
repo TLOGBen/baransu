@@ -11,11 +11,11 @@
 - **主張與量詞**：在所有事件順序、所有平行 hook 程式的交錯、任何一支 hook 程式在任何一步被終止的情況下，(1) R1–R21 與 C1–C6 守住；(2) **等價**（使用者 2026-11-18：「目前 claude code 的所有 lint 機制都可以在 codex 重現（除了 ux）」）——同一串事件交給 Claude Code adapter 和 Codex adapter，模型收到的擋下、修正要求、提醒內容相同，最晚在同一步收到；卡片不比
 - **規則確認**：已確認（使用者 2026-11-18：R1–R21 沿用、C1–C6、等價；讀法 D1 選 A、D2 選寧可重送）
 - **涵蓋的對象**：Codex adapter 對每個 hook 事件的處理順序：拿鎖 → 讀回 `LintState` → 跑引擎方法 → 回答 Codex → 原子寫回 → 放鎖，以及引擎把工具呼叫和壓縮拆成前後兩半。引擎本體的狀態邏輯沿用 `lint-mod-state` 已證明的模型。
-  - 程式：`plugins/baransu/hooks/adapters/codex/{main,store}.ts`；`engine.ts` 的 `callBefore`／`callAfter`、`compactBefore`／`compactAfter`、`wake`。
+  - 程式：`plugins/baransu/hooks/adapters/codex/{main,store}.ts`；`plugins/baransu/hooks/engine/engine.ts` 的 `callBefore`／`callAfter`、`compactBefore`／`compactAfter`、`wake`。
   - **鎖照程式建模**（`LockMode = "code"`，2026-11-18 `--maintain`）：hard link 一步建鎖；回收分三步——拿回收鎖、再確認舊鎖過期才刪、放回收鎖；回收鎖的主人死掉時由下一個等的人清掉；拿鎖期間每 10 秒心跳，所以只有死掉或卡住（`Stall`）的程式的鎖會過期；回答 Codex 前和寫回前各確認一次鎖還是自己的（`WriteGuard`）。設計版（`LockMode = "pid"`）的 run 保留，當作對照。
   - **沒有建模、靠論證繼承的**：回覆的計數（依序讀 transcript，`turn_context` 是新的一輪、`token_usage_record` 是一次回覆結束）、`after:*`（每支 hook 在鎖內呼叫引擎的 `wake()`）、使用者送出訊息、session 開始、subagent 開始與結束、壓縮前後。它們都是在鎖內跑完的一個引擎方法，Q1 的論證同樣適用；壓縮的前後兩半和工具呼叫的前後兩半是同一種形狀（拿走的東西存成紀錄，交給後一半或還回去）。
-- **描述的版本**：8.49.0 工作樹（a741eba5 之後，還沒 commit）：store.ts `dcbd73bf335f…`、main.ts `acedaf13e727…`、engine.ts `6990010f069c…`。
-- **定稿雜湊**：CodexHooks.tla `052ce55fe05f…`、CodexRules.tla `0be43ae10521…`、check.py `fa8509f2f1f8…`
+- **描述的版本**：8.65.0（commit 04974997，涵蓋的三個檔沒有未 commit 的改動）：`plugins/baransu/hooks/adapters/codex/store.ts` `8ad1749c54d2…`、`plugins/baransu/hooks/adapters/codex/main.ts` `b6ba20e82991…`、`plugins/baransu/hooks/engine/engine.ts` `f3bc73ddbcbf…`（sha256）。
+- **定稿雜湊**：CodexHooks.tla `a4a0c264e376…`、CodexRules.tla `de43252d80a6…`、check.py `87c981daacaf…`、quick.py `eb26b68b3a1b…`（8.60.0 只拿掉註解，定義和 run 清單沒有動；說明搬到 `model/sources.md`）
 - **重跑**：`python .claude/verify/run.py quick codex-lint-state/state`（跑完整 19 個 run，約 40 秒，指紋與判定見 `check.toml`）；完整（同一組 run 直接看每一行）：`cd model && python check.py`（19 個 run，約 45 秒）；只跑程式版：`python check.py code code-stall code-stall-noguard`（約 6 秒）
 
 ## 問題帳
@@ -124,7 +124,7 @@ Codex Sol 6.2 只拿到主張、規則、計畫檔、引擎與 adapter 的原始
 
 一輪裡有：兩個平行、內容相同、需要先擋一次的動作（第 1 次回覆）；第 2 次回覆再送一次同樣的動作；Stop；使用者下一則訊息。從上一輪欠下 1 件事，Stop 再排 1 件。最多 1 到 2 支 hook 程式在任一步被殺。範圍夠用的理由：每個植入的錯都在這個範圍裡被抓到，被殺次數從 1 加到 2，結論不變。
 
-標為假設的前提：見前提表。沒有建模的部分：引擎本身（交給 `lint-mod-state`）、subagent 的 hook（和主迴圈用同一套機制）、壓縮前後、檢查的內容。
+標為假設的前提：見前提表。沒有建模的部分：引擎本身（交給 `lint-mod-state`）、`pruneOld`（session 開始時在鎖外清其他 session 的舊狀態檔）、subagent 的 hook（和主迴圈用同一套機制）、壓縮前後、檢查的內容。
 
 ## 路徑
 
@@ -156,3 +156,13 @@ Codex Sol 6.2 只拿到主張、規則、計畫檔、引擎與 adapter 的原始
 ## 維護紀錄
 
 - **2026-11-18 `--maintain`（8.49.0 工作樹）**：把鎖照程式建模（`code`），新增 7 個 run；19 個 run 全部符合預期。對回程式時找到「鎖存在超過 150 秒一律過期」等於回收活著的人的鎖，改成心跳加上回答前、寫回前確認鎖（store.ts、main.ts），模型證實守住。C2 的例外延伸到卡住、鎖被收回的程式（使用者已確認）。Q2 對程式結清；Q6 由 Codex 實跑改成範圍內。
+- **2026-12-09 `--maintain`（8.49.0 → 8.65.0，commit 04974997）**：結果是**同步**，模型沒有改。照原樣先跑一次，19 個 run 全部符合預期，狀態數和上一次相同。涵蓋的三個檔從 11b2cc63（8.49.0，雜湊和上一版 README 記的相同）到 04974997 有六個 commit，逐一對過模型，都不影響模型描述的東西：
+  - e2206161（8.50.2）：`Interrupt` 事件等鎖最多 1.5 秒，其他事件仍 5 秒（main.ts `INTERRUPT_LOCK_WAIT_MS`）。沒有影響：模型的 `GiveUp` 沒有時間，等在活著的人後面的程式任何時候都可以放棄，放棄一律放行（C5）；等多久只改變 P1 那條路多常發生。commit 訊息寫明原因（Codex 把 Interrupt hook 限制在 3 秒）。
+  - d0b50c51（8.51.0）：使用者訊息裡的連結只留文字再判斷語言（main.ts `UserPromptSubmit`）。沒有影響：鎖內引擎方法的輸入。
+  - 3e633362（8.51.1）：送給模型的字依動作寫「push 前」「commit 後」「push 後」（engine.ts）。沒有影響：只改文字，欠帳的拿走和交付不變。
+  - 7b29f8fc（8.57.2）：改檔路徑用 `fileIn` 換回連結底下的路徑（engine.ts）。沒有影響：只改哪些檢查對得上。
+  - 1198be2c（8.58.0）：`ship` 改名 `wrap`（main.ts `DONE`、engine.ts）。沒有影響。
+  - 748442c5（8.60.0）：三個檔的註解全部拿掉，程式碼一行沒動。沒有影響。
+  
+  鎖的每一步重新對過現在的 store.ts 和 main.ts `main()`：hard link 建鎖、`#stale`（pid 已死或 150 秒沒碰）、`#reap` 三步、10 秒心跳、回答前 `owns()`、寫回前 `owns()`、放棄回答 `{}`，和 `LockMode = "code"` 一致。沒有新的程式寫狀態檔或鎖（`SessionFile` 仍只有 main.ts 用）。檢查還會說不：同一次 run 裡 8 個弄壞的版本各自打破自己的規則（`code-stall-noguard`→C1、`no-lock`→C1、`timeout-break`→C1、`no-reclaim`→C6、`write-first-c3`→C3、`giveup-deny`→C5、`design-c4`／`code-c4`／`answering-plus-kill`→C4、`design-c2-tight`→C2Strict）。沒有做的：`pruneOld`（session 開始時在鎖外刪 14 天沒動、沒有鎖檔的其他 session 狀態檔）從 8.49.0 起就在、這次沒有變，模型一直沒有涵蓋它。
+- **8.65.1（2026-12-09）**：`engine.ts` 多了 `typedRow`，`skillPrompt` 把你打的 skill 的卡片記在那則訊息的列 id 底下（`typed:#<row>`），狀態多兩個欄位 `typedRows`、`typedWaiting`。只改卡片存在哪個鍵，Codex 不畫卡片，`store.ts` 存取狀態的方式不變：沒有影響，模型沒有改。打包檔 `codex/plugins/baransu/hooks/lint.mjs` 已重建。

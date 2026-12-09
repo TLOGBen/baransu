@@ -107,6 +107,7 @@ export interface Lint<H> {
 
   skillPrompt(e: DoneSkillEvent): Promise<SkillPreface>
   skillCalling(name: string, callId: string | undefined): void
+  typedRow(name: string, row: string): void
   cardFor(callId: string): Card | undefined
   agentCardsUnder(callId: string): readonly Card[]
 

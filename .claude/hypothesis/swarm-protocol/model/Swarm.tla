@@ -34,7 +34,7 @@ Init ==
     /\ waitFor = [t \in Tasks |-> None]
     /\ who = "none"
     /\ answered = [t \in Tasks |-> FALSE]
-    /\ resumed = [t \in Tasks |-> FALSE]
+    /\ resumed = [t \in Tasks |-> {}]
     /\ blocks = [t \in Tasks |-> 0]
     /\ envFixed = [t \in Tasks |-> FALSE]
     /\ jobUsed = [w \in Workers |-> FALSE]
@@ -86,7 +86,7 @@ Start(t, w) ==
     /\ jobsAt' = [jobsAt EXCEPT ![t] = FALSE]
     /\ wstate' = [wstate EXCEPT ![w] = "working"]
     /\ jobUsed' = [jobUsed EXCEPT ![w] = FALSE]
-    /\ resumed' = [resumed EXCEPT ![t] = FALSE]
+    /\ resumed' = [resumed EXCEPT ![t] = {}]
     /\ blocks' = [blocks EXCEPT ![t] = 0]
     /\ waitFor' = [waitFor EXCEPT ![t] = None]
     /\ who' = "lead"
@@ -129,11 +129,15 @@ Take(t) ==
          [] report[t] = "envFail" /\ envFixed[t] ->
               /\ FailAttempt(t)
               /\ UNCHANGED <<waitFor, attempt, report, wstate, resumed, blocks, envFixed>>
-         [] report[t] = "none" /\ ~resumed[t] ->
-              /\ resumed' = [resumed EXCEPT ![t] = TRUE]
+         [] report[t] = "partial" ->
+              /\ resumed' = [resumed EXCEPT ![t] = @ \cup {"carry"}]
               /\ ResumeWorker(t)
               /\ UNCHANGED <<waitFor, board, attempt, awaiting, owner, blocks, envFixed>>
-         [] report[t] = "none" /\ resumed[t] ->
+         [] report[t] = "none" /\ "recall" \notin resumed[t] ->
+              /\ resumed' = [resumed EXCEPT ![t] = @ \cup {"recall"}]
+              /\ ResumeWorker(t)
+              /\ UNCHANGED <<waitFor, board, attempt, awaiting, owner, blocks, envFixed>>
+         [] report[t] = "none" /\ "recall" \in resumed[t] ->
               /\ FailAttempt(t)
               /\ UNCHANGED <<waitFor, attempt, report, wstate, resumed, blocks, envFixed>>
     /\ UNCHANGED <<waitFor, jobsAt, asked, answered, jobUsed, compacted>>
@@ -226,6 +230,7 @@ JobDone(w) ==
 Report(w, r) ==
     /\ wstate[w] = "working" \/ (V("reportDuringJob") /\ wstate[w] = "jobs")
     /\ Busy(w)
+    /\ r = "partial" => ("carry" \notin resumed[TaskOf(w)] \/ V("unboundedCarry"))
     /\ report' = [report EXCEPT ![TaskOf(w)] = r]
     /\ jobsAt' = [jobsAt EXCEPT ![TaskOf(w)] = (wstate[w] = "jobs")]
     /\ wstate' = [wstate EXCEPT ![w] = "ended"]
@@ -251,7 +256,7 @@ Answer(t) ==
     /\ UNCHANGED <<waitFor, board, attempt, awaiting, owner, report, jobsAt, wstate, asked,
                    resumed, blocks, envFixed, jobUsed, compacted>>
 
-Reports == {"ev", "noev", "blockedLead", "blockedUser", "envFail"}
+Reports == {"ev", "noev", "partial", "blockedLead", "blockedUser", "envFail"}
 
 LeadStep(t) == \/ AddTask(t) \/ Promote(t) \/ Cascade(t) \/ Take(t) \/ Verify(t)
                \/ Retry(t) \/ Ask(t) \/ MarkPathWait(t)

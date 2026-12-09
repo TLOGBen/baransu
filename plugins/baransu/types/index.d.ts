@@ -19,6 +19,8 @@ export type LintState = {
   cards: Record<string, LintCard>
   languageFrom?: 'check' | 'setting' | 'guess'
   skillCalls?: Record<string, string>
+  typedRows?: Record<string, string>
+  typedWaiting?: Record<string, boolean>
   agentCalls?: Record<string, string>
   answering?: { id: number; kinds: ('restate' | 'explain' | 'report' | 'retry')[]; step: number }[]
   answerSeq?: number
