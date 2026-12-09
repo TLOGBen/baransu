@@ -27,6 +27,7 @@ Claude Code：`/baransu:review`　Codex：`$baransu:review`
 - 繁中 review 報告：載入了哪些原則、每個位置的判定、每個問題的表頭（原則、影響、嚴重程度、信心）、兩段引文與五段鏈（現象／影響／根源／基石／驗證）、三題各一行（做到了／多做了／做小了；說不準的寫「不確定」）、獨立性聲明、剩餘限制；報告尾巴兩份一行一項的清單：「不確定」（拿不出成立證據、也還證明不了問題的地方，以及要跑才能確認的 coverage lost，每項寫出怎樣才能定案）與「排除」（提出過、後來判成立的候選，以及 verifier 丟掉的 finding，各附理由）；有不確定、或只有嚴重程度 0～2 的問題，最多 PARTLY PROVEN；有嚴重程度 ≥3 的問題、或紀錄顯示宣稱範圍內的失敗，就是 NOT PROVEN；結尾判定由印在報告裡的規則算出——PROVEN／PARTLY PROVEN／NOT PROVEN——再加「若只能改一處」與一行「{N} 項問題（嚴重程度 ≥3 的 {M} 項）、{K} 項不確定」。
 - 零 finding 加上明確範圍，就是完整結果。
 - 需要保存時寫到 `.claude/review/<slug>.md`（`/wrap` 會歸檔）。
+- `--full` 另外留下 `.claude/review/<slug>/nest.db`：每筆發現、檢查過的引文和驗證者的判定。
 
 **不適用**
 - 審「使用者專案」的 agent 配置與 AI 可維護性 → `/health`

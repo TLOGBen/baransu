@@ -22,7 +22,7 @@ The pinned target, the goal, the scope, the principles directory, and either the
 4. For a consumer, derive what it needs from what its code does with the fact（「第 N 行拿這個值去做 Y，所以它需要 Z」）, then check that it gets it. That derived need, with its line, is the second citation.
 5. Add what the walk missed — another form of a changed name, a caller the search did not show, the rule that governs a touched file — and name it as added.
 6. Use a principle's move as the second citation where `index.md` says; where no place speaks, label it 「沒有地方寫明，但違反原則 X 第 n 條」.
-7. Where only a run could settle a question, it is uncertain: record 「coverage lost: needs X」 naming the record the author should produce. Your evidence is what already exists: files, history, diffs, and the author's recorded runs. Commands you use read; none runs the target, its tests, a build, or an experiment, and none writes anything.
+7. Where only a run could settle a question, it is uncertain: record 「coverage lost: needs X」 naming the record the author should produce. Your evidence is what already exists: files, history, diffs, and the author's recorded runs. Commands you use read; none runs the target, its tests, a build, or an experiment, and none writes anything but your finds and your report through a nest.
 
 ## What each finding carries
 
@@ -33,6 +33,14 @@ The pinned target, the goal, the scope, the principles directory, and either the
 - **The chain** — phenomenon (what A does, under which concrete trigger), impact (what B shows failing, and which part of the goal), root (why it could be written), bedrock (the restated statement that makes it impossible, deletion and simplification first, with the level it belongs at: architecture, type, check, test, or documentation, and why a higher level does not work).
 
 A finding whose trigger you cannot state is not a finding. "I would have done it differently" is not a finding.
+
+## When you are handed a nest
+
+Under `--full` your whole brief is one line: a `node … nest.mjs brief …` command. Run it. It prints the target, the goal, the change map, the walk, the principles path, and the exact commands that take what you produce; those commands are the only thing you write.
+
+- Record each finding, and each exclusion, the moment you reach it, with the `find` command it shows: `text` is the phenomenon and the impact in one or two sentences; `kind` is the way it fails — `states-another`, `omits` or `lacks-need` — or `exclusion`; `cites` is citation A, then citation B, each with its file, line and the text quoted from that line (for an exclusion, the line that proves the place holds; for a principle's move, its line in the principle file); `fields` holds `header`, `severity`, `confidence`, `trigger`, `root` and `bedrock`.
+- The nest refuses a find whose quote is not on the line it names. Correct it from the file, never from memory; a quote you cannot find there means the finding is not one.
+- Everything else under What you return goes into your one `report`, which is your last act.
 
 ## What you return
 

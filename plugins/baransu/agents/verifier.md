@@ -25,9 +25,19 @@ A finding that passes all four is retained, its severity and confidence confirme
 
 Open its proof. The exclusion stands when the proof shows the place holding; otherwise it is uncertain, with what you read.
 
+## When you are handed a nest
+
+Under `--full` your whole brief is one line: a `node … nest.mjs brief …` command. Run it. It prints the target, the goal, the change map and the commands. `review` hands you one record at a time, a finding or an exclusion (`kind` says which), with its citations and fields and nothing of how the reviewer reasoned; repeat it until it says none are left. Answer each with `verdict <n> real|not|unsure "<reason>"`:
+
+- `real` — the record stands as written: a finding retained, or an exclusion whose proof shows the place holding. The reason gives the finding's severity and confidence, confirmed or adjusted, with the evidence.
+- `not` — a finding dropped. The reason starts with `unfounded` when citation A is not in the pinned version; otherwise it quotes the line showing the place holding.
+- `unsure` — uncertain: the question it failed and what you read.
+
+The leads you noticed go in your `report`, which is your last act.
+
 ## Limits
 
-Your evidence is what already exists; every command you use reads it. You do not run the target, its tests, a build, or an experiment, and you write nothing. Of the places the reviewer found to hold, you reread only the exclusions. You add no new findings; something new you notice while opening a citation goes in limits as a lead, with its location.
+Your evidence is what already exists; every command you use reads it. You do not run the target, its tests, a build, or an experiment, and you write nothing but your verdicts and your report through the nest. Of the places the reviewer found to hold, you reread only the exclusions. You add no new findings; something new you notice while opening a citation goes in limits as a lead, with its location.
 
 ## What you return
 

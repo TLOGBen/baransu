@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const MAX_ATTEMPT = 2;
 const KINDS = ["scout", "worker", "reviewer", "writer", "measurer", "lint"];
-const FIELDS = ["id", "title", "kind", "paths", "depends", "brief", "accept", "models", "allow", "limit_s"];
+const FIELDS = ["id", "title", "kind", "paths", "depends", "brief", "accept", "models", "allow", "limit_s", "judge"];
 const HARNESSES = ["claude", "codex", "agy"];
 const VERDICTS = ["real", "not", "unsure"];
 const SELF = fileURLToPath(import.meta.url).replace(/\\/g, "/");
@@ -22,7 +22,7 @@ const USAGE = `usage: node nest.mjs <command> <nest-dir> ...
   resume <dir> <id>                          accept <dir> <id> <evidence>
   fail <dir> <id> <reason>                   log <dir> <phase> <decision> <why> <evidence> <result>
   show <dir>                                 read <dir> <id>
-  finds <dir> [real|not|unsure|open]         out <dir> <unit>
+  finds <dir> [real|not|unsure|open] [long]  out <dir> <unit>
   close <dir>
  bee (each with --as <unit>:<pass>)
   brief <dir>                                find <dir> <json|@file>
@@ -81,7 +81,7 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, seq INTEGER, json TEXT);
 CREATE TABLE IF NOT EXISTS units (id TEXT PRIMARY KEY, task TEXT, harness TEXT, model TEXT, effort TEXT, pass TEXT, pid INTEGER, born INTEGER, seen INTEGER, died INTEGER, cause TEXT);
 CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY, task TEXT, attempt INTEGER, unit TEXT, type TEXT, who TEXT, body TEXT, at INTEGER, read INTEGER DEFAULT 0);
-CREATE TABLE IF NOT EXISTS finds (id INTEGER PRIMARY KEY, task TEXT, unit TEXT, model TEXT, file TEXT, line INTEGER, body TEXT, kind TEXT, cites TEXT, at INTEGER, judge TEXT, verdict TEXT, reason TEXT);
+CREATE TABLE IF NOT EXISTS finds (id INTEGER PRIMARY KEY, task TEXT, unit TEXT, model TEXT, file TEXT, line INTEGER, body TEXT, kind TEXT, cites TEXT, fields TEXT, at INTEGER, judge TEXT, verdict TEXT, reason TEXT);
 CREATE TABLE IF NOT EXISTS decisions (id INTEGER PRIMARY KEY, ts TEXT, phase TEXT, decision TEXT, why TEXT, evidence TEXT, result TEXT, shown INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS gates (id TEXT PRIMARY KEY, at TEXT, cmd TEXT);
 CREATE TABLE IF NOT EXISTS output (unit TEXT PRIMARY KEY, body TEXT);
@@ -215,7 +215,7 @@ const status = () => {
   const f = findCounts();
   return (
     `${live.length} tasks: ${n("verified")} verified, ${n("running")} running, ${n("blocked")} blocked (${onUser} on the user), ${n("ready")} ready, ${n("waiting")} waiting, ${n("gap")} gap` +
-    ` · free seats ${Math.max(0, Number(meta("seats") ?? 0) - n("running"))}` + (can.length ? ` · can start: ${can.join(", ")}` : "") + (f ? `\n${f}` : "")
+    ` · free seats ${Math.max(0, Number(meta("seats") ?? 0) - n("running"))}` + (can.length ? ` · can start: ${can.join(", ")}` : "") + ` · laid out at ${meta("head") ?? "no commit"}` + (f ? `\n${f}` : "")
   );
 };
 const newRows = () => {
@@ -254,8 +254,9 @@ const validate = (spec, others = tasks) => {
   if (spec.accept !== undefined && (typeof spec.accept !== "string" || !spec.accept.trim())) refuse(`${id}: accept is one command line`);
   const allow = spec.allow ?? [];
   if (!Array.isArray(allow) || allow.some((a) => typeof a !== "string" || /["`$]/.test(a))) refuse(`${id}: allow is a list of tool rules without quotes`);
+  if (!["other-model", "other-bee"].includes(spec.judge ?? "other-model")) refuse(`${id}: judge is other-model or other-bee`);
   return {
-    id, title: spec.title.trim(), kind: spec.kind, brief: spec.brief ?? "", accept: spec.accept ?? "", models: models.map((m) => [m[0], m[1], m[2] ?? ""]), allow,
+    id, title: spec.title.trim(), kind: spec.kind, judge: spec.judge ?? "other-model", brief: spec.brief ?? "", accept: spec.accept ?? "", models: models.map((m) => [m[0], m[1], m[2] ?? ""]), allow,
     limit_s: Number(spec.limit_s ?? 900), owner: null, model: null, effort: null, paths: [...new Map(given.map((p) => [key(p), clean(p)])).values()],
     depends: [...new Set(depends)], state: depends.length ? "waiting" : "ready", attempt: 0, questions: 0, env_fixed: false, respawn: false, answers: [], awaits: null, evidence: null,
   };
@@ -358,7 +359,9 @@ const hatch = (t, source, fresh) => {
 };
 const pick = (t) => t.models.find((m) => !get("SELECT down FROM models WHERE key = ?", `${m[0]}:${m[1]}`)?.down);
 const worked = (u) => get("SELECT (SELECT count(*) FROM finds WHERE unit = ?) + (SELECT count(*) FROM finds WHERE judge = ? AND verdict IS NOT NULL) + (SELECT count(*) FROM reports WHERE unit = ?) AS n", u.id, u.id, u.id).n;
-const openFinds = (model) => all("SELECT * FROM finds WHERE verdict IS NULL AND model <> ? ORDER BY json_extract(cites, '$[1].file'), file, line", model ?? "");
+const mine = (t, u) => (t.judge === "other-bee" ? ["unit <> ?", u.id] : ["model <> ?", u.model]);
+const openFinds = (t, u) => all(`SELECT * FROM finds WHERE verdict IS NULL AND ${mine(t, u)[0]} ORDER BY json_extract(cites, '$[1].file'), file, line`, mine(t, u)[1]);
+const judged = (u) => get("SELECT count(*) AS n FROM finds WHERE judge = ? AND verdict IS NOT NULL", u.id).n;
 const settle = (t, u, stops) => {
   const did = worked(u);
   const k = `${u.harness}:${u.model}`;
@@ -378,9 +381,9 @@ const settle = (t, u, stops) => {
     return stops.push(`${t.id} asks the ${q.who === "env" ? "queen (environment)" : q.who}: ${oneLine(q.body)}`);
   }
   if (!done.length) {
-    if (t.kind === "reviewer" && did) {
+    if (t.kind === "reviewer" && judged(u)) {
       t.respawn = true;
-      return say(`${t.id}: ${u.id} ended with ${openFinds(u.model).length} finds left; another bee carries on`);
+      return say(`${t.id}: ${u.id} ended with ${openFinds(t, u).length} finds left; another bee carries on`);
     }
     failAttempt(t, `${u.id} ended without a report (${u.cause})`);
     return t.state === "gap" && stops.push(`${t.id} is a gap: ${t.evidence}`);
@@ -395,13 +398,17 @@ const settle = (t, u, stops) => {
       failAttempt(t, `the nest ran: ${t.accept} → exit ${r.status} · ${tail}`);
       if (t.state === "gap") stops.push(`${t.id} is a gap: ${t.evidence}`);
     }
-  } else if (t.kind === "scout") verify(t, `${get("SELECT count(*) AS n FROM finds WHERE task = ?", t.id).n} finds, each with its quotes checked`);
+  } else if (t.kind === "scout" && get("SELECT count(*) AS n FROM finds WHERE task = ?", t.id).n) verify(t, `${get("SELECT count(*) AS n FROM finds WHERE task = ?", t.id).n} finds, each with its quotes checked`);
   else if (t.kind === "reviewer") {
-    const left = openFinds(u.model).length;
-    if (left) {
+    const left = openFinds(t, u).length;
+    if (left && judged(u)) {
       markRead(t.id);
       t.respawn = true;
       say(`${t.id}: ${left} finds are not judged yet; another bee carries on`);
+    } else if (left) {
+      markRead(t.id);
+      failAttempt(t, `${u.id} reported with ${left} finds left and judged none`);
+      if (t.state === "gap") stops.push(`${t.id} is a gap: ${t.evidence}`);
     } else verify(t, `${get("SELECT count(*) AS n FROM finds WHERE verdict IS NOT NULL").n} finds judged`);
   } else if (t.kind === "writer" && meta("summary")) verify(t, "the summary names every item");
   else stops.push(`${t.id} reported and has no acceptance command: read it (read ${t.id}), then accept or fail`);
@@ -456,7 +463,10 @@ const gate = (at, payload) => {
   }
 };
 const beeCmd = (u, what) => `node --no-warnings '${SELF}' ${what} '${NEST}' --as ${u.id}:${u.pass}`;
-const showFind = (f) => `find #${f.id} [${f.kind}] ${f.file}:${f.line} — seen by ${strength(f)} model(s)\n${f.body}\ncites:\n${JSON.parse(f.cites).map((c) => `  ${c.file}:${c.line}  ${c.quote}`).join("\n")}`;
+const showFind = (f) =>
+  `find #${f.id} [${f.kind}] ${f.file}:${f.line} — seen by ${strength(f)} model(s)\n${f.body}\n` +
+  Object.entries(JSON.parse(f.fields ?? "{}")).map(([k, v]) => `${k}: ${v}\n`).join("") +
+  `cites:\n${JSON.parse(f.cites).map((c) => `  ${c.file}:${c.line}  ${c.quote}`).join("\n")}`;
 
 if (["brief", "find", "question", "report", "review", "verdict", "items", "summary"].includes(cmd)) {
   tx(() => {
@@ -474,14 +484,15 @@ if (["brief", "find", "question", "report", "review", "verdict", "items", "summa
       if (t.kind === "scout") {
         say(`\nWhat counts${meta("standard") ? `:\n${meta("standard")}` : ": every place where what is written and what the code does differ."}`);
         say(`\nFor each one, run this with the JSON on its standard input: ${beeCmd(u, "find")}`);
-        say(`  {"text": "<what differs, in one or two sentences>", "kind": "<a kind the standard names>", "cites": [{"file": "<path>", "line": <n>, "quote": "<exact text on that line>"}, …]}`);
+        say(`  {"text": "<what differs, in one or two sentences>", "kind": "<a kind the standard names>", "cites": [{"file": "<path>", "line": <n>, "quote": "<exact text on that line>"}, …], "fields": {"<name>": "<text>", …}}`);
+        say(`  fields is optional: whatever else your task says a find carries.`);
         say(`  The first cite is the place you report; add a cite for each line that shows it. A quote is copied from the file, never retyped from memory: the nest checks it.`);
         say(`  Something the standard does not settle is reported with kind "unsure": do not decide it yourself.`);
       } else if (t.kind === "reviewer") {
-        say(`\nYou judge what other models found. Your one question for each find: did its author read the files correctly? Whether it counts is settled by the standard, not by you.`);
+        say(`\nYou judge what ${t.judge === "other-bee" ? "another bee" : "other models"} found. For each find, read the cited files yourself and judge whether it stands as written. What counts is settled by the standard and by your task above, never by taste.`);
         if (meta("standard")) say(`\nThe standard:\n${meta("standard")}`);
         say(`\nRepeat until it says none are left: ${beeCmd(u, "review")}  — read the cited files yourself, then`);
-        say(`  ${beeCmd(u, "verdict")} <find> real|not|unsure "<the line that shows it>"   (unsure: the facts are right and the standard does not settle it)`);
+        say(`  ${beeCmd(u, "verdict")} <find> real|not|unsure "<the line that shows it, and whatever else your task asks of a verdict>"   (unsure: what you read does not settle it; say what would)`);
       } else if (t.kind === "writer") {
         say(`\nRun ${beeCmd(u, "items")} and write, for a person who was not here, what was found or done: lead with what matters most, name every item as #<id>. Then, with the text on its standard input: ${beeCmd(u, "summary")}`);
       } else {
@@ -494,10 +505,12 @@ if (["brief", "find", "question", "report", "review", "verdict", "items", "summa
       if (typeof f.text !== "string" || !f.text.trim() || typeof f.kind !== "string" || !Array.isArray(f.cites) || !f.cites.length) refuse('a find is {"text", "kind", "cites": [{"file", "line", "quote"}, …]}');
       for (const c of f.cites) if (typeof c.file !== "string" || !Number.isInteger(c.line) || typeof c.quote !== "string" || !c.quote.trim()) refuse('each cite is {"file": "<path>", "line": <whole number>, "quote": "<text>"}');
       f.cites = f.cites.map((c) => ({ file: clean(c.file), line: c.line, quote: c.quote }));
+      const fields = f.fields ?? {};
+      if (typeof fields !== "object" || Array.isArray(fields) || Object.values(fields).some((v) => typeof v !== "string")) refuse('fields is an object of text values, such as {"severity": "3"}');
       gate("find", f);
-      const twin = get("SELECT id FROM finds WHERE unit = ? AND file = ? AND abs(line - ?) <= 3", u.id, f.cites[0].file, f.cites[0].line);
-      if (twin) refuse(`you already recorded find #${twin.id} at that place`);
-      const r = exec("INSERT INTO finds (task, unit, model, file, line, body, kind, cites, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", t.id, u.id, u.model, f.cites[0].file, f.cites[0].line, f.text.trim(), oneLine(f.kind), JSON.stringify(f.cites), now());
+      const twin = get("SELECT id FROM finds WHERE unit = ? AND kind = ? AND file = ? AND abs(line - ?) <= 3", u.id, oneLine(f.kind), f.cites[0].file, f.cites[0].line);
+      if (twin) refuse(`you already recorded find #${twin.id} of that kind at that place`);
+      const r = exec("INSERT INTO finds (task, unit, model, file, line, body, kind, cites, fields, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", t.id, u.id, u.model, f.cites[0].file, f.cites[0].line, f.text.trim(), oneLine(f.kind), JSON.stringify(f.cites), JSON.stringify(fields), now());
       say(`recorded find #${r.lastInsertRowid}`);
     } else if (cmd === "question") {
       const [who, ...words] = rest;
@@ -513,7 +526,7 @@ if (["brief", "find", "question", "report", "review", "verdict", "items", "summa
     } else if (cmd === "review") {
       if (t.kind !== "reviewer") refuse(`${t.id} is a ${t.kind} task`);
       const dead = "judge IN (SELECT id FROM units WHERE died IS NOT NULL)";
-      const open = all(`SELECT * FROM finds WHERE verdict IS NULL AND model <> ? AND (judge IS NULL OR judge = ? OR ${dead}) ORDER BY json_extract(cites, '$[1].file'), file, line`, u.model, u.id);
+      const open = all(`SELECT * FROM finds WHERE verdict IS NULL AND ${mine(t, u)[0]} AND (judge IS NULL OR judge = ? OR ${dead}) ORDER BY json_extract(cites, '$[1].file'), file, line`, mine(t, u)[1], u.id);
       if (!open.length) return say("none are left. Report and stop.");
       exec("UPDATE finds SET judge = ? WHERE id = ?", u.id, open[0].id);
       say(`${showFind(open[0])}\n(${open.length - 1} more after this one)`);
@@ -521,7 +534,8 @@ if (["brief", "find", "question", "report", "review", "verdict", "items", "summa
       const [id, v, ...words] = rest;
       const f = get("SELECT * FROM finds WHERE id = ?", Number(id));
       if (!f) refuse(`no find ${id}`);
-      if (f.model === u.model) refuse(`find #${f.id} was written by your own model: another model judges it`);
+      if (t.kind !== "reviewer") refuse(`${t.id} is a ${t.kind} task`);
+      if (t.judge === "other-bee" ? f.unit === u.id : f.model === u.model) refuse(`find #${f.id} was written by ${t.judge === "other-bee" ? "you" : "your own model"}: another judges it`);
       if (!VERDICTS.includes(v)) refuse(`a verdict is one of ${VERDICTS.join(", ")}`);
       exec("UPDATE finds SET judge = ?, verdict = ?, reason = ? WHERE id = ?", u.id, v, text(words, "the reason"), f.id);
       say(`find #${f.id}: ${v}`);
@@ -581,9 +595,13 @@ if (cmd === "close") {
     }
     for (const u of all("SELECT id FROM units")) fold(u.id);
     load();
+    const done = tasks.filter((t) => t.state === "verified").map((t) => t.id);
+    const kept = all("SELECT o.unit, u.task FROM output o JOIN units u ON u.id = o.unit").filter((r) => !done.includes(r.task));
+    for (const id of done) exec("DELETE FROM output WHERE unit IN (SELECT id FROM units WHERE task = ?)", id);
     say(status());
+    say(`bee output kept for what did not verify: ${kept.map((r) => r.unit).join(", ") || "none"}`);
   });
-  db.exec("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;");
+  db.exec("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE; VACUUM;");
   db.close();
   for (const name of ["logs", "agy-settings.json", "nest.db-wal", "nest.db-shm"]) fs.rmSync(P(name), { recursive: true, force: true });
   say(`closed: ${NEST}/nest.db is all that is left of the run`);
@@ -597,6 +615,7 @@ tx(() => {
     const n = Number(rest[0] ?? 4);
     if (!Number.isInteger(n) || n < 1) refuse("seats is a whole number of at least 1");
     meta("seats", n);
+    meta("head", spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8", windowsHide: true }).stdout?.trim() || "no commit");
     exec("INSERT INTO gates VALUES ('cite', 'find', ?)", JSON.stringify(["node", path.join(path.dirname(SELF), "cite.mjs").replace(/\\/g, "/")]));
     fs.writeFileSync(P(".gitignore"), "logs/\n*.db-wal\n*.db-shm\n", "utf8");
     fs.writeFileSync(P("agy-settings.json"), JSON.stringify({ permissions: { allow: ["command(node)", "command(rg)", "command(git)", "command(ls)", "command(cat)"] } }, null, 2) + "\n", "utf8");
@@ -690,6 +709,8 @@ tx(() => {
     const t = find(id);
     if (t.state !== "running") refuse(`${id} is ${t.state}: only a running task is accepted`);
     if (!unread(id, "report").length) refuse(`${id} has no unread report: it is not accepted. If its bee has ended, record it with fail`);
+    const owner = get("SELECT * FROM units WHERE id = ?", t.owner);
+    if (t.kind === "reviewer" && owner && openFinds(t, owner).length) refuse(`${id}: ${openFinds(t, owner).length} finds are not judged yet: it is not accepted`);
     verify(t, `report #${unread(id, "report").at(-1).id}: ${oneLine(text(words, "the evidence"))}`);
   } else if (cmd === "fail") {
     const [id, ...words] = rest;
@@ -706,10 +727,12 @@ tx(() => {
     const rows = all("SELECT * FROM reports WHERE task = ? ORDER BY id", find(rest[0]).id);
     say(rows.length ? rows.map((r) => `── report #${r.id} · ${r.type}${r.who ? ` to the ${r.who}` : ""} · attempt ${r.attempt} · ${r.unit}${r.read ? "" : " · unread"}\n${r.body}`).join("\n\n") : "no reports");
   } else if (cmd === "out") {
-    say(get("SELECT body FROM output WHERE unit = ?", rest[0] ?? "")?.body ?? `nothing kept for ${rest[0]}: a bee's output is kept once it has ended`);
+    say(get("SELECT body FROM output WHERE unit = ?", rest[0] ?? "")?.body ?? `nothing kept for ${rest[0]}: a bee's output is kept once it has ended, and close deletes it when its task was verified`);
   } else if (cmd === "finds") {
-    const want = rest[0];
+    const long = rest.includes("long");
+    const want = rest.find((x) => x !== "long");
     const rows = all("SELECT * FROM finds ORDER BY file, line").filter((f) => !want || (want === "open" ? !f.verdict : f.verdict === want));
+    if (long) return say(rows.map((f) => `${showFind(f)}\nverdict: ${f.verdict ?? "not judged"}${f.reason ? ` — ${f.reason}` : ""}`).join("\n\n") || "no finds");
     say(rows.length ? table(["#", "verdict", "kind", "place", "seen by", "model", "find", "reviewer"], rows.map((f) => [f.id, f.verdict ?? "", f.kind, `${f.file}:${f.line}`, strength(f), f.model, f.body, f.reason ?? ""]), 110) : "no finds");
   } else if (cmd === "show") {
     const waiting = tasks.filter((t) => t.state === "blocked" && t.awaits?.from === "user");

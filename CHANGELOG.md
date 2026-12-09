@@ -2,6 +2,27 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [8.65.0] - 2026-12-09
+
+### Changed
+
+- `/review --full` 的發現改由巢傳遞：審查者每找到一筆就寫進 `.claude/review/<slug>/nest.db`，引文不在它寫的那一行就被擋下；驗證者一次拿一筆，看不到審查者的推理。報告從 `finds <巢> long` 的結果寫成。預設的單一審查者不變。
+- 巢程式從 `skills/swarm/scripts/` 搬到 `skills/_shared/scripts/nest/`，說明搬到 `skills/_shared/nest.md`；`/swarm`、`/review`、`/wrap` 用同一份。
+- `close` 會刪掉已驗收任務的蜜蜂輸出（失敗、缺口、沒做完的留著），再壓縮 `nest.db`。`/wrap` 歸檔前也會收 `.claude/review/` 底下的巢。
+
+### Added
+
+- 發現可以帶 `fields`：任務自己定義的具名文字欄位，例如嚴重程度、根源。
+- 審查任務的 `judge` 欄位：`other-model`（預設）只判別家模型寫的發現，`other-bee` 判別隻蜜蜂寫的，給只有一家模型的環境用。
+- `finds <巢> long` 印出每筆發現的全文、欄位、引文和判定。
+- `init` 記下當時的 commit，`show` 會印出來。
+
+### Fixed
+
+- 審查蜂交了回報卻一筆發現都沒判時，巢以前會不算嘗試地一直換下一隻；現在算失敗一次，兩次成缺口。
+- 偵查蜂交零筆發現時以前直接驗收；現在 `run` 停下來，由蜂后讀回報後 `accept` 或 `fail`。
+- 蜂后手動 `accept` 審查任務時，還有發現沒判就拒收。
+
 ## [8.64.0] - 2026-12-09
 
 ### Changed（/swarm 換成 SQLite 的巢，蜜蜂是三家的無頭 CLI）

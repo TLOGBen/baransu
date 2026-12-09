@@ -17,7 +17,7 @@ Write to the user in the user's language.
 
 - **Outcome**: The job done by bees, every task ending verified or named as a gap, and one report.
 - **Done when**: Every task in the nest is `verified` or `gap`; everything the bees produced went through one independent review by a model that did not produce it, and one check of its fixes; the decision log was audited against the transcript and read by a reviewer on another model; the report has been given.
-- **Evidence**: The nest `.claude/swarm/<slug>/nest.db`, kept by `scripts/nest.mjs`: each task with its evidence, each bee's report, each acceptance command the nest ran with its output, each find with its checked quotes and its reviewer's verdict, and the decision log.
+- **Evidence**: The nest `.claude/swarm/<slug>/nest.db`, kept by `../_shared/scripts/nest/nest.mjs`: each task with its evidence, each bee's report, each acceptance command the nest ran with its output, each find with its checked quotes and its reviewer's verdict, and the decision log.
 - **Output**: The bees' changes in the tree (uncommitted unless the user asked), the nest, a report to the user each time the crew changes, and the closing report in the conversation. `/wrap` archives `.claude/swarm/`.
 - **Automation**: ultracode=neutral, loop=assisted（when driven non-interactively — /loop, cron, Workflow — read `../_shared/loop-contract.md` first and apply its PAUSE semantics）
 
@@ -25,7 +25,7 @@ PAUSE classification for non-interactive drivers: `references/loop-pauses.md`.
 
 ## The nest
 
-The nest is one SQLite file, `.claude/swarm/<slug>/nest.db`, and only `node <this skill>/scripts/nest.mjs <command> <nest> ...` reads or writes it: its commands are the protocol's legal moves, and it refuses any other with the reason. The queen's commands lay out and steer the work; a bee's commands, each carrying the pass the nest gave that bee, hand it its brief and take its finds, question and report. The commands, the states and the model they implement are in `references/nest.md`. What the program prints is what the user reads: give them its output — the board after you lay it out, the change lines, the status line, each question it says to ask, and the decision rows it prints.
+The nest is one SQLite file, `.claude/swarm/<slug>/nest.db`, and only `node <this skill>/../_shared/scripts/nest/nest.mjs <command> <nest> ...` reads or writes it: its commands are the protocol's legal moves, and it refuses any other with the reason. The queen's commands lay out and steer the work; a bee's commands, each carrying the pass the nest gave that bee, hand it its brief and take its finds, question and report. The commands, the states and the model they implement are in `../_shared/nest.md`. What the program prints is what the user reads: give them its output — the board after you lay it out, the change lines, the status line, each question it says to ask, and the decision rows it prints.
 
 The nest is the swarm's memory. After a compaction or in a new session, run `show`, then `run`, never read the conversation: `run` finds the bees that ended while nobody watched and settles each one. Show the user again every question still waiting on them.
 

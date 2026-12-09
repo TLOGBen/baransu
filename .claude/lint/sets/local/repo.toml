@@ -8,7 +8,7 @@ message = "引擎和 util 不碰平台：把需要的東西加成 engine/ports.t
 [check.no-detached-spawn]
 on = ["post:edit", "pre:commit", "pre:push"]
 severity = "error"
-file = ["plugins/baransu/skills/swarm/**", "codex/plugins/baransu/skills/swarm/**"]
+file = ["plugins/baransu/skills/_shared/scripts/nest/**", "codex/plugins/baransu/skills/_shared/scripts/nest/**"]
 forbid = 'detached:\s*true|DETACHED_PROCESS|CREATE_NEW_CONSOLE'
 message = "背景啟動別的 CLI 一律無頭、不要 detached：Windows 會給子行程自己的主控台，它每跑一個指令就彈一個 pwsh 視窗。用 shell、windowsHide、stdio 導到檔案再 unref；非 Windows 才需要 detached，寫成 process.platform !== \"win32\""
 
