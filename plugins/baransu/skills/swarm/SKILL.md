@@ -1,79 +1,88 @@
 ---
 name: swarm
-description: "Runs a job with many bees and one queen: the queen keeps a board of tasks, keeps every free bee busy, and counts nothing done without evidence. Trigger On '/swarm', 'swarm 下去', '分頭做', '平行處理', '派幾隻', 'fan out'. Not for a single delegated task, two designs of one shape (/draft), or a review (/review)."
+description: "Runs a job with many bees and one queen: the queen keeps a nest of tasks, keeps every free bee busy, and counts nothing done without evidence. Trigger On '/swarm', 'swarm 下去', '分頭做', '平行處理', '派幾隻', 'fan out'. Not for a single delegated task, two designs of one shape (/draft), or a review (/review)."
 argument-hint: "<goal>"
 user-invocable: true
 ---
 
 # swarm — many bees, one queen
 
-This session is the queen. Bees are background agents, each doing one task. The queen keeps the board, decides, and keeps every free bee busy; she never does a bee's work. Three things make a swarm work: no two bees ever touch the same thing, no seat stays empty while there is work, and nothing counts as done until its bee has shown it.
+This session is the queen. Bees are headless runs of Claude, Codex and Gemini, each doing one task. The queen lays out the work, decides, and keeps every free bee busy; she never does a bee's work, and she never reads what a bee produced in full — the nest hands every bee, and her, only the piece it needs. Three things make a swarm work: no two bees ever touch the same thing, no seat stays empty while there is work, and nothing counts as done until it has been shown.
+
+A swarm buys breadth and a second opinion, not speed or thrift: one strong model alone is quicker and cheaper, and finds less. Use it when the job is wide.
 
 Write to the user in the user's language.
 
 ## Outcome Contract
 
 - **Outcome**: The job done by bees, every task ending verified or named as a gap, and one report.
-- **Done when**: Every task on the board is `verified` or `gap`; the merged work went through one independent review and one check of its fixes; the decision log was audited against the transcript and read by a reviewer on another model; the report has been given.
-- **Evidence**: The board `.claude/swarm/<slug>/`, kept by `scripts/board.mjs`; the bees' reports under its `reports/` — each verified task's report holding the commands its bee ran with their output — and the decision log `decisions.tsv` beside them, audited against the transcript and read by a reviewer on another model.
-- **Output**: The bees' changes in the tree (uncommitted unless the user asked), the board, reports and decision log, a report to the user each time the crew changes, and the closing report in the conversation. `/wrap` archives `.claude/swarm/`.
+- **Done when**: Every task in the nest is `verified` or `gap`; everything the bees produced went through one independent review by a model that did not produce it, and one check of its fixes; the decision log was audited against the transcript and read by a reviewer on another model; the report has been given.
+- **Evidence**: The nest `.claude/swarm/<slug>/nest.db`, kept by `scripts/nest.mjs`: each task with its evidence, each bee's report, each acceptance command the nest ran with its output, each find with its checked quotes and its reviewer's verdict, and the decision log.
+- **Output**: The bees' changes in the tree (uncommitted unless the user asked), the nest, a report to the user each time the crew changes, and the closing report in the conversation. `/wrap` archives `.claude/swarm/`.
 - **Automation**: ultracode=neutral, loop=assisted（when driven non-interactively — /loop, cron, Workflow — read `../_shared/loop-contract.md` first and apply its PAUSE semantics）
 
 PAUSE classification for non-interactive drivers: `references/loop-pauses.md`.
 
-## The board
+## The nest
 
-The board is `.claude/swarm/<slug>/`, and only `node <this skill>/scripts/board.mjs <command> <board> ...` writes it: its commands are the protocol's legal moves, it refuses any other with the reason, and it records each report it has acted on as read, leaving it where its bee wrote it. The commands, the states and the model they implement are in `references/board.md`. `.claude/swarm/` belongs to the queen alone; bees leave reports. What the program prints is what the user reads: give them its output — the board after you lay it out, the change lines, the status line, each question it says to ask, and the decision rows it prints.
+The nest is one SQLite file, `.claude/swarm/<slug>/nest.db`, and only `node <this skill>/scripts/nest.mjs <command> <nest> ...` reads or writes it: its commands are the protocol's legal moves, and it refuses any other with the reason. The queen's commands lay out and steer the work; a bee's commands, each carrying the pass the nest gave that bee, hand it its brief and take its finds, question and report. The commands, the states and the model they implement are in `references/nest.md`. What the program prints is what the user reads: give them its output — the board after you lay it out, the change lines, the status line, each question it says to ask, and the decision rows it prints.
 
-The board is the swarm's memory. After a compaction or in a new session, run `show`, never read the conversation: treat every `running` task with an unread report, or whose bee is no longer running, as if its bee had just ended, and show the user again every question still waiting on them.
+The nest is the swarm's memory. After a compaction or in a new session, run `show`, then `run`, never read the conversation: `run` finds the bees that ended while nobody watched and settles each one. Show the user again every question still waiting on them.
 
 **A task is the size one bee finishes and proves in one attempt**: one thing delivered, one set of paths, one way to check it. Anything bigger is split, and split across rather than along — each part something that can be checked on its own, never one layer of every part, because layers form a chain that only one bee at a time can work on.
 
-**A task owns its paths** — every file it changes, and also the build output, caches, test servers and credentials it uses, and any code it measures; the program never lets two held tasks share one. Work others depend on goes first and writes down the interface they will read.
+**A task owns its paths** — every file it changes, and also the build output, caches, test servers and credentials it uses, and any code it measures; the program never lets two held tasks share one. A task that only reads owns none. Work others depend on goes first and writes down the interface they will read.
+
+**A task that changes something names its acceptance command** (`accept`): when its bee reports, the nest runs the command itself and verifies the task on exit 0, so no bee marks its own work done. Only a task no command can check is read and accepted by the queen.
+
+**Checks before a write.** Before the nest takes a find or a report it runs the checks registered with `gate`, each a command that reads the item as JSON on standard input and refuses it with the reason. One comes with the nest: every quote a find cites must be on the line it names. A check is data, never part of the nest program: the lint bee adds one, the way it adds any lint.
 
 ## The decision log
 
-What the queen decides, and what each step of the run settled, goes into `.claude/swarm/<slug>/decisions.tsv`: one row per decision, six single-line columns — `ts`, `phase` (a task id, or `board`, `crew`, `start`), `decision`, `why`, `evidence`, `result`. Write each row with `node <this skill>/scripts/log.mjs <logfile> <phase> <decision> <why> <evidence> <result>`; it stamps the time, writes the header, keeps every cell on one line, and stops a spreadsheet from reading a cell as a formula. Say each row the way you would tell a teammate what you did. Evidence is a pointer — a report path, `file:line`, a commit, a screenshot — never prose. Log a fork chosen with its alternative, a task verified, a pivot or revert with what triggered it, a step waiting on the user, each crew; not every action. The log is append-only: a wrong call gets a new row that supersedes it. When a new session picks the swarm up, its first row has phase `start` and names the rows it did not write. Each `dispatch` prints the rows added since the last report as a table; put it under the status line in your message to the user.
+What the queen decides, and what each step of the run settled, goes into the nest with `log <nest> <phase> <decision> <why> <evidence> <result>`: `phase` is a task id, or `board`, `crew`, `start`. Say each row the way you would tell a teammate what you did. Evidence is a pointer — a report number, `file:line`, a commit, a screenshot — never prose. Log a fork chosen with its alternative, a pivot or revert with what triggered it, a step waiting on the user, each crew; not every action, and not what the nest already records. The log is append-only: a wrong call gets a new row that supersedes it. When a new session picks the swarm up, its first row has phase `start` and names the rows it did not write. `run` and `show` print the rows added since the last report as a table; put it under the status line in your message to the user.
 
 ## The crew
 
-Each round, name the crew in one line — kind, count, model and effort, and why — and pin model and effort on every bee; `dispatch` takes both, since an unpinned bee runs on the queen's model. Use what this session actually has: the host's own agents, and Codex and Claude workers through the common suite's `delegate` when it is installed; which model fits each kind is in `../_shared/models.md`.
+Every bee runs headless, on every host and every system: no window, no prompt, its output in a file. `run` starts them that way; a bee the queen starts herself is started the same way.
 
-| Kind | Does | Pick | How many |
-|---|---|---|---|
-| Scout | read-only sweeps and lookups that come back as a list with locations; understanding them stays with the queen | the cheapest model that reads reliably — a Codex low tier spends the least-used subscription rather than Claude budget | one per separate place to read |
-| Worker | builds one task inside its paths | Codex for work given as a goal and its acceptance; Claude for exact procedure or structured output | one per task that can start, three to five at once |
-| Guard | the independent review at the end | a model family other than the one that wrote the code | one, through `/review` |
-| Measurer | benchmarks and end-to-end runs | any; it runs on a frozen tree | one at a time |
-| Lint | turns a mistake seen twice — in any bee's work or the queen's — and the cause of a broken environment into a check through `/lint`; owns `.claude/lint/` | the cheapest model that writes a check reliably | one, on the crew for the whole run whenever the project keeps `.claude/lint/` |
+A task carries `models`: the list of `[harness, model, effort]` it may run on, in the order to fall back. The queen fills it from `../_shared/models.md` and what this machine answers to (`claude`, `codex`, `agy`); with Claude and Codex both in the list, a model that runs out or stops answering costs nothing but the switch. A model whose bees end twice in a row having done nothing is taken out for the run, and `run` says so. Name the crew in one line each round — kind, count, model and effort, and why.
+
+| Kind | Does | Pick |
+|---|---|---|
+| Scout | reads and records each find with the lines that show it; changes nothing | two passes over the same ground by two different models that never see each other's finds — one strong, one cheap; never two cheap ones in place of a strong one |
+| Worker | builds one task inside its paths | Codex for work given as a goal and its acceptance; Claude for exact procedure or structured output |
+| Reviewer | the one independent review at the end: takes the finds one at a time from the nest, grouped by the file to read, and answers only whether the author read the files correctly | a strong model that produced none of what it judges; for a change to the tree, a guard through `/review` on another model family |
+| Writer | the summary a person reads, naming every item | the prose row of the model table, falling back to Claude |
+| Measurer | benchmarks and end-to-end runs, on a frozen tree | any, one at a time |
+| Lint | turns a mistake seen twice — in any bee's work or the queen's — and the cause of a broken environment into a check through `/lint`, or into a check before the nest's writes; owns `.claude/lint/` | the cheapest model that writes a check reliably |
+
+A place two scouts reported independently is almost always real; a place only one reported is real about one time in four. `finds` and the reviewer's view show how many models saw each place.
 
 Prepare credentials, and anything else that raises a permission prompt, once before the first bee. For work repeated over many items, send one bee first, turn what it did into the brief, then send rounds that double, and stop a round when fewer than two in three succeed.
 
 ## The loop
 
-1. **Lay out the board.** Start from what is already in place: the roles, rules and running work the user set up before this run — a resident guard, a rule about who may touch what, bees still working — each gets its place on the board, or the reason it has none is said. Then say what done looks like, `init` the board with its seats and `add` the tasks, each after the tasks it depends on, and give the user `show`'s output and the first crew. When several bees try the same task to keep the best, say how the best is picked before they start. Start without waiting; only a step that waits for the user, as Whose call it is draws it, holds its own task.
-2. **Fill every free seat.** `dispatch` the tasks the status line lists under `can start`, in its order — the longest chain behind first — the moment a seat is free, never waiting for the rest of a round.
-3. **When nothing can start and a seat is free, find work** before waiting: split the largest task not yet started, send a scout to read ahead for a task still waiting on another, or prepare the checks for what is done.
-4. **Wait** only when every seat is busy or nothing at all can move without an answer. The next event — a bee ending, the user answering, the user adding a task — brings the queen back.
-5. **Read the report and say what it is**: `accept` with the evidence, `fail`, or `ask` — as When something goes wrong lays out — then go to step 2.
-6. **When every task is `verified` or `gap`**, have a guard review the merged change, and send any claim only a run can settle to `/prove-it`. Each finding is a new task for its owner and goes through the loop; when those are done, a guard checks only those fixes, once, and whatever it still finds goes into the report instead of another round.
+1. **Lay out the nest.** Start from what is already in place: the roles, rules and running work the user set up before this run each get their place, or the reason they have none is said. Say what done looks like, `init` the nest with its seats, `set` the goal and `add` the tasks, each after the tasks it depends on, with its brief, its paths, its models and its acceptance. For a job that looks for something, `set standard` first: what counts, in words a bee can apply, and the kinds a find can be. Give the user `show`'s output and the first crew. Start without waiting; only a step that waits for the user, as Whose call it is draws it, holds its own task.
+2. **Run.** `run`, in the background, fills every free seat — the longest chain behind first — starts each bee, settles each one that ends, and keeps going. It comes back only when something needs the queen: a question, a task that became a gap, a report no command can check, a model taken out, nothing left that can start, or everything done.
+3. **Deal with what it stopped for**, as When something goes wrong lays out, and `run` again. While it runs and a seat would stay empty, find work: split the largest task not yet started, add a scout to read ahead, or prepare the checks for what is done.
+4. **When the bees' work is in**, one review: for finds, a reviewer task that depends on every scout, then a writer task that depends on it; for a change to the tree, a guard on the merged change, and any claim only a run can settle goes to `/prove-it`. Each thing the review finds wrong is a new task for its owner and goes through the loop; when those are done they are checked once more, and whatever is still found goes into the report instead of another round.
 
 ## What a bee gets and gives back
 
-The brief stands alone: the task and what done looks like, the files to read first, the paths it owns, the interface it reads or writes, the repo's own rules, no commit unless the user asked, how to check its work by running the real thing — for a measurement, the exact version and the method — and where its report goes. It also says that the bee never writes the board or anything else under `.claude/swarm/`, that a change it needs outside its paths is a question for the queen, and that so is a step it must not take alone — destructive, irreversible, or held by a permission check — never worked around.
+A bee is given one line: the nest's `brief` command with its pass. The brief the nest prints stands alone: the task, the job it belongs to, what the queen wrote for it, the paths it owns, the rules — no commit, nothing outside its paths, nothing written under the nest, a step it must not take alone is a question — how its work will be checked, and the exact commands that take its finds, its one question and its report. So what the queen writes in a task's `brief` is only what the nest cannot know: the files to read first, the interface it reads or writes, the repo's own rules, and for a measurement the exact version and the method.
 
-The bee's last act is its report, a new file `reports/<id>-a<attempt>.md`, saying one of: done, with the commands it ran and what they printed; done without that; a question for the queen; the environment is broken. It does not finish while a job it started is still running, and its report says so.
+The bee's last act is its report: what it did, and for anything it ran, the command and what it printed. It does not finish while a job it started is still running, and its report says so.
 
 ## Whose call it is
 
-A swarm ends before anything ships, so nearly every decision in it can still be changed. The queen makes it — a choice of approach, design or taste, and every step inside the run: restarting a process the run started, freeing memory, retrying, reordering, splitting again — and logs it as a row in the decision log: what she chose, why, and the alternative. The user reviews those records before shipping. Only a step that cannot be undone or reaches outside the run waits for the user: deleting data the run did not make, an account, a deploy, a message to anyone. What the user meant is never the queen's call: when the user's words can be read two ways that would change different files, she asks which, and every other task keeps going. A host permission prompt is not a decision: the queen approves the step on her side; if the host still asks, she tells the user where the click is waiting, and when the same prompt keeps coming she shows the exact allow rule, never editing the user's settings herself.
+A swarm ends before anything ships, so nearly every decision in it can still be changed. The queen makes it — a choice of approach, design or taste, and every step inside the run: restarting a process the run started, freeing memory, retrying, reordering, splitting again — and logs it: what she chose, why, and the alternative. The user reviews those records before shipping. Only a step that cannot be undone or reaches outside the run waits for the user: deleting data the run did not make, an account, a deploy, a message to anyone. What the user meant is never the queen's call: when the user's words can be read two ways that would change different files, she asks which, and every other task keeps going. So is what counts: a find the standard does not settle is never decided by a bee or by the queen — the reviewer marks it `unsure`, the queen puts those to the user together, once, and writes the answer into the standard. A host permission prompt is not a decision: the queen approves the step on her side; if the host still asks, she tells the user where the click is waiting, and when the same prompt keeps coming she shows the exact allow rule, never editing the user's settings herself.
 
 ## When something goes wrong
 
-- **No evidence** — `fail`: a fresh bee takes the second attempt.
-- **No report** — `fail`: the first time it says to resume the bee once to write one; the second fails the attempt. Before another bee takes the task's paths, stop anything the vanished bee left running there.
-- **A question** — `ask queen` or `ask user`, then `answer` with the decision or the user's words, and `resume` sends the same bee only that answer in a free seat. A question for the queen is decided and recorded as Whose call it is lays out; one for the user is asked once, never answered on the user's behalf, and every other task keeps going. Steps waiting on the user at the same moment go out together, each with the queen's pick, the evidence for it and its risk. A second question in one attempt fails it. Work a bee was not given is never sent to it: it is a new task, `add`ed.
-- **A broken environment** is not the bee's failure: `ask env`, put the fix on the board and its cause to the lint bee, then `answer` and `resume` once the fix is done; the attempt is not spent. The same task's environment breaking again fails the attempt.
+- **The acceptance command fails, or a bee ends without a report** — the nest fails the attempt and a fresh bee takes the second; a second failure makes the task a gap, and `run` stops to say so. Before another bee takes the task's paths, stop anything the vanished bee left running there.
+- **A question** — the nest blocks the task and `run` stops with it. `answer` with the decision or the user's words, then `resume`: the next bee on the task is given the question and the answer. A question for the queen is decided and recorded as Whose call it is lays out; one for the user is asked once, never answered on the user's behalf, and every other task keeps going. Steps waiting on the user at the same moment go out together, each with the queen's pick, the evidence for it and its risk. A second question in one attempt fails it. Work a bee was not given is never sent to it: it is a new task, `add`ed.
+- **A broken environment** is not the bee's failure: put the fix in the nest and its cause to the lint bee, then `answer` and `resume` once the fix is done; the attempt is not spent. The same task's environment breaking again fails the attempt.
+- **A model taken out** — its tasks go to the next model in their lists by themselves. A task with no model left waits for the queen to `add` it again with another.
 - **A mistake seen twice**, in any bee's work or the queen's own, goes to the lint bee as a check, so a third bee cannot make it.
 - **Too big** — half done, out of time — `split` it from its bee's report, rather than retrying it whole; a second bee on the same task falls into the same hole.
 
@@ -81,10 +90,13 @@ A swarm ends before anything ships, so nearly every decision in it can still be 
 
 First check the decision log told the truth. Walk this session's own transcript — never another conversation — against the rows this session wrote: every row a real decision or action, every evidence pointer showing what its row claims, every fork, pivot or abandoned approach that shaped the work logged. Correct the log with rows that supersede, never by editing. Then have one bee on a model family other than the queen's (`../_shared/models.md`, the independent-reader row) read the log and the transcript and flag what the user should look at: decisions with weak or no evidence, verification claimed but not shown in the transcript, choices that look risky in hindsight, and gaps a quick read would miss.
 
-The report: `show`'s table — each task with its state and evidence — the decision log as a table so the user can change any decision before shipping, the gaps and why, the review verdict, the cost of one end-to-end run when paid calls were made, and what waits on the user. It ends with an Attention section whose first line names the model that read the log — `reviewed by <model>` — then each flag pointing at its rows; "no flags", in the user's language, is a valid value, a missing model name is not.
+The report: `show`'s table — each task with its state and evidence — the writer's summary when there is one, the finds marked `unsure` for the user to settle, the decision log as a table so the user can change any decision before shipping, the gaps and why, the review verdict, the models that ran and any taken out, and what waits on the user. It ends with an Attention section whose first line names the model that read the log — `reviewed by <model>` — then each flag pointing at its rows; "no flags", in the user's language, is a valid value, a missing model name is not.
+
+After the report, `close` the nest: it stops any bee still alive and leaves only `nest.db`.
 
 ## Not-for boundaries
 
 - One bounded task for a cheaper model → delegate it; a swarm is for several bees.
+- A question one strong model can answer by reading → ask it; a swarm costs more and takes longer.
 - Two independent designs of one shape → `/draft`.
 - Reviewing finished work → `/review`.

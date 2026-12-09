@@ -1,0 +1,117 @@
+# nest — the program that keeps the swarm
+
+`scripts/nest.mjs` is the swarm protocol as a program over one SQLite file, `<nest>/nest.db`: every command is one legal move in one transaction, an illegal one is refused with the reason and exit 1, and the nest is left as it was. It prints one line per change (`T12: running → verified`) and then the status line. Node 22.5 or newer (`node:sqlite`), no dependencies.
+
+```
+node <this skill>/scripts/nest.mjs <command> <nest> ...
+ queen
+  init <nest> [seats]                        seats <nest> <n>
+  set <nest> standard|goal <text|@file>      gate <nest> <id> find|report <command...>   (gate <nest> <id> off)
+  add <nest> <task-json|@file>               split <nest> <id> <parts-json|@file>
+  run <nest>                                 dispatch <nest> <id> <bee> <model> <effort>
+  ask <nest> <id> queen|user|env <question>  answer <nest> <id> <answer>
+  resume <nest> <id>                         accept <nest> <id> <evidence>
+  fail <nest> <id> <reason>                  log <nest> <phase> <decision> <why> <evidence> <result>
+  show <nest>                                read <nest> <id>
+  finds <nest> [real|not|unsure|open]        out <nest> <unit>
+  close <nest>
+ bee (each with --as <unit>:<pass>)
+  brief <nest>                               find <nest>            (JSON on standard input)
+  question <nest> queen|user|env <text>      report <nest>          (text on standard input)
+  review <nest>                              verdict <nest> <find> real|not|unsure <reason>
+  items <nest>                               summary <nest>         (text on standard input)
+```
+
+`<nest>` is the nest folder, `.claude/swarm/<slug>/`. Text a command takes is its remaining words, `@<file>`, or — with none, or `-` — its standard input.
+
+## A task
+
+`add` takes `{"id"?, "title", "kind", "paths"?, "depends"?, "brief"?, "accept"?, "models"?, "allow"?, "limit_s"?}`; without an id it gets the next `T<n>`.
+
+| Field | Holds |
+|---|---|
+| `kind` | scout, worker, reviewer, writer, measurer or lint |
+| `paths` | what the task owns. A file or a folder, and a folder owns everything under it; stored in one spelling — forward slashes, no `./`, `.` or `..` segments, no trailing slash, relative to the project root — and compared in that spelling and in one case. A glob and a path that leaves the project are refused |
+| `depends` | task ids already in the nest, so dependencies cannot form a cycle; `split` checks for one |
+| `brief` | what the queen tells the bee beyond what the nest prints |
+| `accept` | one command line. When the bee reports, the nest runs it from the project root; exit 0 verifies the task, anything else fails the attempt. Its output is kept as a report of type `check` |
+| `models` | `[[harness, model, effort], …]`, harness `claude`, `codex` or `agy`, in the order to fall back. `run` starts the first one not taken out. A task without it is started by the queen with `dispatch` |
+| `allow` | extra tool rules for a Claude bee, such as `Bash(npm test:*)` |
+| `limit_s` | seconds a bee may stay silent — no command to the nest — before it is stopped; 900 by default |
+
+## What the nest holds
+
+| Table | Holds |
+|---|---|
+| `tasks` | one row per task: its fields, `state`, `attempt`, `owner`, `questions`, `env_fixed`, `awaits` (`from` queen, user or env, `question`, `answer`), `answers` given so far, `evidence` |
+| `units` | one row per bee: its task, harness, model, effort, pass, process id, when it was born, last spoke and ended, and why |
+| `reports` | what bees and the nest wrote about a task: type `report`, `question` or `check`, the attempt, the unit, and whether a command has acted on it (`read`) |
+| `finds` | what scouts found: the place (`file`, `line` of the first cite), the text, the kind, every cite with its quote, the model that wrote it, and the reviewer's unit, verdict and reason |
+| `decisions` | the decision log, and which rows the user has been shown |
+| `gates` | the checks run before a find or a report is taken |
+| `models` | for each harness and model, how many bees in a row ended having done nothing, and whether it is taken out |
+| `meta` | seats, goal, standard, summary |
+| `output` | each ended bee's own output, its last 20,000 characters |
+
+A bee's output can only go to a file while it runs, so `logs/<unit>.*` exists for a living bee; the moment the nest settles a bee it moves that output into `output` and deletes the files. `out <nest> <unit>` prints it; nothing reads it but a person looking into a bee.
+
+## States
+
+| State | Means | Moves to |
+|---|---|---|
+| `waiting` | a task it depends on is not `verified` | `ready` when all are; `gap` when one is a gap — rechecked after every command that changes a state; `split` by `split` |
+| `ready` | can start; while a held task owns one of its paths, `show` says it waits for that task | `running` by `run` or `dispatch`; `split` by `split` |
+| `running` | a bee has it and a seat | `blocked` by a question; `verified` by its acceptance command, by `accept`, or for a scout, reviewer or writer by its report; `ready` or `gap` by a failed attempt; `split` by `split` once its bee has reported |
+| `blocked` | waits on the queen or the user; keeps its paths, frees its seat | `running` by `resume`, once answered and a seat is free; `split` by `split` |
+| `verified` | done, with its evidence | — |
+| `gap` | could not be done or shown; two failed attempts, or depends on a gap | — |
+| `split` | replaced by its parts; what depended on it depends on all of them | — |
+
+## What `run` does
+
+Every three seconds, in one transaction: it settles each bee that has ended or gone silent, then fills the free seats. It returns, with the status line, the board and the new decision rows, as soon as one of these is true: a bee asked a question; a task became a gap; a task reported and has no acceptance command; a model was taken out; a task has no model left; nothing is running and nothing can start; every task is verified or a gap. Bees still working go on working; the next `run` finds them.
+
+Settling a bee whose task it still owns:
+
+| What the bee left | The nest does |
+|---|---|
+| a question | blocks the task (`ask`), and stops |
+| a report, and the task has `accept` | runs it: exit 0 verifies, anything else fails the attempt |
+| a report from a scout | verifies it: every find was checked as it was written |
+| a report from a reviewer | verifies it when no find another model wrote is left unjudged; otherwise another bee carries on from the nest, and the attempt is not spent |
+| a report from a writer | verifies it: `summary` already refused a text that did not name every item |
+| a report from any other task | stops for the queen to `read` it, then `accept` or `fail` |
+| nothing | fails the attempt. A reviewer that judged at least one find is carried on instead |
+
+A bee that ended having written nothing counts against its model; two in a row take the model out for the run.
+
+A bee is one headless process, started without a window: `claude -p` with a short system prompt and only the tools its kind needs, `codex exec`, or `agy -p` with the allow list in `agy-settings.json`. Its whole prompt is the `brief` command with its pass.
+
+## Closing
+
+`close` ends a run's footprint: it stops every bee still alive and records why, moves what is left in `logs/` into the nest, folds SQLite's side files back into `nest.db`, and deletes `logs/` and `agy-settings.json`. What is left is the one file, which `show`, `read` and `finds` still open. `/wrap` closes every nest before it archives `.claude/swarm/`; a nest whose bees are still running cannot be moved.
+
+## Finds
+
+A find is `{"text", "kind", "cites": [{"file", "line", "quote"}, …]}`; the first cite is the place. A scout cannot record two finds within three lines of one place, and sees no other scout's finds. How many different models reported within three lines of a place is shown wherever a find is. `review` hands a reviewer one find at a time that another model wrote and nobody has judged, ordered by the second cite's file so that one read serves several; `verdict` is `real`, `not`, or `unsure` for a find whose facts are right and which the standard does not settle. `items` lists what is `real` or `unsure` and each task that ended; `summary` refuses a text that does not name each `real` or `unsure` find and each gap as `#<id>`.
+
+## Commands and the model
+
+The task protocol is model-checked in this repo's `.claude/hypothesis/swarm-protocol/` (`model/Swarm.tla`, rules in `model/SwarmRules.tla`). Each command implements these actions; `/hypothesis --maintain` compares the two. Finds, verdicts, the summary and model fallback are not in the model.
+
+| Command | Model action | Notes |
+|---|---|---|
+| `init` | `Init` | `seats` is the number of `Workers` |
+| `seats` | — | changes the constant `Workers` between steps; not a transition |
+| `add` | `AddTask`, then `Promote` / `Cascade` | a shared path is allowed and printed, as the model's t1 and t2 share one; it is refused when the task would start |
+| `run` (filling), `dispatch` | `Start` | `Free(w)` is fewer `running` tasks than seats; a task not `ready`, and one whose path a held task owns (`PathsFree`), does not start |
+| `run` (settling) | `Take` on `ev`, `noev`, `none`, `blockedLead`, `blockedUser`, `envFail`; then `Verify`, `Retry`, `FailAttempt`, `Ask` | the acceptance command's exit is the evidence (R1); a bee that left nothing fails the attempt at once — a headless bee cannot be resumed to write its report, so the model's `ResumeWorker` has no counterpart |
+| `ask queen`, `ask user`, a bee's `question` | `Take` on `blockedLead` / `blockedUser`, and `Ask` for the user; a second question in one attempt: `Take` → `FailAttempt` | `questions` is the model's `blocks` |
+| `ask env` | `Take` on `envFail`; with `env_fixed`, `FailAttempt` | `env_fixed` lasts across attempts, as `envFixed` does |
+| `answer` | `Answer` (user); the deciding half of `AnswerLead` (queen, env) | one answer per question |
+| `resume` | `ResumeAfterUser`; `AnswerLead`, which sets `env_fixed` for env | the answer goes into the task; the bee that carries on reads it in its brief |
+| `accept` | `Take` on `ev`, `Verify`, then `Promote` / `Cascade` | refused without an unread report (R1) |
+| `fail` | `Take` on `noev`, `Retry` or `FailAttempt` | ends the task's bee in the nest |
+| `show` | reads only; what `Compact` recovers from; `MarkPathWait` | `can start` lists `Startable` tasks, longest chain behind first (R12); a `ready` task's `waits for` is `Holder(t)`, worked out each time rather than stored, so it is never stale |
+| `split` | not in the model | the model treats the parts as `AddTask`. It takes a task not yet ended — `ready`, `waiting`, `blocked`, or `running` once its bee has left an unread report |
+| — | `StartJob`, `JobDone`, `Report`, `Vanish` | the bee's own steps; the program never acts for a bee |

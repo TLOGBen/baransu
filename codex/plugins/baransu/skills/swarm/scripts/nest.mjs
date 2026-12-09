@@ -1,0 +1,730 @@
+#!/usr/bin/env node
+import { spawn, spawnSync } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
+
+const MAX_ATTEMPT = 2;
+const KINDS = ["scout", "worker", "reviewer", "writer", "measurer", "lint"];
+const FIELDS = ["id", "title", "kind", "paths", "depends", "brief", "accept", "models", "allow", "limit_s"];
+const HARNESSES = ["claude", "codex", "agy"];
+const VERDICTS = ["real", "not", "unsure"];
+const SELF = fileURLToPath(import.meta.url).replace(/\\/g, "/");
+const USAGE = `usage: node nest.mjs <command> <nest-dir> ...
+ queen
+  init <dir> [seats]                         seats <dir> <n>
+  set <dir> standard|goal <text|@file>       gate <dir> <id> find|report <command...>
+  add <dir> <task-json|@file>                split <dir> <id> <parts-json|@file>
+  run <dir>                                  dispatch <dir> <id> <bee> <model> <effort>
+  ask <dir> <id> queen|user|env <question>   answer <dir> <id> <answer>
+  resume <dir> <id>                          accept <dir> <id> <evidence>
+  fail <dir> <id> <reason>                   log <dir> <phase> <decision> <why> <evidence> <result>
+  show <dir>                                 read <dir> <id>
+  finds <dir> [real|not|unsure|open]         out <dir> <unit>
+  close <dir>
+ bee (each with --as <unit>:<pass>)
+  brief <dir>                                find <dir> <json|@file>
+  question <dir> queen|user|env <text>       report <dir> <text|@file>
+  review <dir>                               verdict <dir> <find> real|not|unsure <reason>
+  items <dir>                                summary <dir> <text|@file>
+`;
+
+const argv = process.argv.slice(2);
+const asAt = argv.indexOf("--as");
+const as = asAt >= 0 ? argv.splice(asAt, 2)[1] : null;
+const [cmd, dir, ...rest] = argv;
+const out = [];
+const say = (line) => out.push(line);
+const flush = () => process.stdout.write(out.splice(0).map((l) => l + "\n").join(""));
+const refuse = (why) => {
+  flush();
+  process.stderr.write(`refused: ${why}\n`);
+  process.exit(1);
+};
+if (!cmd || !dir) refuse(`no command or nest folder\n${USAGE}`);
+
+const P = (...p) => path.join(dir, ...p);
+const ROOT = path.resolve(dir, "..", "..", "..");
+const NEST = path.resolve(dir).replace(/\\/g, "/");
+const now = () => Math.floor(Date.now() / 1000);
+const text = (words, what) => {
+  let s = words.join(" ");
+  if (!words.length || s === "-") s = fs.readFileSync(0, "utf8");
+  else if (words.length === 1 && s.startsWith("@")) {
+    if (!fs.existsSync(s.slice(1))) refuse(`${what}: no file ${s.slice(1)}`);
+    s = fs.readFileSync(s.slice(1), "utf8");
+  }
+  s = s.trim();
+  if (!s) refuse(`${what} is empty`);
+  return s;
+};
+const oneLine = (s) => String(s).replace(/[\r\n\t]+/g, " ").trim();
+const json = (words, what) => {
+  try {
+    return JSON.parse(text(words, what));
+  } catch (e) {
+    return refuse(`${what} is not JSON: ${e.message}`);
+  }
+};
+
+if (cmd !== "init" && !fs.existsSync(P("nest.db"))) refuse(`no nest in ${dir}: init it first`);
+if (cmd === "init") {
+  if (fs.existsSync(P("nest.db"))) refuse(`${dir} already has a nest`);
+  fs.mkdirSync(P("logs"), { recursive: true });
+}
+const db = new DatabaseSync(P("nest.db"));
+db.exec(`PRAGMA busy_timeout = 15000;${cmd === "init" ? " PRAGMA journal_mode = WAL;" : ""}`);
+db.exec(`
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, seq INTEGER, json TEXT);
+CREATE TABLE IF NOT EXISTS units (id TEXT PRIMARY KEY, task TEXT, harness TEXT, model TEXT, effort TEXT, pass TEXT, pid INTEGER, born INTEGER, seen INTEGER, died INTEGER, cause TEXT);
+CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY, task TEXT, attempt INTEGER, unit TEXT, type TEXT, who TEXT, body TEXT, at INTEGER, read INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS finds (id INTEGER PRIMARY KEY, task TEXT, unit TEXT, model TEXT, file TEXT, line INTEGER, body TEXT, kind TEXT, cites TEXT, at INTEGER, judge TEXT, verdict TEXT, reason TEXT);
+CREATE TABLE IF NOT EXISTS decisions (id INTEGER PRIMARY KEY, ts TEXT, phase TEXT, decision TEXT, why TEXT, evidence TEXT, result TEXT, shown INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS gates (id TEXT PRIMARY KEY, at TEXT, cmd TEXT);
+CREATE TABLE IF NOT EXISTS output (unit TEXT PRIMARY KEY, body TEXT);
+CREATE TABLE IF NOT EXISTS models (key TEXT PRIMARY KEY, misses INTEGER DEFAULT 0, down INTEGER DEFAULT 0);
+`);
+const all = (sql, ...a) => db.prepare(sql).all(...a);
+const get = (sql, ...a) => db.prepare(sql).get(...a);
+const exec = (sql, ...a) => db.prepare(sql).run(...a);
+const meta = (k, v) => (v === undefined ? get("SELECT value FROM meta WHERE key = ?", k)?.value : exec("INSERT INTO meta VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", k, String(v)));
+const tx = (fn) => {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const r = fn();
+    db.exec("COMMIT");
+    return r;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+};
+
+let tasks = [];
+const load = () => (tasks = all("SELECT json FROM tasks ORDER BY seq").map((r) => JSON.parse(r.json)));
+const save = () => tasks.forEach((t, i) => exec("INSERT INTO tasks VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET seq = excluded.seq, json = excluded.json", t.id, i, JSON.stringify(t)));
+
+const clean = (p) => {
+  let s = String(p).trim().replace(/\\/g, "/");
+  if (path.isAbsolute(s)) {
+    const rel = path.relative(ROOT, s).replace(/\\/g, "/");
+    if (rel !== ".." && !rel.startsWith("../") && !path.isAbsolute(rel)) s = rel || ".";
+  }
+  return path.posix.normalize(s).replace(/^(\.\/)+/, "").replace(/(.)\/+$/, "$1");
+};
+const key = (p) => {
+  const k = clean(p).toLowerCase();
+  return k === "." ? "" : k;
+};
+const overlap = (a, b) => {
+  const x = key(a), y = key(b);
+  return !x || !y || x === y || x.startsWith(y + "/") || y.startsWith(x + "/");
+};
+const held = (t) => t.state === "running" || t.state === "blocked";
+const shared = (t, u) => (t.paths ?? []).find((p) => (u.paths ?? []).some((q) => overlap(p, q)));
+const holder = (t) => tasks.find((u) => u !== t && held(u) && shared(t, u));
+const find = (id) => tasks.find((t) => t.id === id) ?? refuse(`no task ${id} in the nest`);
+const move = (t, to, why) => {
+  say(`${t.id}: ${t.state} → ${to}${why ? ` (${why})` : ""}`);
+  t.state = to;
+};
+const seats = () => Number(meta("seats") ?? refuse("the nest has no seat count: set it with seats"));
+const running = () => tasks.filter((t) => t.state === "running");
+
+const recheck = () => {
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const t of tasks.filter((t) => t.state === "waiting")) {
+      const deps = t.depends.map((d) => find(d));
+      const gap = deps.find((d) => d.state === "gap");
+      if (gap) {
+        move(t, "gap", `depends on the gap ${gap.id}`);
+        t.evidence = `depends on the gap ${gap.id}`;
+        changed = true;
+      } else if (deps.every((d) => d.state === "verified")) {
+        move(t, "ready");
+        changed = true;
+      }
+    }
+  }
+};
+const failAttempt = (t, why) => {
+  t.awaits = null;
+  t.respawn = false;
+  t.evidence = `attempt ${t.attempt} failed: ${why}`;
+  move(t, t.attempt < MAX_ATTEMPT ? "ready" : "gap", t.evidence);
+  recheck();
+};
+const unread = (id, type) => all(`SELECT * FROM reports WHERE task = ? AND read = 0${type ? " AND type = ?" : ""} ORDER BY id`, ...(type ? [id, type] : [id]));
+const markRead = (id) => {
+  for (const r of unread(id)) say(`read report #${r.id} of ${id} (${r.type})`);
+  exec("UPDATE reports SET read = 1 WHERE task = ?", id);
+};
+const verify = (t, evidence) => {
+  markRead(t.id);
+  move(t, "verified");
+  t.respawn = false;
+  t.evidence = evidence;
+  recheck();
+};
+
+const chain = () => {
+  const memo = new Map();
+  const len = (t) => {
+    if (!memo.has(t.id)) {
+      memo.set(t.id, 0);
+      const behind = tasks.filter((u) => (u.depends ?? []).includes(t.id) && !["verified", "gap", "split"].includes(u.state));
+      memo.set(t.id, behind.length ? 1 + Math.max(...behind.map(len)) : 0);
+    }
+    return memo.get(t.id);
+  };
+  return len;
+};
+const startable = () => {
+  const len = chain();
+  return tasks.filter((t) => t.state === "ready" && t.attempt < MAX_ATTEMPT && !holder(t)).sort((a, b) => len(b) - len(a));
+};
+const cell = (v, max = 70) => {
+  const s = String(v ?? "").replace(/[\r\n\t]+/g, " ").replace(/\|/g, "\\|");
+  return s.length > max ? s.slice(0, max - 1) + "…" : s;
+};
+const table = (head, rows, max) => [head, head.map(() => "---"), ...rows].map((r) => `| ${r.map((c) => cell(c, max)).join(" | ")} |`).join("\n");
+const note = (t) => {
+  if (t.state === "waiting") return `needs ${t.depends.filter((d) => find(d).state !== "verified").join(", ")}`;
+  const h = t.state === "ready" && holder(t);
+  if (h) return `waits for ${h.id} (path ${shared(t, h)})`;
+  if (t.state === "blocked" && t.awaits) return `${t.awaits.from}: ${t.awaits.question}${t.awaits.answer ? " · answered" : ""}`;
+  return t.evidence ?? "";
+};
+const boardTable = () => table(["id", "state", "try", "kind", "bee", "note", "title"], tasks.map((t) => [t.id, t.state, t.attempt, t.kind, t.owner ? `${t.owner}${t.model ? ` ${t.model}${t.effort ? `/${t.effort}` : ""}` : ""}` : "", note(t), t.title]));
+const strength = (f) => get("SELECT count(DISTINCT model) AS n FROM finds WHERE file = ? AND abs(line - ?) <= 3", f.file, f.line).n;
+const findCounts = () => {
+  const rows = all("SELECT * FROM finds");
+  if (!rows.length) return "";
+  const n = (v) => rows.filter((f) => f.verdict === v).length;
+  return `${rows.length} finds: ${n("real")} real, ${n("not")} not, ${n("unsure")} unsure, ${rows.filter((f) => !f.verdict).length} not judged · ${rows.filter((f) => strength(f) > 1).length} seen by more than one model`;
+};
+const status = () => {
+  const live = tasks.filter((t) => t.state !== "split");
+  const n = (s) => live.filter((t) => t.state === s).length;
+  const onUser = live.filter((t) => t.state === "blocked" && t.awaits?.from === "user").length;
+  const can = startable().map((t) => t.id);
+  const f = findCounts();
+  return (
+    `${live.length} tasks: ${n("verified")} verified, ${n("running")} running, ${n("blocked")} blocked (${onUser} on the user), ${n("ready")} ready, ${n("waiting")} waiting, ${n("gap")} gap` +
+    ` · free seats ${Math.max(0, Number(meta("seats") ?? 0) - n("running"))}` + (can.length ? ` · can start: ${can.join(", ")}` : "") + (f ? `\n${f}` : "")
+  );
+};
+const newRows = () => {
+  const rows = all("SELECT * FROM decisions WHERE shown = 0 ORDER BY id");
+  exec("UPDATE decisions SET shown = 1 WHERE shown = 0");
+  return rows.length ? `\n\ndecisions since the last report:\n${table(["time", "phase", "decision", "why", "evidence", "result"], rows.map((r) => [r.ts.slice(11, 16), r.phase, r.decision, r.why, r.evidence, r.result]))}` : "";
+};
+
+const validate = (spec, others = tasks) => {
+  if (typeof spec !== "object" || spec === null || Array.isArray(spec)) refuse("a task is one JSON object");
+  const extra = Object.keys(spec).filter((k) => !FIELDS.includes(k));
+  if (extra.length) refuse(`unknown field ${extra.join(", ")}: a task has only ${FIELDS.join(", ")}`);
+  const nums = others.map((t) => /^T(\d+)$/.exec(t.id)).filter(Boolean).map((m) => Number(m[1]));
+  const id = spec.id ?? `T${Math.max(0, ...nums) + 1}`;
+  if (typeof id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_.]*$/.test(id)) refuse(`id ${JSON.stringify(id)}: letters, digits, _ and . only`);
+  if (others.some((t) => t.id === id)) refuse(`${id} is already in the nest`);
+  if (typeof spec.title !== "string" || !spec.title.trim()) refuse(`${id} has no title`);
+  if (!KINDS.includes(spec.kind)) refuse(`${id}: kind is one of ${KINDS.join(", ")}`);
+  const given = spec.paths ?? [];
+  if (!Array.isArray(given) || given.some((p) => typeof p !== "string" || !p.trim())) refuse(`${id}: paths is a list of non-empty strings`);
+  for (const p of given) {
+    if (/[*?[]/.test(p)) refuse(`${id}: path ${p} is a glob, which the nest cannot compare: name the files, or the folder that holds them`);
+    const c = clean(p);
+    if (c === ".." || c.startsWith("../")) refuse(`${id}: path ${p} leaves the project`);
+  }
+  const depends = spec.depends ?? [];
+  if (!Array.isArray(depends)) refuse(`${id}: depends is a list of task ids`);
+  for (const d of depends) {
+    const dep = others.find((t) => t.id === d);
+    if (!dep) refuse(`${id} depends on ${d}, which is not in the nest: add ${d} first`);
+    if (dep.state === "split") refuse(`${id} depends on ${d}, which was split: depend on its parts`);
+  }
+  const models = spec.models ?? [];
+  if (!Array.isArray(models) || models.some((m) => !Array.isArray(m) || !HARNESSES.includes(m[0]) || !/^[A-Za-z0-9._-]+$/.test(m[1] ?? "") || !/^[a-z]*$/.test(m[2] ?? "")))
+    refuse(`${id}: models is a list of [harness, model, effort], harness one of ${HARNESSES.join(", ")}, in the order to fall back`);
+  if (spec.accept !== undefined && (typeof spec.accept !== "string" || !spec.accept.trim())) refuse(`${id}: accept is one command line`);
+  const allow = spec.allow ?? [];
+  if (!Array.isArray(allow) || allow.some((a) => typeof a !== "string" || /["`$]/.test(a))) refuse(`${id}: allow is a list of tool rules without quotes`);
+  return {
+    id, title: spec.title.trim(), kind: spec.kind, brief: spec.brief ?? "", accept: spec.accept ?? "", models: models.map((m) => [m[0], m[1], m[2] ?? ""]), allow,
+    limit_s: Number(spec.limit_s ?? 900), owner: null, model: null, effort: null, paths: [...new Map(given.map((p) => [key(p), clean(p)])).values()],
+    depends: [...new Set(depends)], state: depends.length ? "waiting" : "ready", attempt: 0, questions: 0, env_fixed: false, respawn: false, answers: [], awaits: null, evidence: null,
+  };
+};
+const enter = (t) => {
+  tasks.push(t);
+  const others = tasks.filter((u) => u !== t && !["verified", "gap", "split"].includes(u.state) && shared(t, u));
+  say(`+ ${t.id} ${t.state} ${t.title}${others.length ? ` (shares ${shared(t, others[0])} with ${others.map((u) => u.id).join(", ")})` : ""}`);
+};
+const cycle = () => {
+  const seen = new Map();
+  const visit = (t, trail) => {
+    if (seen.get(t.id) === "done") return null;
+    if (seen.get(t.id) === "open") return [...trail, t.id];
+    seen.set(t.id, "open");
+    for (const d of t.depends ?? []) {
+      const dep = tasks.find((u) => u.id === d);
+      const found = dep && visit(dep, [...trail, t.id]);
+      if (found) return found;
+    }
+    seen.set(t.id, "done");
+    return null;
+  };
+  for (const t of tasks) {
+    const found = visit(t, []);
+    if (found) return found;
+  }
+  return null;
+};
+const askMove = (t, from, question) => {
+  markRead(t.id);
+  if (from === "env") {
+    if (t.env_fixed) return failAttempt(t, `its environment broke again: ${question}`);
+    move(t, "blocked", `awaits the queen: its environment — ${question}`);
+    t.awaits = { from, question, answer: null };
+  } else if (t.questions >= 1) failAttempt(t, `a second question in one attempt: ${question}`);
+  else {
+    t.questions = 1;
+    t.awaits = { from, question, answer: null };
+    move(t, "blocked", `awaits the ${from}`);
+    say(from === "user" ? `ask the user (${t.id}): ${question}` : `decide (${t.id}): ${question}`);
+  }
+};
+
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+const kill = (pid) => {
+  if (!pid) return;
+  if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true });
+  else
+    try {
+      process.kill(-pid, "SIGKILL");
+    } catch {}
+};
+const fold = (id) => {
+  const parts = ["out", "err", "last"].map((x) => [x, `${NEST}/logs/${id}.${x}`]).filter(([, f]) => fs.existsSync(f));
+  if (!parts.length) return;
+  try {
+    const body = parts.map(([x, f]) => [x, fs.readFileSync(f, "utf8").trim()]).filter(([, t]) => t).map(([x, t]) => `── ${x}\n${t.slice(-20000)}`).join("\n");
+    exec("INSERT INTO output VALUES (?, ?) ON CONFLICT(unit) DO UPDATE SET body = excluded.body", id, body);
+    for (const [, f] of parts) fs.rmSync(f, { force: true });
+  } catch {}
+};
+const LEAN = '--system-prompt "You are one bee in a swarm. Run the command you are given and do exactly what its output tells you, step by step, until it tells you to stop." --disable-slash-commands --strict-mcp-config';
+const launch = (t, u, log) => {
+  const prompt = `You are bee ${u.id}. In this repository run this command and do what its output says: node --no-warnings '${SELF}' brief '${NEST}' --as ${u.id}:${u.pass}`;
+  const writes = ["worker", "lint", "measurer"].includes(t.kind);
+  if (u.harness === "codex") return `codex exec -m ${u.model} -c model_reasoning_effort=${u.effort || "medium"} -s workspace-write --skip-git-repo-check --json -o "${log}.last" "${prompt}"`;
+  if (u.harness === "agy") return `agy -p "${prompt}" --model ${u.model}${u.effort ? `-${u.effort}` : ""} --settings "${NEST}/agy-settings.json" --output-format json --print-timeout ${t.limit_s}s --disable-slash-commands`;
+  const tools = `Bash,Read,Grep,Glob,Write${writes ? ",Edit" : ""}`;
+  const allowed = ["Bash(node:*)", "Read", "Grep", "Glob", "Write", ...(writes ? ["Edit"] : []), ...t.allow].join(",");
+  return `claude -p "${prompt}" --model ${u.model} --tools "${tools}" --allowedTools "${allowed}"${writes ? " --permission-mode acceptEdits" : ""} --output-format json ${LEAN}`;
+};
+const hatch = (t, source, fresh) => {
+  const n = get("SELECT count(*) AS n FROM units").n + 1;
+  const u = { id: `b${n}`, task: t.id, harness: source[0], model: source[1], effort: source[2] ?? "", pass: crypto.randomBytes(4).toString("hex") };
+  if (fresh) {
+    move(t, "running", `attempt ${t.attempt + 1}, ${u.id} on ${u.harness}:${u.model}${u.effort ? `/${u.effort}` : ""}`);
+    Object.assign(t, { attempt: t.attempt + 1, questions: 0, awaits: null });
+  } else say(`${t.id}: ${u.id} on ${u.harness}:${u.model} carries on attempt ${t.attempt}`);
+  Object.assign(t, { owner: u.id, model: u.model, effort: u.effort, respawn: false });
+  let pid = null;
+  if (HARNESSES.includes(u.harness)) {
+    const log = `${NEST}/logs/${u.id}`;
+    const o = fs.openSync(`${log}.out`, "w"), e = fs.openSync(`${log}.err`, "w");
+    const child = spawn(launch(t, u, log), { cwd: ROOT, shell: true, detached: process.platform !== "win32", stdio: ["ignore", o, e], windowsHide: true });
+    child.unref();
+    pid = child.pid ?? null;
+    fs.closeSync(o);
+    fs.closeSync(e);
+  }
+  exec("INSERT INTO units VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)", u.id, u.task, u.harness, u.model, u.effort, u.pass, pid, now(), now());
+  return u;
+};
+const pick = (t) => t.models.find((m) => !get("SELECT down FROM models WHERE key = ?", `${m[0]}:${m[1]}`)?.down);
+const worked = (u) => get("SELECT (SELECT count(*) FROM finds WHERE unit = ?) + (SELECT count(*) FROM finds WHERE judge = ? AND verdict IS NOT NULL) + (SELECT count(*) FROM reports WHERE unit = ?) AS n", u.id, u.id, u.id).n;
+const openFinds = (model) => all("SELECT * FROM finds WHERE verdict IS NULL AND model <> ? ORDER BY json_extract(cites, '$[1].file'), file, line", model ?? "");
+const settle = (t, u, stops) => {
+  const did = worked(u);
+  const k = `${u.harness}:${u.model}`;
+  exec("INSERT INTO models (key) VALUES (?) ON CONFLICT(key) DO NOTHING", k);
+  if (did) exec("UPDATE models SET misses = 0 WHERE key = ?", k);
+  else {
+    exec("UPDATE models SET misses = misses + 1 WHERE key = ?", k);
+    if (get("SELECT misses FROM models WHERE key = ?", k).misses >= 2) {
+      exec("UPDATE models SET down = 1 WHERE key = ?", k);
+      stops.push(`model ${k} ended twice in a row without doing anything: it is taken out, and its tasks go to the next model in their lists`);
+    }
+  }
+  const q = unread(t.id, "question")[0];
+  const done = unread(t.id, "report");
+  if (q) {
+    askMove(t, q.who, q.body);
+    return stops.push(`${t.id} asks the ${q.who === "env" ? "queen (environment)" : q.who}: ${oneLine(q.body)}`);
+  }
+  if (!done.length) {
+    if (t.kind === "reviewer" && did) {
+      t.respawn = true;
+      return say(`${t.id}: ${u.id} ended with ${openFinds(u.model).length} finds left; another bee carries on`);
+    }
+    failAttempt(t, `${u.id} ended without a report (${u.cause})`);
+    return t.state === "gap" && stops.push(`${t.id} is a gap: ${t.evidence}`);
+  }
+  if (t.accept) {
+    const r = spawnSync(t.accept, { cwd: ROOT, shell: true, encoding: "utf8", timeout: 600000, windowsHide: true });
+    const tail = oneLine(`${r.stdout ?? ""}\n${r.stderr ?? ""}`.trim().split("\n").slice(-3).join(" · ")).slice(0, 300);
+    exec("INSERT INTO reports (task, attempt, unit, type, who, body, at, read) VALUES (?, ?, 'nest', 'check', '', ?, ?, 1)", t.id, t.attempt, `$ ${t.accept}\nexit ${r.status}\n${r.stdout ?? ""}${r.stderr ?? ""}`.slice(0, 20000), now());
+    if (r.status === 0) verify(t, `the nest ran: ${t.accept} → exit 0 · ${tail}`);
+    else {
+      markRead(t.id);
+      failAttempt(t, `the nest ran: ${t.accept} → exit ${r.status} · ${tail}`);
+      if (t.state === "gap") stops.push(`${t.id} is a gap: ${t.evidence}`);
+    }
+  } else if (t.kind === "scout") verify(t, `${get("SELECT count(*) AS n FROM finds WHERE task = ?", t.id).n} finds, each with its quotes checked`);
+  else if (t.kind === "reviewer") {
+    const left = openFinds(u.model).length;
+    if (left) {
+      markRead(t.id);
+      t.respawn = true;
+      say(`${t.id}: ${left} finds are not judged yet; another bee carries on`);
+    } else verify(t, `${get("SELECT count(*) AS n FROM finds WHERE verdict IS NOT NULL").n} finds judged`);
+  } else if (t.kind === "writer" && meta("summary")) verify(t, "the summary names every item");
+  else stops.push(`${t.id} reported and has no acceptance command: read it (read ${t.id}), then accept or fail`);
+};
+const sweep = (stops) => {
+  for (const u of all("SELECT * FROM units WHERE died IS NULL AND harness IN ('claude', 'codex', 'agy')")) {
+    const t = tasks.find((x) => x.id === u.task);
+    const limit = t?.limit_s ?? 900;
+    const gone = !alive(u.pid);
+    const silent = now() - Math.max(u.born, u.seen) > limit;
+    if (!gone && !silent) continue;
+    if (!gone) kill(u.pid);
+    u.cause = gone ? "its process ended" : `silent for ${limit}s`;
+    exec("UPDATE units SET died = ?, cause = ? WHERE id = ?", now(), u.cause, u.id);
+    fold(u.id);
+    say(`${u.id} (${u.harness}:${u.model}) gone after ${now() - u.born}s: ${u.cause}`);
+    if (t && t.state === "running" && t.owner === u.id) settle(t, u, stops);
+  }
+};
+const fill = (stops) => {
+  for (const t of tasks.filter((t) => t.state === "running" && t.respawn && t.models.length)) {
+    const s = pick(t);
+    if (s) hatch(t, s, false);
+    else stops.push(`${t.id} has no model left in its list`);
+  }
+  for (const t of startable()) {
+    if (running().length >= seats()) break;
+    if (!t.models.length) continue;
+    if (holder(t)) continue;
+    const s = pick(t);
+    if (s) hatch(t, s, true);
+    else if (!stops.some((x) => x.startsWith(`${t.id} has no model`))) stops.push(`${t.id} has no model left in its list`);
+  }
+};
+
+const me = () => {
+  const [id, pass] = String(as ?? "").split(":");
+  const u = get("SELECT * FROM units WHERE id = ? AND pass = ?", id ?? "", pass ?? "");
+  if (!u) refuse("this command needs --as <unit>:<pass>, as your first instruction gave it");
+  if (u.died) refuse(`${u.id} has ended: stop`);
+  exec("UPDATE units SET seen = ? WHERE id = ?", now(), u.id);
+  load();
+  const t = find(u.task);
+  if (t.state !== "running" || t.owner !== u.id) refuse(`${t.id} is no longer yours: stop`);
+  return { u, t };
+};
+const gate = (at, payload) => {
+  for (const g of all("SELECT * FROM gates WHERE at = ?", at)) {
+    const c = JSON.parse(g.cmd);
+    const r = spawnSync(c[0], c.slice(1), { cwd: ROOT, input: JSON.stringify(payload), encoding: "utf8", timeout: 60000, windowsHide: true });
+    if (r.status !== 0) refuse(`check ${g.id}: ${oneLine(`${r.stdout ?? ""} ${r.stderr ?? ""}`).slice(0, 500) || `exit ${r.status}`}`);
+  }
+};
+const beeCmd = (u, what) => `node --no-warnings '${SELF}' ${what} '${NEST}' --as ${u.id}:${u.pass}`;
+const showFind = (f) => `find #${f.id} [${f.kind}] ${f.file}:${f.line} — seen by ${strength(f)} model(s)\n${f.body}\ncites:\n${JSON.parse(f.cites).map((c) => `  ${c.file}:${c.line}  ${c.quote}`).join("\n")}`;
+
+if (["brief", "find", "question", "report", "review", "verdict", "items", "summary"].includes(cmd)) {
+  tx(() => {
+    const { u, t } = me();
+    if (cmd === "brief") {
+      say(`Task ${t.id} (${t.kind}): ${t.title}`);
+      if (meta("goal")) say(`\nThe job this task belongs to: ${meta("goal")}`);
+      if (t.brief) say(`\n${t.brief}`);
+      for (const a of t.answers) say(`\nAn earlier bee on this task asked: ${a.question}\nThe answer: ${a.answer}`);
+      say(`\nRules`);
+      say(t.paths.length ? `- You may change only these paths: ${t.paths.join(", ")}. A change you need anywhere else is a question, never a workaround.` : `- You change no file of the project.`);
+      say(`- Do not commit, push or delete anything the task did not make. A step that cannot be undone, or that a permission check holds, is a question.`);
+      say(`- Write nothing under ${NEST}. Long text goes to a command on its standard input (a here-document, or a here-string piped to it), never as a file.`);
+      say(`- One question at most, and only when you cannot go on: ${beeCmd(u, "question")} queen|user|env "<question>" — then stop. queen: a choice inside the job. user: what the person meant. env: the environment is broken.`);
+      if (t.kind === "scout") {
+        say(`\nWhat counts${meta("standard") ? `:\n${meta("standard")}` : ": every place where what is written and what the code does differ."}`);
+        say(`\nFor each one, run this with the JSON on its standard input: ${beeCmd(u, "find")}`);
+        say(`  {"text": "<what differs, in one or two sentences>", "kind": "<a kind the standard names>", "cites": [{"file": "<path>", "line": <n>, "quote": "<exact text on that line>"}, …]}`);
+        say(`  The first cite is the place you report; add a cite for each line that shows it. A quote is copied from the file, never retyped from memory: the nest checks it.`);
+        say(`  Something the standard does not settle is reported with kind "unsure": do not decide it yourself.`);
+      } else if (t.kind === "reviewer") {
+        say(`\nYou judge what other models found. Your one question for each find: did its author read the files correctly? Whether it counts is settled by the standard, not by you.`);
+        if (meta("standard")) say(`\nThe standard:\n${meta("standard")}`);
+        say(`\nRepeat until it says none are left: ${beeCmd(u, "review")}  — read the cited files yourself, then`);
+        say(`  ${beeCmd(u, "verdict")} <find> real|not|unsure "<the line that shows it>"   (unsure: the facts are right and the standard does not settle it)`);
+      } else if (t.kind === "writer") {
+        say(`\nRun ${beeCmd(u, "items")} and write, for a person who was not here, what was found or done: lead with what matters most, name every item as #<id>. Then, with the text on its standard input: ${beeCmd(u, "summary")}`);
+      } else {
+        say(`\nCheck your work by running the real thing${t.accept ? `. When you report, the nest runs: ${t.accept}` : ", and keep the commands and their output for your report"}.`);
+      }
+      say(`\nWhen the task is done: ${beeCmd(u, "report")}  with the report on its standard input — what you did, and for anything you ran, the command and its output. Then stop.`);
+    } else if (cmd === "find") {
+      if (t.kind !== "scout") refuse(`${t.id} is a ${t.kind} task: only a scout records finds`);
+      const f = json(rest, "the find");
+      if (typeof f.text !== "string" || !f.text.trim() || typeof f.kind !== "string" || !Array.isArray(f.cites) || !f.cites.length) refuse('a find is {"text", "kind", "cites": [{"file", "line", "quote"}, …]}');
+      for (const c of f.cites) if (typeof c.file !== "string" || !Number.isInteger(c.line) || typeof c.quote !== "string" || !c.quote.trim()) refuse('each cite is {"file": "<path>", "line": <whole number>, "quote": "<text>"}');
+      f.cites = f.cites.map((c) => ({ file: clean(c.file), line: c.line, quote: c.quote }));
+      gate("find", f);
+      const twin = get("SELECT id FROM finds WHERE unit = ? AND file = ? AND abs(line - ?) <= 3", u.id, f.cites[0].file, f.cites[0].line);
+      if (twin) refuse(`you already recorded find #${twin.id} at that place`);
+      const r = exec("INSERT INTO finds (task, unit, model, file, line, body, kind, cites, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", t.id, u.id, u.model, f.cites[0].file, f.cites[0].line, f.text.trim(), oneLine(f.kind), JSON.stringify(f.cites), now());
+      say(`recorded find #${r.lastInsertRowid}`);
+    } else if (cmd === "question") {
+      const [who, ...words] = rest;
+      if (!["queen", "user", "env"].includes(who)) refuse("question <dir> queen|user|env <text>");
+      exec("INSERT INTO reports (task, attempt, unit, type, who, body, at) VALUES (?, ?, ?, 'question', ?, ?, ?)", t.id, t.attempt, u.id, who, text(words, "the question"), now());
+      say("recorded. Stop now: the answer goes to whoever carries this task on.");
+    } else if (cmd === "report") {
+      const body = text(rest, "the report");
+      gate("report", { task: t.id, kind: t.kind, paths: t.paths, text: body });
+      if (t.kind === "writer" && !meta("summary")) refuse("record the summary first");
+      exec("INSERT INTO reports (task, attempt, unit, type, who, body, at) VALUES (?, ?, ?, 'report', '', ?, ?)", t.id, t.attempt, u.id, body, now());
+      say("recorded. Stop now.");
+    } else if (cmd === "review") {
+      if (t.kind !== "reviewer") refuse(`${t.id} is a ${t.kind} task`);
+      const dead = "judge IN (SELECT id FROM units WHERE died IS NOT NULL)";
+      const open = all(`SELECT * FROM finds WHERE verdict IS NULL AND model <> ? AND (judge IS NULL OR judge = ? OR ${dead}) ORDER BY json_extract(cites, '$[1].file'), file, line`, u.model, u.id);
+      if (!open.length) return say("none are left. Report and stop.");
+      exec("UPDATE finds SET judge = ? WHERE id = ?", u.id, open[0].id);
+      say(`${showFind(open[0])}\n(${open.length - 1} more after this one)`);
+    } else if (cmd === "verdict") {
+      const [id, v, ...words] = rest;
+      const f = get("SELECT * FROM finds WHERE id = ?", Number(id));
+      if (!f) refuse(`no find ${id}`);
+      if (f.model === u.model) refuse(`find #${f.id} was written by your own model: another model judges it`);
+      if (!VERDICTS.includes(v)) refuse(`a verdict is one of ${VERDICTS.join(", ")}`);
+      exec("UPDATE finds SET judge = ?, verdict = ?, reason = ? WHERE id = ?", u.id, v, text(words, "the reason"), f.id);
+      say(`find #${f.id}: ${v}`);
+    } else if (cmd === "items") {
+      const real = all("SELECT * FROM finds WHERE verdict IN ('real', 'unsure') ORDER BY verdict, file, line");
+      for (const f of real) say(`#${f.id} [${f.verdict}${f.verdict === "real" ? `, ${f.kind}` : ""}] ${f.file}:${f.line} (seen by ${strength(f)} model(s)) — ${oneLine(f.body)} · reviewer: ${oneLine(f.reason)}`);
+      for (const x of tasks.filter((x) => ["verified", "gap"].includes(x.state) && !["writer", "reviewer"].includes(x.kind))) say(`#${x.id} [${x.state}] ${x.title} — ${x.evidence}`);
+    } else if (cmd === "summary") {
+      const body = text(rest, "the summary");
+      const need = [...all("SELECT id FROM finds WHERE verdict IN ('real', 'unsure')").map((f) => String(f.id)), ...tasks.filter((x) => x.state === "gap").map((x) => x.id)];
+      const missing = need.filter((id) => !new RegExp(`#${id}(?![A-Za-z0-9_.])`).test(body));
+      if (missing.length) refuse(`the summary does not name ${missing.map((m) => `#${m}`).join(", ")}`);
+      meta("summary", body);
+      say(`the summary names all ${need.length} items. Report and stop.`);
+    }
+    save();
+  });
+  flush();
+  process.exit(0);
+}
+
+if (cmd === "run") {
+  const stops = [];
+  const step = () =>
+    tx(() => {
+      load();
+      sweep(stops);
+      if (!stops.length) fill(stops);
+      save();
+      const live = get("SELECT count(*) AS n FROM units WHERE died IS NULL AND harness IN ('claude', 'codex', 'agy')").n;
+      if (!stops.length && !live) {
+        const open = tasks.filter((t) => !["verified", "gap", "split"].includes(t.state));
+        stops.push(open.length ? `nothing is running and nothing can start: ${open.map((t) => `${t.id} ${t.state}${note(t) ? ` (${note(t)})` : ""}`).join("; ")}` : "every task is verified or a gap");
+      }
+      return stops.length;
+    });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  while (!step()) {
+    flush();
+    await wait(3000);
+  }
+  tx(() => {
+    load();
+    say(`\nstopped: ${stops.join("\nstopped: ")}`);
+    say(`\n${status()}\n\n${boardTable()}${newRows()}`);
+  });
+  flush();
+  process.exit(0);
+}
+
+if (cmd === "close") {
+  tx(() => {
+    for (const u of all("SELECT * FROM units WHERE died IS NULL")) {
+      if (HARNESSES.includes(u.harness) && alive(u.pid)) kill(u.pid);
+      exec("UPDATE units SET died = ?, cause = 'the nest was closed' WHERE id = ?", now(), u.id);
+      say(`${u.id} (${u.harness}:${u.model}) stopped`);
+    }
+    for (const u of all("SELECT id FROM units")) fold(u.id);
+    load();
+    say(status());
+  });
+  db.exec("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;");
+  db.close();
+  for (const name of ["logs", "agy-settings.json", "nest.db-wal", "nest.db-shm"]) fs.rmSync(P(name), { recursive: true, force: true });
+  say(`closed: ${NEST}/nest.db is all that is left of the run`);
+  flush();
+  process.exit(0);
+}
+
+tx(() => {
+  load();
+  if (cmd === "init") {
+    const n = Number(rest[0] ?? 4);
+    if (!Number.isInteger(n) || n < 1) refuse("seats is a whole number of at least 1");
+    meta("seats", n);
+    exec("INSERT INTO gates VALUES ('cite', 'find', ?)", JSON.stringify(["node", path.join(path.dirname(SELF), "cite.mjs").replace(/\\/g, "/")]));
+    fs.writeFileSync(P(".gitignore"), "logs/\n*.db-wal\n*.db-shm\n", "utf8");
+    fs.writeFileSync(P("agy-settings.json"), JSON.stringify({ permissions: { allow: ["command(node)", "command(rg)", "command(git)", "command(ls)", "command(cat)"] } }, null, 2) + "\n", "utf8");
+    say(`nest ${path.basename(path.resolve(dir))}: ${n} seats`);
+  } else if (cmd === "seats") {
+    const n = Number(rest[0]);
+    if (!Number.isInteger(n) || n < 1) refuse("seats is a whole number of at least 1");
+    say(`seats: ${meta("seats") ?? "?"} → ${n}`);
+    meta("seats", n);
+  } else if (cmd === "set") {
+    const [k, ...words] = rest;
+    if (!["standard", "goal"].includes(k)) refuse("set <dir> standard|goal <text|@file>");
+    meta(k, text(words, k));
+    say(`${k} set`);
+  } else if (cmd === "gate") {
+    const [id, at, ...c] = rest;
+    if (!id || !["find", "report", "off"].includes(at) || (at !== "off" && !c.length)) refuse("gate <dir> <id> find|report <command...>   ·   gate <dir> <id> off");
+    exec("DELETE FROM gates WHERE id = ?", id);
+    if (at !== "off") exec("INSERT INTO gates VALUES (?, ?, ?)", id, at, JSON.stringify(c));
+    say(`check ${id}: ${at === "off" ? "off" : `before each ${at} — ${c.join(" ")}`}`);
+  } else if (cmd === "add") {
+    enter(validate(json(rest, "the task")));
+    recheck();
+  } else if (cmd === "split") {
+    const [id, ...words] = rest;
+    const t = find(id);
+    if (!["ready", "waiting", "running", "blocked"].includes(t.state)) refuse(`${id} is ${t.state}: only a task not yet ended can be split`);
+    if (t.state === "running" && !unread(id).length) refuse(`${id} is running and its bee has left no report: split it once the bee has ended and reported; if it vanished, record it with fail`);
+    const specs = json(words, "the parts");
+    if (!Array.isArray(specs) || specs.length < 2) refuse("a split is a JSON list of at least two tasks");
+    const parts = [];
+    for (const spec of specs) {
+      if ((spec?.depends ?? []).includes(id)) refuse(`a part cannot depend on ${id}, which it replaces`);
+      parts.push(validate(spec, [...tasks, ...parts]));
+    }
+    markRead(id);
+    move(t, "split", `into ${parts.map((p) => p.id).join(", ")}`);
+    t.awaits = null;
+    t.evidence = `split into ${parts.map((p) => p.id).join(", ")}`;
+    for (const p of parts) enter(p);
+    for (const u of tasks.filter((u) => u.depends?.includes(id))) {
+      u.depends = [...new Set(u.depends.flatMap((d) => (d === id ? parts.map((p) => p.id) : [d])))];
+      say(`${u.id}: depends on ${u.depends.join(", ")}`);
+    }
+    const loop = cycle();
+    if (loop) refuse(`the split makes a dependency cycle: ${loop.join(" → ")}`);
+    recheck();
+  } else if (cmd === "dispatch") {
+    const [id, bee, model, effort] = rest;
+    if (!effort) refuse("dispatch <dir> <id> <bee> <model> <effort>: pin the model and effort");
+    const t = find(id);
+    if (t.state !== "ready") refuse(`${id} is ${t.state}, not ready${t.state === "waiting" ? ` (${note(t)})` : ""}`);
+    if (t.attempt >= MAX_ATTEMPT) refuse(`${id} has used its ${MAX_ATTEMPT} attempts`);
+    const h = holder(t);
+    if (h) refuse(`${id}: path ${shared(t, h)} is held by ${h.id} (${h.state}); ${id} waits for ${h.id}`);
+    if (running().length >= seats()) refuse(`all ${seats()} seats are taken (${running().map((u) => u.id).join(", ")}): wait for a bee to end`);
+    const u = hatch(t, [`host:${oneLine(bee)}`, model, effort], true);
+    say(`give ${bee} this as its whole brief: In this repository run this command and do what its output says: ${beeCmd(u, "brief")}`);
+  } else if (cmd === "ask") {
+    const [id, from, ...words] = rest;
+    if (!["queen", "user", "env"].includes(from)) refuse("ask <dir> <id> queen|user|env <question>");
+    const t = find(id);
+    if (t.state !== "running") refuse(`${id} is ${t.state}: only a running task's bee can ask`);
+    askMove(t, from, oneLine(text(words, "the question")));
+  } else if (cmd === "answer") {
+    const [id, ...words] = rest;
+    const answer = oneLine(text(words, "the answer"));
+    const t = find(id);
+    if (t.state !== "blocked" || !t.awaits) refuse(`${id} is ${t.state}: there is no question to answer`);
+    if (t.awaits.answer) refuse(`${id} is already answered: resume it`);
+    t.awaits.answer = answer;
+    say(`${id}: answered (${t.awaits.from}) — ${answer}`);
+  } else if (cmd === "resume") {
+    const [id] = rest;
+    const t = find(id);
+    if (t.state !== "blocked" || !t.awaits?.answer) refuse(`${id} is ${t.state}${t.state === "blocked" ? " with no answer yet" : ""}: nothing to resume with`);
+    if (running().length >= seats()) refuse(`all ${seats()} seats are taken (${running().map((u) => u.id).join(", ")}): wait for a bee to end`);
+    const { from, question, answer } = t.awaits;
+    if (from === "env") t.env_fixed = true;
+    t.answers.push({ question, answer });
+    move(t, "running", "resumed");
+    t.awaits = null;
+    const u = get("SELECT * FROM units WHERE id = ?", t.owner);
+    if (u && !u.died && !HARNESSES.includes(u.harness)) say(`send ${t.owner} only this: ${answer}`);
+    else {
+      t.respawn = true;
+      say(`${id}: the next run starts a bee that carries on with the answer`);
+    }
+  } else if (cmd === "accept") {
+    const [id, ...words] = rest;
+    const t = find(id);
+    if (t.state !== "running") refuse(`${id} is ${t.state}: only a running task is accepted`);
+    if (!unread(id, "report").length) refuse(`${id} has no unread report: it is not accepted. If its bee has ended, record it with fail`);
+    verify(t, `report #${unread(id, "report").at(-1).id}: ${oneLine(text(words, "the evidence"))}`);
+  } else if (cmd === "fail") {
+    const [id, ...words] = rest;
+    const t = find(id);
+    if (t.state !== "running") refuse(`${id} is ${t.state}: only a running task's attempt can fail`);
+    exec("UPDATE units SET died = ?, cause = 'failed by the queen' WHERE task = ? AND died IS NULL", now(), id);
+    markRead(id);
+    failAttempt(t, oneLine(text(words, "the reason")));
+  } else if (cmd === "log") {
+    if (rest.length !== 5) refuse("log <dir> <phase> <decision> <why> <evidence> <result>");
+    exec("INSERT INTO decisions (ts, phase, decision, why, evidence, result) VALUES (?, ?, ?, ?, ?, ?)", new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), ...rest.map(oneLine));
+    say(`logged: ${oneLine(rest[1])}`);
+  } else if (cmd === "read") {
+    const rows = all("SELECT * FROM reports WHERE task = ? ORDER BY id", find(rest[0]).id);
+    say(rows.length ? rows.map((r) => `── report #${r.id} · ${r.type}${r.who ? ` to the ${r.who}` : ""} · attempt ${r.attempt} · ${r.unit}${r.read ? "" : " · unread"}\n${r.body}`).join("\n\n") : "no reports");
+  } else if (cmd === "out") {
+    say(get("SELECT body FROM output WHERE unit = ?", rest[0] ?? "")?.body ?? `nothing kept for ${rest[0]}: a bee's output is kept once it has ended`);
+  } else if (cmd === "finds") {
+    const want = rest[0];
+    const rows = all("SELECT * FROM finds ORDER BY file, line").filter((f) => !want || (want === "open" ? !f.verdict : f.verdict === want));
+    say(rows.length ? table(["#", "verdict", "kind", "place", "seen by", "model", "find", "reviewer"], rows.map((f) => [f.id, f.verdict ?? "", f.kind, `${f.file}:${f.line}`, strength(f), f.model, f.body, f.reason ?? ""]), 110) : "no finds");
+  } else if (cmd === "show") {
+    const waiting = tasks.filter((t) => t.state === "blocked" && t.awaits?.from === "user");
+    const reports = all("SELECT DISTINCT task FROM reports WHERE read = 0").map((r) => r.task);
+    const down = all("SELECT key FROM models WHERE down = 1").map((r) => r.key);
+    say(`${status()}\n\n${boardTable()}`);
+    for (const t of waiting) say(`\nwaiting on the user (${t.id}): ${t.awaits.question}${t.awaits.answer ? ` — answered: ${t.awaits.answer}` : ""}`);
+    if (reports.length) say(`\nunread reports: ${reports.join(", ")}`);
+    if (down.length) say(`\nmodels taken out: ${down.join(", ")}`);
+    if (meta("summary")) say(`\nsummary:\n${meta("summary")}`);
+    say(newRows());
+    return;
+  } else refuse(`unknown command ${cmd}\n${USAGE}`);
+  save();
+  if (!["log", "read", "finds", "out"].includes(cmd)) say(status());
+  if (cmd === "init") say(`\n${boardTable()}`);
+});
+flush();

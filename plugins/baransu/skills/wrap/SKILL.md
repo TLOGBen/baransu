@@ -104,6 +104,8 @@ Before moving any item, enforce the local-only boundary:
 
 **Never archived**: the `read`, `learn`, `draw`, `design`, `hypothesis`, `lint` and `verify` dirs, the prove-it recipe, feature map and replays (`prove-it/recipe.md`, `prove-it/features/`, `prove-it/replays/`), and a legacy 8.15.0 `prove-it/formal/` are kept products and stay in place. The hypothesis areas, the prove-it recipe, features and replays, and `.claude/verify/run.py` are tracked in the project's git, so Step 3 commits a change to them like any other change; `.claude/verify/results/` holds this machine's stamps and is never committed (`../_shared/regression.md`). Claude Code infrastructure (`worktrees/`, `projects/`, `jobs/`, `plugins/`, `settings*.json`, …) is never touched — the allowlist is explicit precisely so infra is never swept up.
 
+Close each swarm nest before it is moved: for every `.claude/swarm/{slug}/nest.db`, run `node ../swarm/scripts/nest.mjs close .claude/swarm/{slug}` (the path is beside this skill). It stops any bee still running, which would otherwise hold the file and keep working after the session ends, and leaves the nest as the one file. If it fails, say so in the session end output and leave that nest where it is.
+
 For each dir in the allowlist, for each item directly inside the source directory `.claude/{dir}` of the tree /wrap runs in:
 - Destination: `$ARCHIVE_ROOT/{item_name}`
 - If destination already exists: rename it to `$ARCHIVE_ROOT/{item_name}-{unix_timestamp}` first

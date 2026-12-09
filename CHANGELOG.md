@@ -2,6 +2,19 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [8.64.0] - 2026-12-09
+
+### Changed（/swarm 換成 SQLite 的巢，蜜蜂是三家的無頭 CLI）
+- 看板從 `tasks.jsonl`、`reports/`、`decisions.tsv` 換成一個 SQLite 檔 `.claude/swarm/<slug>/nest.db`，只由 `scripts/nest.mjs` 讀寫。任務的狀態、兩次嘗試、路徑佔用、提問與拆分的規則不變；`board.mjs` 和 `log.mjs` 移除。蜂后和每隻蜜蜂都只從巢拿自己需要的那一小塊。
+- `run` 取代逐件 `dispatch`：補滿空位、無頭啟動 `claude -p`／`codex exec`／`agy -p`、蜜蜂結束就收，只在需要蜂后時回來（蜜蜂提問、任務成了缺口、回報沒有指令可驗、模型被換下、沒事可派、全部做完）。蜜蜂只拿到一行指令，任務說明由巢印給牠。
+- 任務帶驗收指令 `accept`：蜜蜂回報時由巢自己跑，exit 0 才算完成。
+- 任務帶模型清單 `models`，照順序往下換；某個模型連兩隻什麼都沒做就在這一輪換下。
+- 找東西的工作：兩隻不同模型、互相看不到的偵察蜂各看一遍，發現寫進巢並顯示有幾個模型指到同一處；最後由沒寫過這些發現的審查蜂一筆一筆從巢裡拿、只判斷作者有沒有把檔案讀對（`real`／`not`／`unsure`）；標準沒寫到的收集起來問使用者一次。寫手蜂的摘要沒提到每一項就不收。
+- 巢收下發現或回報之前跑 `gate` 登記的檢查；內建一條 `scripts/cite.mjs`：引用的字要在那一行。
+- 蜜蜂一結束，牠的輸出就收進巢（`out <巢> <蜜蜂>` 可看），檔案刪掉。`close` 停掉還活著的蜜蜂、把 SQLite 的暫存檔併回去，巢只剩 `nest.db` 一個檔；`/wrap` 歸檔 `.claude/swarm/` 之前先對每個巢跑一次。
+- 兵種改為 scout、worker、reviewer、writer、measurer、lint。蜜蜂一律無頭啟動；repo 的 lint 多一條 `no-detached-spawn`，擋下會在 Windows 彈視窗的啟動方式。
+- `.claude/hypothesis/swarm-protocol/` 的涵蓋檔案改指 `nest.mjs` 和 `references/nest.md`，檢查目前是 draft：模型還沒對新程式重跑（`/hypothesis --maintain`）。Codex 版同步。
+
 ## [8.63.0] - 2026-12-09
 
 ### Added（/write 多四條管段落和整篇的原則）
