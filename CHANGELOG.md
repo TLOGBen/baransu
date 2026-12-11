@@ -2,6 +2,14 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [8.65.2] - 2026-12-11
+
+### Fixed
+
+- 座位全滿時對已答覆的任務下 `resume`，巢原本直接拒絕，之後座位空了也沒人接，任務就一直停在 blocked。現在巢會記下這一步，`run` 一有空位就先接它，再開新任務。
+- Windows 上 Codex 的蜂把中文寫進巢會變成問號：Codex 沙箱實際跑的是 Windows PowerShell 5.1，管線預設用 ASCII 編碼。Windows 上的 brief 多一條規則，要蜂送文字前先把 `$OutputEncoding` 設成 UTF-8；`find` 和 `summary` 收到整段沒有非 ASCII 字元卻有三個以上連續問號的文字會拒收。
+- 任務的 Gemini 模型寫成 `gemini-4-neon-high` 又另給 effort 時，巢會接出不存在的 `gemini-4-neon-high-high`。現在 `add` 會把帶 effort 結尾的 agy 模型名拆回模型與 effort；`models.md` 的 Gemini 改成和其他家族一樣分開寫。
+
 ## [8.65.1] - 2026-12-09
 
 ### Fixed

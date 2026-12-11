@@ -153,6 +153,7 @@ const recheck = () => {
 };
 const failAttempt = (t, why) => {
   t.awaits = null;
+  t.queued = false;
   t.respawn = false;
   t.evidence = `attempt ${t.attempt} failed: ${why}`;
   move(t, t.attempt < MAX_ATTEMPT ? "ready" : "gap", t.evidence);
@@ -196,7 +197,7 @@ const note = (t) => {
   if (t.state === "waiting") return `needs ${t.depends.filter((d) => find(d).state !== "verified").join(", ")}`;
   const h = t.state === "ready" && holder(t);
   if (h) return `waits for ${h.id} (path ${shared(t, h)})`;
-  if (t.state === "blocked" && t.awaits) return `${t.awaits.from}: ${t.awaits.question}${t.awaits.answer ? " · answered" : ""}`;
+  if (t.state === "blocked" && t.awaits) return `${t.awaits.from}: ${t.awaits.question}${t.awaits.answer ? (t.queued ? " · answered, resumes when a seat is free" : " · answered") : ""}`;
   return t.evidence ?? "";
 };
 const boardTable = () => table(["id", "state", "try", "kind", "bee", "note", "title"], tasks.map((t) => [t.id, t.state, t.attempt, t.kind, t.owner ? `${t.owner}${t.model ? ` ${t.model}${t.effort ? `/${t.effort}` : ""}` : ""}` : "", note(t), t.title]));
@@ -256,7 +257,7 @@ const validate = (spec, others = tasks) => {
   if (!Array.isArray(allow) || allow.some((a) => typeof a !== "string" || /["`$]/.test(a))) refuse(`${id}: allow is a list of tool rules without quotes`);
   if (!["other-model", "other-bee"].includes(spec.judge ?? "other-model")) refuse(`${id}: judge is other-model or other-bee`);
   return {
-    id, title: spec.title.trim(), kind: spec.kind, judge: spec.judge ?? "other-model", brief: spec.brief ?? "", accept: spec.accept ?? "", models: models.map((m) => [m[0], m[1], m[2] ?? ""]), allow,
+    id, title: spec.title.trim(), kind: spec.kind, judge: spec.judge ?? "other-model", brief: spec.brief ?? "", accept: spec.accept ?? "", models: models.map(triple), allow,
     limit_s: Number(spec.limit_s ?? 900), owner: null, model: null, effort: null, paths: [...new Map(given.map((p) => [key(p), clean(p)])).values()],
     depends: [...new Set(depends)], state: depends.length ? "waiting" : "ready", attempt: 0, questions: 0, env_fixed: false, respawn: false, recalled: false, answers: [], awaits: null, evidence: null,
   };
@@ -357,6 +358,10 @@ const hatch = (t, source, fresh) => {
   exec("INSERT INTO units VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)", u.id, u.task, u.harness, u.model, u.effort, u.pass, pid, now(), now());
   return u;
 };
+const triple = (m) => {
+  const joined = m[0] === "agy" && m[1].match(/^(.+)-(low|medium|high|xhigh)$/);
+  return joined ? ["agy", joined[1], m[2] || joined[2]] : [m[0], m[1], m[2] ?? ""];
+};
 const pick = (t) => t.models.find((m) => !get("SELECT down FROM models WHERE key = ?", `${m[0]}:${m[1]}`)?.down);
 const worked = (u) => get("SELECT (SELECT count(*) FROM finds WHERE unit = ?) + (SELECT count(*) FROM finds WHERE judge = ? AND verdict IS NOT NULL) + (SELECT count(*) FROM reports WHERE unit = ?) AS n", u.id, u.id, u.id).n;
 const mine = (t, u) => (t.judge === "other-bee" ? ["unit <> ?", u.id] : ["model <> ?", u.model]);
@@ -433,7 +438,23 @@ const sweep = (stops) => {
     if (t && t.state === "running" && t.owner === u.id) settle(t, u, stops);
   }
 };
+const carryOn = (t) => {
+  const { from, question, answer } = t.awaits;
+  if (from === "env") t.env_fixed = true;
+  t.answers.push({ question, answer });
+  move(t, "running", "resumed");
+  Object.assign(t, { awaits: null, queued: false });
+  const u = get("SELECT * FROM units WHERE id = ?", t.owner);
+  if (u && !u.died && !HARNESSES.includes(u.harness)) return `send ${t.owner} only this: ${answer}`;
+  t.respawn = true;
+  return null;
+};
 const fill = (stops) => {
+  for (const t of tasks.filter((t) => t.state === "blocked" && t.queued)) {
+    if (running().length >= seats()) break;
+    const relay = carryOn(t);
+    if (relay) stops.push(`${t.id} resumed: ${relay}`);
+  }
   for (const t of tasks.filter((t) => t.state === "running" && t.respawn && t.models.length)) {
     const s = pick(t);
     if (s) hatch(t, s, false);
@@ -467,6 +488,11 @@ const gate = (at, payload) => {
     if (r.status !== 0) refuse(`check ${g.id}: ${oneLine(`${r.stdout ?? ""} ${r.stderr ?? ""}`).slice(0, 500) || `exit ${r.status}`}`);
   }
 };
+const UTF8 = "$OutputEncoding = [System.Text.UTF8Encoding]::new($false);";
+const whole = (s, what) => {
+  if (!/[^\x00-\x7f]/.test(s) && /\?{3,}/.test(s)) refuse(`${what} arrived with its non-ASCII characters turned into "?": your shell encoded the pipe as ASCII. In PowerShell start the same command with ${UTF8} and send it again`);
+  return s;
+};
 const beeCmd = (u, what) => `node --no-warnings '${SELF}' ${what} '${NEST}' --as ${u.id}:${u.pass}`;
 const showFind = (f) =>
   `find #${f.id} [${f.kind}] ${f.file}:${f.line} — seen by ${strength(f)} model(s)\n${f.body}\n` +
@@ -486,6 +512,7 @@ if (["brief", "find", "question", "report", "review", "verdict", "items", "summa
       say(t.paths.length ? `- You may change only these paths: ${t.paths.join(", ")}. A change you need anywhere else is a question, never a workaround.` : `- You change no file of the project.`);
       say(`- Do not commit, push or delete anything the task did not make. A step that cannot be undone, or that a permission check holds, is a question.`);
       say(`- Write nothing under ${NEST}. Long text goes to a command on its standard input (a here-document, or a here-string piped to it), never as a file.`);
+      if (process.platform === "win32") say(`- When your shell is PowerShell, start every command that pipes text to the nest with ${UTF8} — Windows PowerShell otherwise sends each non-ASCII character as "?".`);
       say(`- One question at most, and only when you cannot go on: ${beeCmd(u, "question")} queen|user|env "<question>" — then stop. queen: a choice inside the job. user: what the person meant. env: the environment is broken.`);
       if (t.kind === "scout") {
         say(`\nWhat counts${meta("standard") ? `:\n${meta("standard")}` : ": every place where what is written and what the code does differ."}`);
@@ -513,6 +540,7 @@ if (["brief", "find", "question", "report", "review", "verdict", "items", "summa
       f.cites = f.cites.map((c) => ({ file: clean(c.file), line: c.line, quote: c.quote }));
       const fields = f.fields ?? {};
       if (typeof fields !== "object" || Array.isArray(fields) || Object.values(fields).some((v) => typeof v !== "string")) refuse('fields is an object of text values, such as {"severity": "3"}');
+      whole([f.text, ...Object.values(fields)].join("\n"), "the find");
       gate("find", f);
       const twin = get("SELECT id FROM finds WHERE unit = ? AND kind = ? AND file = ? AND abs(line - ?) <= 3", u.id, oneLine(f.kind), f.cites[0].file, f.cites[0].line);
       if (twin) refuse(`you already recorded find #${twin.id} of that kind at that place`);
@@ -550,7 +578,7 @@ if (["brief", "find", "question", "report", "review", "verdict", "items", "summa
       for (const f of real) say(`#${f.id} [${f.verdict}${f.verdict === "real" ? `, ${f.kind}` : ""}] ${f.file}:${f.line} (seen by ${strength(f)} model(s)) — ${oneLine(f.body)} · reviewer: ${oneLine(f.reason)}`);
       for (const x of tasks.filter((x) => ["verified", "gap"].includes(x.state) && !["writer", "reviewer"].includes(x.kind))) say(`#${x.id} [${x.state}] ${x.title} — ${x.evidence}`);
     } else if (cmd === "summary") {
-      const body = text(rest, "the summary");
+      const body = whole(text(rest, "the summary"), "the summary");
       const need = [...all("SELECT id FROM finds WHERE verdict IN ('real', 'unsure')").map((f) => String(f.id)), ...tasks.filter((x) => x.state === "gap").map((x) => x.id)];
       const missing = need.filter((id) => !new RegExp(`#${id}(?![A-Za-z0-9_.])`).test(body));
       if (missing.length) refuse(`the summary does not name ${missing.map((m) => `#${m}`).join(", ")}`);
@@ -660,6 +688,7 @@ tx(() => {
     markRead(id);
     move(t, "split", `into ${parts.map((p) => p.id).join(", ")}`);
     t.awaits = null;
+    t.queued = false;
     t.evidence = `split into ${parts.map((p) => p.id).join(", ")}`;
     for (const p of parts) enter(p);
     for (const u of tasks.filter((u) => u.depends?.includes(id))) {
@@ -698,18 +727,10 @@ tx(() => {
     const [id] = rest;
     const t = find(id);
     if (t.state !== "blocked" || !t.awaits?.answer) refuse(`${id} is ${t.state}${t.state === "blocked" ? " with no answer yet" : ""}: nothing to resume with`);
-    if (running().length >= seats()) refuse(`all ${seats()} seats are taken (${running().map((u) => u.id).join(", ")}): wait for a bee to end`);
-    const { from, question, answer } = t.awaits;
-    if (from === "env") t.env_fixed = true;
-    t.answers.push({ question, answer });
-    move(t, "running", "resumed");
-    t.awaits = null;
-    const u = get("SELECT * FROM units WHERE id = ?", t.owner);
-    if (u && !u.died && !HARNESSES.includes(u.harness)) say(`send ${t.owner} only this: ${answer}`);
-    else {
-      t.respawn = true;
-      say(`${id}: the next run starts a bee that carries on with the answer`);
-    }
+    if (running().length >= seats()) {
+      t.queued = true;
+      say(`${id}: all ${seats()} seats are taken (${running().map((u) => u.id).join(", ")}); run resumes it as soon as one is free`);
+    } else say(carryOn(t) ?? `${id}: the next run starts a bee that carries on with the answer`);
   } else if (cmd === "accept") {
     const [id, ...words] = rest;
     const t = find(id);

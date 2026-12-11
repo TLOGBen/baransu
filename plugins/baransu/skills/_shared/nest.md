@@ -35,7 +35,7 @@ node <_shared>/scripts/nest/nest.mjs <command> <nest> ...
 | `depends` | task ids already in the nest, so dependencies cannot form a cycle; `split` checks for one |
 | `brief` | what the queen tells the bee beyond what the nest prints |
 | `accept` | one command line. When the bee reports, the nest runs it from the project root; exit 0 verifies the task, anything else fails the attempt. Its output is kept as a report of type `check` |
-| `models` | `[[harness, model, effort], …]`, harness `claude`, `codex` or `agy`, in the order to fall back. `run` starts the first one not taken out. A task without it is started by the queen with `dispatch` |
+| `models` | `[[harness, model, effort], …]`, harness `claude`, `codex` or `agy`, in the order to fall back. An `agy` model is named without its effort — `["agy", "gemini-4-neon", "high"]` — and one given joined, as `agy models` lists it, is split back into the two. `run` starts the first one not taken out. A task without it is started by the queen with `dispatch` |
 | `allow` | extra tool rules for a Claude bee, such as `Bash(npm test:*)` |
 | `judge` | for a reviewer task, whose finds its bee may judge: `other-model` (the default) — only finds another model wrote; `other-bee` — any find another bee wrote, for a host that has one model family |
 | `limit_s` | seconds a bee may stay silent — no command to the nest — before it is stopped; 900 by default |
@@ -63,7 +63,7 @@ A bee's output can only go to a file while it runs, so `logs/<unit>.*` exists fo
 | `waiting` | a task it depends on is not `verified` | `ready` when all are; `gap` when one is a gap — rechecked after every command that changes a state; `split` by `split` |
 | `ready` | can start; while a held task owns one of its paths, `show` says it waits for that task | `running` by `run` or `dispatch`; `split` by `split` |
 | `running` | a bee has it and a seat | `blocked` by a question; `verified` by its acceptance command, by `accept`, or for a scout, reviewer or writer by its report; `ready` or `gap` by a failed attempt; `split` by `split` once its bee has reported |
-| `blocked` | waits on the queen or the user; keeps its paths, frees its seat | `running` by `resume`, once answered and a seat is free; `split` by `split` |
+| `blocked` | waits on the queen or the user; keeps its paths, frees its seat | `running` by `resume` once answered — with every seat taken the nest keeps the `resume` and `run` carries it out when a seat is free; `split` by `split` |
 | `verified` | done, with its evidence | — |
 | `gap` | could not be done or shown; two failed attempts, or depends on a gap | — |
 | `split` | replaced by its parts; what depended on it depends on all of them | — |
@@ -85,6 +85,8 @@ Settling a bee whose task it still owns:
 | nothing | fails the attempt. A reviewer that judged at least one find is carried on instead |
 
 A bee that ended having written nothing counts against its model; two in a row take the model out for the run.
+
+On Windows a bee's shell can be Windows PowerShell even when its harness names `pwsh` — Codex's sandbox runs `powershell.exe` 5.1 — and that shell pipes text to a program as ASCII, so every non-ASCII character reaches the nest as `?`. The brief there tells the bee to start each such command with `$OutputEncoding = [System.Text.UTF8Encoding]::new($false);`, and `find` and `summary` refuse a text with no non-ASCII character and three `?` in a row.
 
 A bee is one headless process, started without a window: `claude -p` with a short system prompt and only the tools its kind needs, `codex exec`, or `agy -p` with the allow list in `agy-settings.json`. Its whole prompt is the `brief` command with its pass.
 
@@ -110,7 +112,7 @@ The task protocol is model-checked in this repo's `.claude/hypothesis/swarm-prot
 | `ask queen`, `ask user`, a bee's `question` | `Take` on `blockedLead` / `blockedUser`, and `Ask` for the user; a second question in one attempt: `Take` → `FailAttempt` | `questions` is the model's `blocks` |
 | `ask env` | `Take` on `envFail`; with `env_fixed`, `FailAttempt` | `env_fixed` lasts across attempts, as `envFixed` does |
 | `answer` | `Answer` (user); the deciding half of `AnswerLead` (queen, env) | one answer per question |
-| `resume` | `ResumeAfterUser`; `AnswerLead`, which sets `env_fixed` for env | the answer goes into the task; the bee that carries on reads it in its brief |
+| `resume` | `ResumeAfterUser`; `AnswerLead`, which sets `env_fixed` for env | the answer goes into the task; the bee that carries on reads it in its brief. With no `Free(w)` the step waits in the nest and `run` (filling) takes it before it starts a `ready` task |
 | `accept` | `Take` on `ev`, `Verify`, then `Promote` / `Cascade` | refused without an unread report (R1) |
 | `fail` | `Take` on `noev`, `Retry` or `FailAttempt` | ends the task's bee in the nest |
 | `show` | reads only; what `Compact` recovers from; `MarkPathWait` | `can start` lists `Startable` tasks, longest chain behind first (R12); a `ready` task's `waits for` is `Holder(t)`, worked out each time rather than stored, so it is never stale |

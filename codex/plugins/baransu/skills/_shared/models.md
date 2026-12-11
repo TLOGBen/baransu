@@ -18,13 +18,13 @@ Gemini runs only as the unmodified `agy` through `-p` or ACP; its sign-in never 
 
 ## 2. Jobs
 
-Ids as the live catalogs list them on 2026-12-04. Claude and GPT take effort separately from the id; a Gemini id carries its effort (`-low` … `-xhigh`).
+Ids as the live catalogs list them on 2026-12-04. Every family takes effort separately from the id. Only `agy`'s command line wants the two joined — `--model gemini-4-neon-high` — which is the form `agy models` lists; a nest task's `models` keeps them apart, `["agy", "gemini-4-neon", "high"]`, and the nest joins them.
 
 Claude's and GPT's budgets have room to spare, and GPT's is the least used, so GPT takes the workers and sweeps. Gemini's plan is the smallest, so it takes only the prose it writes best. **First** names the pick when the job has no family constraint.
 
 | Job | First | Claude | GPT | Gemini |
 |---|---|---|---|---|
-| Prose a person reads — reports, explanations, the Attention section, a written candidate | Gemini | `claude-opus-5-5` | `gpt-6.2-astra` | `gemini-4-neon-high` |
+| Prose a person reads — reports, explanations, the Attention section, a written candidate | Gemini | `claude-opus-5-5` | `gpt-6.2-astra` | `gemini-4-neon`, effort `high` |
 | Independent reader — review, verifier, decision-log reader | GPT | `claude-opus-5-5` | `gpt-6.2-astra` | — |
 | Long, hard reasoning or design — the thinking on a complex problem | Claude | `claude-opus-5-5`, or `claude-fable-5-2` | `gpt-6.2-astra` | — |
 | Worker on a goal with acceptance — precise execution | GPT | `claude-sonnet-5-5` | `gpt-6.2-sol`; `gpt-6.2-astra` when the task is hard | — |
