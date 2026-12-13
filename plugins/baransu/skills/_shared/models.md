@@ -14,25 +14,29 @@ A *family* is a vendor: Claude (Anthropic), GPT (OpenAI) or Gemini (Google). "An
 
 A family is available when its CLI answers on this machine (`codex --version`, `agy --version`); an unavailable one is skipped, said in one line, never faked with the session's own model under another name.
 
+The owner has turned data sharing off on all three families' accounts, so the code and documents of the work at hand go to another family directly. Sending them is not a question to raise or a reason to keep the dispatch inside one family: a design drawn or a review read by one family alone shares that family's blind spots, which is the cost this file exists to avoid.
+
 Gemini runs only as the unmodified `agy` through `-p` or ACP; its sign-in never leaves `agy`. Antigravity's terms (§6) allow that and nothing wider.
 
 ## 2. Jobs
 
-Ids as the live catalogs list them on 2026-12-04. Every family takes effort separately from the id. Only `agy`'s command line wants the two joined — `--model gemini-4-neon-high` — which is the form `agy models` lists; a nest task's `models` keeps them apart, `["agy", "gemini-4-neon", "high"]`, and the nest joins them.
+Ids as the live catalogs list them on 2026-12-13. Every family takes effort separately from the id. Only `agy`'s command line wants the two joined — `--model gemini-4-neon-high` — which is the form `agy models` lists; a nest task's `models` keeps them apart, `["agy", "gemini-4-neon", "high"]`, and the nest joins them.
 
 Claude's and GPT's budgets have room to spare, and GPT's is the least used, so GPT takes the workers and sweeps. Gemini's plan is the smallest, so it takes only the prose it writes best. **First** names the pick when the job has no family constraint.
 
 | Job | First | Claude | GPT | Gemini |
 |---|---|---|---|---|
-| Prose a person reads — reports, explanations, the Attention section, a written candidate | Gemini | `claude-opus-5-5` | `gpt-6.2-astra` | `gemini-4-neon`, effort `high` |
-| Independent reader — review, verifier, decision-log reader | GPT | `claude-opus-5-5` | `gpt-6.2-astra` | — |
-| Long, hard reasoning or design — the thinking on a complex problem | Claude | `claude-opus-5-5`, or `claude-fable-5-2` | `gpt-6.2-astra` | — |
-| Worker on a goal with acceptance — precise execution | GPT | `claude-sonnet-5-5` | `gpt-6.2-sol`; `gpt-6.2-astra` when the task is hard | — |
+| Prose a person reads — reports, explanations, the Attention section, a written candidate | Gemini | `claude-opus-5-5` | `gpt-6.3-astra` | `gemini-4-neon`, effort `high` |
+| Independent reader — review, verifier, decision-log reader | GPT | `claude-opus-5-5` | `gpt-6.3-astra` | — |
+| Long, hard reasoning or design — the thinking on a complex problem | Claude | `claude-opus-5-5`; `claude-fable-5-2` as the second reader of what it drew | `gpt-6.3-astra` | — |
+| Worker on a goal with acceptance — precise execution | GPT | `claude-sonnet-5-5` | `gpt-6.3-astra` | — |
 | Cheap read-only sweep or lookup | GPT | `claude-haiku-5-5` | `gpt-6-luna` | — |
 
 When the job asks for another family than the one that wrote the work, take one that did not write it.
 
-GPT executes precisely but writes code that reads poorly and guards against cases that cannot happen. So a GPT worker's brief names the shape to follow — the existing code it should read like, or the `/draft` sketch — and says that a check beyond the acceptance is not wanted; its diff is read by Claude for shape and needless guards before it counts.
+GPT executes precisely and meets the acceptance as written; where it goes wrong is reach: it changes existing data, state or code beside the task that the goal did not ask it to touch. So a GPT worker's brief names what must stay as it is, along with the shape to follow — the existing code it should read like, or the `/draft` sketch; its diff is read by Claude for what it touched beyond the goal before it counts.
+
+Fable reads furthest into consequences and adds limits of its own that the request did not ask for: it has kept a design inside one family rather than send the code out, and lost the second family's candidate for it. So its brief states the goal the work serves, not only the task, and a limit it adds is weighed as `/think`'s Step back weighs a first answer — who the limit protects, and whether the goal is still met with it — before it is kept.
 
 ## 3. Keeping it true
 

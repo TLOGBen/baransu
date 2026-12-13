@@ -172,3 +172,18 @@ scope = "diff"
 file = ["plugins/baransu/skills/_shared/scripts/verify-run.py", "codex/plugins/baransu/skills/_shared/scripts/verify-run.py", ".claude/verify/run.py"]
 run = ["python", ".claude/lint/scripts/runner-version.py"]
 message = "驗證執行器改了就升它的 VERSION，三份副本保持一樣；專案裡的副本只看 VERSION 決定要不要整份換新"
+
+[check.tar-dash-c-from-node]
+on = ["post:edit", "pre:commit", "pre:push"]
+severity = "error"
+scope = "diff"
+file = ["*.mjs", "*.js", "*.cjs", "*.ts", "*.mts"]
+forbid = '["\x27]tar["\x27]\s*,\s*\[[^\]]*["\x27]-C["\x27]'
+message = "從 Node 叫 tar 不要用 -C 傳目錄：Windows 上 path.join 給的是反斜線，Git 的 GNU tar 把反斜線加數字當八進位跳脫，目錄就找不到。把目錄放進 spawn 的 cwd，tar 只收 -x"
+
+[check.node-answers]
+on = ["pre:skill:swarm", "pre:skill:review", "manual"]
+severity = "warn"
+when = ["os:windows"]
+run = ["node", "--version"]
+message = "node 沒有回版本號：nvm 的預設指到沒裝的版本時，每個 node 指令都會印 Install now? 然後失敗，巢和它的蜂全部跑不起來。先 nvm ls，再 nvm use <已安裝的版本>"
