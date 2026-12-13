@@ -86,7 +86,7 @@ Settling a bee whose task it still owns:
 
 A bee that ended having written nothing counts against its model; two in a row take the model out for the run.
 
-On Windows a bee's shell can be Windows PowerShell even when its harness names `pwsh` — Codex's sandbox runs `powershell.exe` 5.1 — and that shell pipes text to a program as ASCII, so every non-ASCII character reaches the nest as `?`. The brief there tells the bee to start each such command with `$OutputEncoding = [System.Text.UTF8Encoding]::new($false);`, and `find` and `summary` refuse a text with no non-ASCII character and three `?` in a row.
+On Windows a bee's shell can be Windows PowerShell even when its harness names `pwsh` — Codex's sandbox runs `powershell.exe` 5.1 — and that shell pipes text to a program as ASCII, so every non-ASCII character reaches the nest as `?`. The brief there tells the bee to start each such command with `$OutputEncoding = [System.Text.UTF8Encoding]::new($false);`, and `find` and `summary` refuse a text with no non-ASCII character and three `?` in a row, unless it came from an `@file`, which no shell re-encodes: a text that really holds `???` goes in a file.
 
 A bee is one headless process, started without a window: `claude -p` with a short system prompt and only the tools its kind needs, `codex exec`, or `agy -p` with the allow list in `agy-settings.json`. Its whole prompt is the `brief` command with its pass.
 

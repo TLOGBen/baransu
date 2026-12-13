@@ -2,6 +2,14 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [8.65.3] - 2026-12-13
+
+### Fixed
+
+- 已經 `answer` 過、只差 `resume` 的任務（包括座位全滿、排著等空位的），狀態列仍算成「on the user」，`show` 也仍列在「waiting on the user」底下，蜂后照著寫報告就會回報 `needs input`，要使用者回答早就答過的問題。現在只算還沒有答案的。
+- 任務的 `models` 把模型名寫成數字（例如 `["agy", 5]`）時，驗證會把數字當字串放過：agy 在 `add` 時直接丟出 TypeError 和 stack trace，claude、codex 則默默收下，之後用 `--model 5` 開出一隻必敗的蜂。現在模型名必須是字串，effort 只能是字串或省略，不符合就正常拒絕。
+- 8.65.2 的問號檢查會把真的含 `???` 的純英文擋下（例如強調語氣、Scala 的 `???`），而且叫蜂重送同一段文字，重送了還是被擋。現在用 `@file` 傳入的文字不做這項檢查（讀檔不經過 shell，不會被改成問號），拒絕訊息也會指出改用 `@file`。
+
 ## [8.65.2] - 2026-12-11
 
 ### Fixed

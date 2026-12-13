@@ -49,12 +49,14 @@ const P = (...p) => path.join(dir, ...p);
 const ROOT = path.resolve(dir, "..", "..", "..");
 const NEST = path.resolve(dir).replace(/\\/g, "/");
 const now = () => Math.floor(Date.now() / 1000);
+let fromFile = false;
 const text = (words, what) => {
   let s = words.join(" ");
   if (!words.length || s === "-") s = fs.readFileSync(0, "utf8");
   else if (words.length === 1 && s.startsWith("@")) {
     if (!fs.existsSync(s.slice(1))) refuse(`${what}: no file ${s.slice(1)}`);
     s = fs.readFileSync(s.slice(1), "utf8");
+    fromFile = true;
   }
   s = s.trim();
   if (!s) refuse(`${what} is empty`);
@@ -208,10 +210,11 @@ const findCounts = () => {
   const n = (v) => rows.filter((f) => f.verdict === v).length;
   return `${rows.length} finds: ${n("real")} real, ${n("not")} not, ${n("unsure")} unsure, ${rows.filter((f) => !f.verdict).length} not judged · ${rows.filter((f) => strength(f) > 1).length} seen by more than one model`;
 };
+const awaitsUser = (t) => t.state === "blocked" && t.awaits?.from === "user" && !t.awaits.answer;
 const status = () => {
   const live = tasks.filter((t) => t.state !== "split");
   const n = (s) => live.filter((t) => t.state === s).length;
-  const onUser = live.filter((t) => t.state === "blocked" && t.awaits?.from === "user").length;
+  const onUser = live.filter(awaitsUser).length;
   const can = startable().map((t) => t.id);
   const f = findCounts();
   return (
@@ -250,7 +253,7 @@ const validate = (spec, others = tasks) => {
     if (dep.state === "split") refuse(`${id} depends on ${d}, which was split: depend on its parts`);
   }
   const models = spec.models ?? [];
-  if (!Array.isArray(models) || models.some((m) => !Array.isArray(m) || !HARNESSES.includes(m[0]) || !/^[A-Za-z0-9._-]+$/.test(m[1] ?? "") || !/^[a-z]*$/.test(m[2] ?? "")))
+  if (!Array.isArray(models) || models.some((m) => !Array.isArray(m) || !HARNESSES.includes(m[0]) || typeof m[1] !== "string" || !/^[A-Za-z0-9._-]+$/.test(m[1]) || (m[2] != null && typeof m[2] !== "string") || !/^[a-z]*$/.test(m[2] ?? "")))
     refuse(`${id}: models is a list of [harness, model, effort], harness one of ${HARNESSES.join(", ")}, in the order to fall back`);
   if (spec.accept !== undefined && (typeof spec.accept !== "string" || !spec.accept.trim())) refuse(`${id}: accept is one command line`);
   const allow = spec.allow ?? [];
@@ -490,7 +493,8 @@ const gate = (at, payload) => {
 };
 const UTF8 = "$OutputEncoding = [System.Text.UTF8Encoding]::new($false);";
 const whole = (s, what) => {
-  if (!/[^\x00-\x7f]/.test(s) && /\?{3,}/.test(s)) refuse(`${what} arrived with its non-ASCII characters turned into "?": your shell encoded the pipe as ASCII. In PowerShell start the same command with ${UTF8} and send it again`);
+  if (!fromFile && !/[^\x00-\x7f]/.test(s) && /\?{3,}/.test(s))
+    refuse(`${what} looks like its non-ASCII characters were turned into "?": your shell encoded the pipe as ASCII. In PowerShell start the same command with ${UTF8} and send it again. If the "???" is really in the text, write the text to a file and pass @<file> instead`);
   return s;
 };
 const beeCmd = (u, what) => `node --no-warnings '${SELF}' ${what} '${NEST}' --as ${u.id}:${u.pass}`;
@@ -762,11 +766,11 @@ tx(() => {
     if (long) return say(rows.map((f) => `${showFind(f)}\nverdict: ${f.verdict ?? "not judged"}${f.reason ? ` — ${f.reason}` : ""}`).join("\n\n") || "no finds");
     say(rows.length ? table(["#", "verdict", "kind", "place", "seen by", "model", "find", "reviewer"], rows.map((f) => [f.id, f.verdict ?? "", f.kind, `${f.file}:${f.line}`, strength(f), f.model, f.body, f.reason ?? ""]), 110) : "no finds");
   } else if (cmd === "show") {
-    const waiting = tasks.filter((t) => t.state === "blocked" && t.awaits?.from === "user");
+    const waiting = tasks.filter(awaitsUser);
     const reports = all("SELECT DISTINCT task FROM reports WHERE read = 0").map((r) => r.task);
     const down = all("SELECT key FROM models WHERE down = 1").map((r) => r.key);
     say(`${status()}\n\n${boardTable()}`);
-    for (const t of waiting) say(`\nwaiting on the user (${t.id}): ${t.awaits.question}${t.awaits.answer ? ` — answered: ${t.awaits.answer}` : ""}`);
+    for (const t of waiting) say(`\nwaiting on the user (${t.id}): ${t.awaits.question}`);
     if (reports.length) say(`\nunread reports: ${reports.join(", ")}`);
     if (down.length) say(`\nmodels taken out: ${down.join(", ")}`);
     if (meta("summary")) say(`\nsummary:\n${meta("summary")}`);
