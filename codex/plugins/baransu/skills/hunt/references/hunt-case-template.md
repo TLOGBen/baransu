@@ -1,7 +1,7 @@
 ---
 hunt_id: HUNT-YYYY-NNN
 target: 一句話描述狩獵目標
-status: scoping  # scoping | confirmed | fixed | handoff — created at Locate stage with scoping; update as the hunt progresses
+status: scoping  # scoping | confirmed | fixed | handoff — created with scoping when the hunt starts; update as it progresses
 created: YYYY-MM-DD
 scope:
   files:
@@ -18,12 +18,19 @@ fix: ""
 
 # HUNT-YYYY-NNN — [目標描述]
 
+## 他靠什麼成立
+
+- 這東西對他來說是什麼：
+- 它該做到什麼：
+- 依據（他的話、畫面、業務文件）：
+- 他是對的嗎：還不知道 | 對，系統弄壞了 | 本來就不成立
+
 ## 症狀
 
 - `observed symptom`: [完整錯誤訊息或重現步驟] → `causal-chain mapping`: pending | [因果鏈位置] | separate incident: [id / independent evidence citation / next action]
 - Add one row for every reported or visible symptom. `status: confirmed` is forbidden until every row has a causal-chain mapping or an independently evidenced separate incident; a label without the citation remains `pending`.
 
-## Before You Fix
+## 修之前
 
 ### 呼叫鏈分析
 - 直接呼叫者：
@@ -57,11 +64,11 @@ fix: ""
 
 [已修復：改了什麼、在哪裡、對應哪個 commit，以及接下來如何驗證或觀察；未修復：具體的下一個調查方向，以及需要的工具或權限]
 
-## Scope Blast
+## 同樣的錯還出現在哪裡
 
 Pattern signature：`[grep 的 pattern]`
 
-每一個 grep match 一行，格式（對應 SKILL.md Scope Blast step 3）：
+每一個 grep match 一行，格式：
 
 ```
 <file:line> — fix ｜ leave: <一句理由> ｜ unsure: <問題>
@@ -77,7 +84,11 @@ Pattern signature：`[grep 的 pattern]`
 
 - 原 bug：✅ / ❌
 - 測試矩陣：N/N 通過
-- 迴歸守護：[test file:line + Scope Blast: HUNT-YYYY-NNN §N ｜ 或 無（理由 + Scope Blast citation）]
+- 迴歸守護：[test file:line ｜ 或 無（理由）]
+
+## Commit 訊息
+
+[改了程式才有：決定、原因、改了、沒選、沒動、確認到哪]
 
 ## 診斷工具清理
 
