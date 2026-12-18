@@ -1,0 +1,268 @@
+{
+  "id": "SUB-own",
+  "trusted": "exact",
+  "promise": "a subagent's reminder reaches the subagent and never the main conversation, and when the subagent stops nothing of it is kept, a call it never finished included; a stop that arrives again adds nothing",
+  "steps": [
+    {
+      "transcript": "main",
+      "line": {
+        "step_index": 0,
+        "type": "USER_INPUT",
+        "content": "開子代理"
+      }
+    },
+    {
+      "hook": {
+        "hookEventName": "SessionStart",
+        "conversationId": "{main}",
+        "rootConversationId": "{main}",
+        "cwd": "{cwd}",
+        "workspacePaths": [
+          "{cwd}"
+        ],
+        "transcriptPath": "{transcript:main}",
+        "lastUserInput": "開子代理"
+      },
+      "expect": {
+        "decision": "none",
+        "codes": [],
+        "marks": []
+      }
+    },
+    {
+      "hook": {
+        "hookEventName": "PreInvocation",
+        "conversationId": "{main}",
+        "rootConversationId": "{main}",
+        "cwd": "{cwd}",
+        "workspacePaths": [
+          "{cwd}"
+        ],
+        "transcriptPath": "{transcript:main}",
+        "lastUserInput": "開子代理"
+      },
+      "expect": {
+        "decision": "inject",
+        "codes": [
+          "DTO-7"
+        ],
+        "marks": []
+      }
+    },
+    {
+      "hook": {
+        "hookEventName": "SessionStart",
+        "conversationId": "{sub}",
+        "rootConversationId": "{main}",
+        "cwd": "{cwd}",
+        "workspacePaths": [
+          "{cwd}"
+        ],
+        "transcriptPath": "{transcript:sub}",
+        "lastUserInput": ""
+      },
+      "expect": {
+        "decision": "none",
+        "codes": [],
+        "marks": []
+      }
+    },
+    {
+      "hook": {
+        "hookEventName": "PreInvocation",
+        "conversationId": "{sub}",
+        "rootConversationId": "{main}",
+        "cwd": "{cwd}",
+        "workspacePaths": [
+          "{cwd}"
+        ],
+        "transcriptPath": "{transcript:sub}",
+        "lastUserInput": ""
+      },
+      "expect": {
+        "decision": "none",
+        "codes": [],
+        "marks": []
+      }
+    },
+    {
+      "hook": {
+        "hookEventName": "PreToolUse",
+        "conversationId": "{sub}",
+        "rootConversationId": "{main}",
+        "cwd": "{cwd}",
+        "workspacePaths": [
+          "{cwd}"
+        ],
+        "transcriptPath": "{transcript:sub}",
+        "toolCall": {
+          "id": "s1",
+          "name": "write_file",
+          "args": {
+            "Path": "{cwd}/A.java",
+            "Content": "class A { void f() { System.out.println(1); } }\n",
+            "Overwrite": true
+          }
+        },
+        "stepIdx": 2
+      },
+      "expect": {
+        "decision": "none",
+        "codes": [],
+        "marks": []
+      }
+    },
+    {
+      "write": "A.java",
+      "text": "class A { void f() { System.out.println(1); } }\n"
+    },
+    {
+      "hook": {
+        "hookEventName": "PostToolUse",
+        "conversationId": "{sub}",
+        "rootConversationId": "{main}",
+        "cwd": "{cwd}",
+        "workspacePaths": [
+          "{cwd}"
+        ],
+        "transcriptPath": "{transcript:sub}",
+        "toolCall": {
+          "id": "s1",
+          "name": "write_file",
+          "args": {
+            "Path": "{cwd}/A.java",
+            "Content": "class A { void f() { System.out.println(1); } }\n",
+            "Overwrite": true
+          }
+        },
+        "stepIdx": 2,
+        "result": "Created file.",
+        "error": ""
+      },
+      "expect": {
+        "decision": "none",
+        "codes": [],
+        "marks": []
+      }
+    },
+    {
+      "hook": {
+        "hookEventName": "PreInvocation",
+        "conversationId": "{main}",
+        "rootConversationId": "{main}",
+        "cwd": "{cwd}",
+        "workspacePaths": [
+          "{cwd}"
+        ],
+        "transcriptPath": "{transcript:main}",
+        "lastUserInput": "開子代理"
+      },
+      "expect": {
+        "decision": "none",
+        "codes": [],
+        "marks": []
+      }
+    },
+    {
+      "hook": {
+        "hookEventName": "PreInvocation",
+        "conversationId": "{sub}",
+        "rootConversationId": "{main}",
+        "cwd": "{cwd}",
+        "workspacePaths": [
+          "{cwd}"
+        ],
+        "transcriptPath": "{transcript:sub}",
+        "lastUserInput": ""
+      },
+      "expect": {
+        "decision": "inject",
+        "codes": [
+          "PE-5"
+        ],
+        "marks": [
+          "✖ no-println"
+        ]
+      }
+    },
+    {
+      "hook": {
+        "hookEventName": "PreToolUse",
+        "conversationId": "{sub}",
+        "rootConversationId": "{main}",
+        "cwd": "{cwd}",
+        "workspacePaths": [
+          "{cwd}"
+        ],
+        "transcriptPath": "{transcript:sub}",
+        "toolCall": {
+          "id": "s2",
+          "name": "write_file",
+          "args": {
+            "Path": "{cwd}/notes.txt",
+            "Content": "more\n",
+            "Overwrite": true
+          }
+        },
+        "stepIdx": 4
+      },
+      "expect": {
+        "decision": "none",
+        "codes": [],
+        "marks": []
+      }
+    },
+    {
+      "hook": {
+        "hookEventName": "Stop",
+        "conversationId": "{sub}",
+        "rootConversationId": "{main}",
+        "cwd": "{cwd}",
+        "workspacePaths": [
+          "{cwd}"
+        ],
+        "transcriptPath": "{transcript:sub}",
+        "lastUserInput": "",
+        "terminationReason": "NO_TOOL_CALL",
+        "fullyIdle": true,
+        "error": ""
+      },
+      "expect": {
+        "decision": "none",
+        "codes": [],
+        "marks": []
+      }
+    },
+    {
+      "hook": {
+        "hookEventName": "Stop",
+        "conversationId": "{sub}",
+        "rootConversationId": "{main}",
+        "cwd": "{cwd}",
+        "workspacePaths": [
+          "{cwd}"
+        ],
+        "transcriptPath": "{transcript:sub}",
+        "lastUserInput": "",
+        "terminationReason": "NO_TOOL_CALL",
+        "fullyIdle": true,
+        "error": ""
+      },
+      "expect": {
+        "decision": "none",
+        "codes": [],
+        "marks": []
+      }
+    }
+  ],
+  "state": {
+    "conversations": {
+      "main": {
+        "calls": 0,
+        "outbox": 0
+      }
+    },
+    "held": 0,
+    "locks": 0
+  }
+}

@@ -6,6 +6,8 @@ covers = [
   "plugins/baransu/hooks/adapters/codex/main.ts",
   "plugins/baransu/hooks/adapters/process/store.ts",
   "plugins/baransu/hooks/adapters/process/turn.ts",
+  "plugins/baransu/hooks/adapters/process/conversations.ts",
+  "plugins/baransu/hooks/adapters/process/listen.ts",
   "plugins/baransu/hooks/engine/engine.ts",
 ]
 tier = "quick"

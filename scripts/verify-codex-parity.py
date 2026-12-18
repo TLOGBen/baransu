@@ -8,7 +8,7 @@ import re
 import sys
 from pathlib import Path
 
-DESCRIPTION = 'verify-codex-parity.py — 手動維護的 Codex 版與 Claude 版逐檔配對檢查。\n\nCodex 版（codex/plugins/baransu/）是手動維護的；本腳本只檢查「結構上沒有漏同步」：\n\n  1. plugins/baransu/skills/** 每個檔案在 codex/plugins/baransu/skills/** 有同路徑對應，\n     反之亦然；CODEX_ONLY 樣式（skill 內的 agents/openai.yaml 與 assets/icon-*.png）允許只存在於 Codex 版。\n  2. Claude 版 plugin.json 與 Codex 版 .codex-plugin/plugin.json 的 version 相同；Codex 版根目錄不能有帶 agent-plugins $schema 的 plugin.json（Codex 會因此不載入 hook）。\n  3. Codex 版的 hooks/lint.mjs 第一行記的原始碼雜湊，等於 lint 引擎與 Codex adapter 現在的原始碼\n     （plugins/baransu/hooks/{engine,util,adapters/codex}/ 的 .ts）；不等就是改了原始碼沒重跑 make codex-lint。\n\n內容是否正確移植不在本腳本範圍——那是 /codex-skill-transfer 稽核的工作（慣例見 docs/development.md）。\n\n用法：\n  python3 scripts/verify-codex-parity.py                       # repo 預設路徑\n  python3 scripts/verify-codex-parity.py <claude-plugin> <codex-plugin>   # fixture 測試用\n  python3 scripts/verify-codex-parity.py --lint-hash           # 印出原始碼雜湊（make codex-lint 寫進 lint.mjs）\n\nExit：0 = 配對一致；1 = 有漂移（一次列出全部）；2 = 檔案無法解析。\n標準函式庫 only。\n'
+DESCRIPTION = 'verify-codex-parity.py — 手動維護的 Codex 版與 Claude 版逐檔配對檢查。\n\nCodex 版（codex/plugins/baransu/）是手動維護的；本腳本只檢查「結構上沒有漏同步」：\n\n  1. plugins/baransu/skills/** 每個檔案在 codex/plugins/baransu/skills/** 有同路徑對應，\n     反之亦然；CODEX_ONLY 樣式（skill 內的 agents/openai.yaml 與 assets/icon-*.png）允許只存在於 Codex 版。\n  2. Claude 版 plugin.json 與 Codex 版 .codex-plugin/plugin.json 的 version 相同；Codex 版根目錄不能有帶 agent-plugins $schema 的 plugin.json（Codex 會因此不載入 hook）。\n  3. Codex 版的 hooks/lint.mjs 第一行記的原始碼雜湊，等於 lint 引擎與各 adapter 現在的原始碼\n     （plugins/baransu/hooks/{engine,util,adapters/codex,adapters/process,adapters/agy}/ 的 .ts）；agy 版的 agy/lint.mjs 記同一個雜湊。\n     不等就是改了原始碼沒重跑 make codex-lint agy-lint。\n  4. 兩份登記檔（Codex 的 hooks/hooks.json、agy 的 hooks.json）裡呼叫 lint.mjs 的項目都登記了 timeout；adapter 靠它決定寫回期限。\n\n內容是否正確移植不在本腳本範圍——那是 /codex-skill-transfer 稽核的工作（慣例見 docs/development.md）。\n\n用法：\n  python3 scripts/verify-codex-parity.py                       # repo 預設路徑\n  python3 scripts/verify-codex-parity.py <claude-plugin> <codex-plugin>   # fixture 測試用\n  python3 scripts/verify-codex-parity.py --lint-hash           # 印出原始碼雜湊（make codex-lint 寫進 lint.mjs）\n\nExit：0 = 配對一致；1 = 有漂移（一次列出全部）；2 = 檔案無法解析。\n標準函式庫 only。\n'
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CLAUDE = REPO_ROOT / "plugins" / "baransu"
@@ -85,7 +85,35 @@ def check(claude_plugin: Path, codex_plugin: Path) -> list[str]:
             v.append(f"{name} 不存在或沒有原始碼雜湊：跑 {fix}")
         elif m.group(1) != lint_hash(claude_plugin):
             v.append(f"{name} 和 lint 原始碼不一致：跑 {fix} 並 commit 結果")
+    for registration in (codex_plugin / "hooks" / "hooks.json", claude_plugin / "hooks.json"):
+        v.extend(untimed(registration))
     return v
+
+
+def untimed(registration: Path) -> list[str]:
+    if not registration.is_file():
+        return []
+    found: list[str] = []
+
+    def walk(node, event: str) -> None:
+        if isinstance(node, list):
+            for n in node:
+                walk(n, event)
+        elif isinstance(node, dict):
+            command = node.get("command")
+            if isinstance(command, str):
+                timeout = node.get("timeout")
+                if "lint.mjs" in command and not (isinstance(timeout, (int, float)) and timeout > 0):
+                    found.append(f"{registration} 的 {event} 沒有登記 timeout：adapter 讀不到宿主聽多久，這個事件的 lint 會整個不跑")
+            else:
+                for value in node.values():
+                    walk(value, event)
+
+    for group in json.loads(registration.read_text(encoding="utf-8")).values():
+        if isinstance(group, dict):
+            for event, entries in group.items():
+                walk(entries, event)
+    return found
 
 def main(argv: list[str]) -> int:
     out = getattr(sys.stdout, "reconfigure", None)

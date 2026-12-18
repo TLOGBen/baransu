@@ -18,7 +18,9 @@ CONSTANTS PostOrder,
           Part,
           ReapStall,
           Late,
-          Deadline
+          Deadline,
+          EndClears,
+          SubOutlives
 
 Items == {"i1", "i2", "n1", "n2", "n3", "ns"}
 Calls == {1, 2, 3}
@@ -28,7 +30,7 @@ Posts == {"post1", "post2", "post3"}
 Invs == {"inv1", "inv2", "inv3", "inv4", "inv5"}
 Stops == {"stop1", "stop2"}
 MainEv == Pres \cup Posts \cup Invs \cup Stops
-SubEv == {"spre", "spost", "sinv"}
+SubEv == {"spre", "spost", "sinv", "sstop"}
 Events == MainEv \cup SubEv
 Active == {"wait", "reap", "reapdel", "reapdrop", "read", "out", "write", "rel"}
 
@@ -86,15 +88,18 @@ CanStart(e) ==
     [] e = "post3" -> Finished("pre3") /\ Eff("pre3") = "allow" /\ pc["inv2"] = "idle"
     [] e = "inv2" -> /\ (Part = "subs" \/ Finished("inv1")) /\ (pc["pre3"] = "idle" \/ CallOver(3))
                      /\ pc["post3"] \notin Active
-    [] e = "stop1" -> Part = "turns" \/ Finished("inv2")
+    [] e = "stop1" -> /\ (Part = "turns" \/ Finished("inv2"))
+                      /\ (SubOutlives \/ pc["spre"] = "idle" \/ Finished("sstop"))
     [] e = "inv3" -> Finished("stop1") /\ Eff("stop1") = "hold"
     [] e = "stop2" -> Finished("inv3")
     [] e = "inv4" -> Finished("stop1") /\ (Eff("stop1") # "hold" \/ Finished("stop2"))
     [] e = "inv5" -> Finished("inv4")
-    [] e = "spre" -> TRUE
+    [] e = "spre" -> SubOutlives \/ pc["stop1"] = "idle"
     [] e = "spost" -> Finished("spre") /\ Eff("spre") = "allow" /\ pc["sinv"] = "idle"
     [] e = "sinv" -> /\ ~SubCancel /\ Finished("spre")
                      /\ (Finished("spost") \/ pc["spost"] = "idle") /\ pc["spost"] \notin Active
+    [] e = "sstop" -> /\ Finished("spre") /\ (SubCancel \/ Finished("sinv"))
+                      /\ pc["spost"] \notin Active /\ pc["sinv"] \notin Active
 
 Init ==
   /\ pc = [e \in Events |-> "idle"]
@@ -208,6 +213,7 @@ Turned(e, L) ==
 Box(e, L) == IF SharedOutbox THEN L.outbox["m"] \cup L.outbox["s"] ELSE L.outbox[ConvOf(e)]
 Emptied(e, L) == IF SharedOutbox THEN NoBox ELSE [L.outbox EXCEPT ![ConvOf(e)] = {}]
 Kept(add) == IF DropNotes THEN {} ELSE add
+SubGone(L) == IF EndClears THEN [L EXCEPT !.outbox["s"] = {}, !.spend = FALSE] ELSE L
 
 Read(e) ==
   /\ pc[e] = "read"
@@ -253,12 +259,12 @@ Read(e) ==
                /\ ans' = [ans EXCEPT ![e] = "allow"]
                /\ UNCHANGED <<rel, mk>>
           [] e \in Stops /\ hold ->
-               /\ loc' = [loc EXCEPT ![e] = [L EXCEPT !.owed = {}, !.pend = NoPend, !.hasPend = {}, !.holds = L.holds + 1]]
+               /\ loc' = [loc EXCEPT ![e] = SubGone([L EXCEPT !.owed = {}, !.pend = NoPend, !.hasPend = {}, !.holds = L.holds + 1])]
                /\ outI' = [outI EXCEPT ![e] = things]
                /\ ans' = [ans EXCEPT ![e] = "hold"]
                /\ UNCHANGED <<rel, mk>>
           [] e \in Stops /\ ~hold ->
-               /\ loc' = [loc EXCEPT ![e] = [L EXCEPT !.owed = things \cup {"i2"}, !.pend = NoPend, !.hasPend = {}]]
+               /\ loc' = [loc EXCEPT ![e] = SubGone([L EXCEPT !.owed = things \cup {"i2"}, !.pend = NoPend, !.hasPend = {}])]
                /\ outI' = [outI EXCEPT ![e] = {}]
                /\ ans' = [ans EXCEPT ![e] = "allow"]
                /\ UNCHANGED <<rel, mk>>
@@ -276,6 +282,11 @@ Read(e) ==
           [] e = "sinv" ->
                /\ loc' = [loc EXCEPT ![e] = [L EXCEPT !.outbox = Emptied(e, L)]]
                /\ outI' = [outI EXCEPT ![e] = Box(e, L)]
+               /\ ans' = [ans EXCEPT ![e] = "allow"]
+               /\ UNCHANGED <<rel, mk>>
+          [] e = "sstop" ->
+               /\ loc' = [loc EXCEPT ![e] = SubGone(L)]
+               /\ outI' = [outI EXCEPT ![e] = {}]
                /\ ans' = [ans EXCEPT ![e] = "allow"]
                /\ UNCHANGED <<rel, mk>>
   /\ pc' = [pc EXCEPT ![e] = IF OrderOf(e) = "outfirst" THEN "out" ELSE "write"]
@@ -381,7 +392,9 @@ StrandedDef == \E i \in generated :
 
 RanDef == {Resp(c) : c \in {x \in Calls : Finished(PreOf(x)) /\ Eff(PreOf(x)) = "allow"}}
 
-J == INSTANCE AgyRules WITH allDone <- AllDoneDef, stranded <- StrandedDef, ranG <- RanDef
+SubLeftDef == pc["sstop"] = "done" /\ (file.outbox["s"] # {} \/ file.spend)
+
+J == INSTANCE AgyRules WITH allDone <- AllDoneDef, stranded <- StrandedDef, ranG <- RanDef, subLeft <- SubLeftDef
 
 A1 == J!A1
 A2 == J!A2
@@ -396,4 +409,5 @@ O2 == J!O2
 T1 == J!T1
 T1Strict == J!T1Strict
 T2 == J!T2
+E1 == J!E1
 ====

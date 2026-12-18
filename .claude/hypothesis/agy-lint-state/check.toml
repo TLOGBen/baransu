@@ -1,0 +1,22 @@
+[[check]]
+id = "state"
+promise = "On Antigravity, where every hook event starts a new process and parallel hooks share one state file keyed by the root conversation, with any hook process killed or stalled at any step: one hook's write is never overwritten by another's (A1), an owed message reaches the model once, at most one resend per killed hook (A2), what is owed is delivered by the user's next message (A3), a hook that cannot take the lock never blocks the user (A5), a dead hook's lock is taken back (A6), what an edit left behind reaches the same conversation's next model call and no other conversation (O1, O2), a turn is held no more than the limit plus one per killed Stop hook (T1), every new user message is a new turn (T2), and when no hook is killed or gives up nothing of a subagent is kept after it stops (E1)"
+source = ".claude/hypothesis/agy-lint-state/README.md (rules A1-A6, O1-O2, T1-T2, E1; confirmed by the user 2026-12-18)"
+covers = [
+  "plugins/baransu/hooks/adapters/agy/main.ts",
+  "plugins/baransu/hooks/adapters/agy/wire.ts",
+  "plugins/baransu/hooks/adapters/process/store.ts",
+  "plugins/baransu/hooks/adapters/process/turn.ts",
+  "plugins/baransu/hooks/adapters/process/conversations.ts",
+  "plugins/baransu/hooks/adapters/process/listen.ts",
+  "plugins/baransu/hooks.json",
+]
+tier = "quick"
+cwd = "model"
+cmd = ["python", "quick.py"]
+needs = ["python", "tlc"]
+timeout = 120
+[check.admission]
+fault = "planted in the model, in the same run: each broken variant must break its own rule; subs-end-keeps (a stopped subagent's entry is not cleared, the 8.69.0 behaviour) breaks E1, all-sub-outlives (the main conversation's idle sweep while a subagent still runs) breaks O1w, subs-shared-outbox breaks O2, tools-no-lock breaks A1, tools-no-reclaim breaks A6"
+red = "OK  subs-end-keeps     expected=E1        got=E1        states=       382"
+runs = 3

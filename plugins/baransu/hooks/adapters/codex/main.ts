@@ -1,20 +1,18 @@
 import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import type { DoneSkillEvent, Lint, LintState, Outcome, PendingCall, PendingCompact, ToolCallEvent } from '../../engine'
+import type { DoneSkillEvent, Lint, Outcome, PendingCall, PendingCompact, ToolCallEvent } from '../../engine'
 import { patchOps } from './patch'
 import { absolute, readOnly, slash } from '../process/calls'
+import { end, hold, MAIN, releaseStale, settle, take, type Ledger, type Own } from '../process/conversations'
+import { listening } from '../process/listen'
 import type { Hook } from '../process/ports'
 import { answerOnce, underLock } from '../process/turn'
 import { lookForChanges } from '../process/watch'
 import { codexPorts } from './ports'
 
-const LOCK_WAIT_MS = 5000
-const INTERRUPT_LOCK_WAIT_MS = 1500
-const DEADLINE_MS = 100_000
+const REGISTRATION_BESIDE_BUNDLE = './hooks.json'
 
-type Saved = {
-  lint?: LintState
-  pending: Record<string, PendingCall[]>
+type WholeSession = {
   turn?: string
   reads?: Record<string, number>
   notes?: string
@@ -24,6 +22,8 @@ type Saved = {
   skills?: { turn: string; names: string[] }
   files?: Record<string, number>
 }
+
+type Saved = Ledger<WholeSession, Own>
 
 type Input = {
   hook_event_name?: string
@@ -81,7 +81,7 @@ function readsSkill(command: string): DoneSkillEvent | undefined {
   return m ? skillEvent(m[1], '') : undefined
 }
 
-async function skillStart(lint: Lint<Hook>, saved: Saved, turn: string, e: DoneSkillEvent): Promise<string | undefined> {
+async function skillStart(lint: Lint<Hook>, saved: WholeSession, turn: string, e: DoneSkillEvent): Promise<string | undefined> {
   const key = e.name.replace(/^baransu:/, '')
   if (saved.skills?.turn !== turn) saved.skills = { turn, names: [] }
   if (saved.skills.names.includes(key)) return undefined
@@ -100,7 +100,7 @@ function summaryOf(payload: any): string {
     .slice(0, 200_000)
 }
 
-async function followTranscript(i: Input, lint: Lint<Hook>, saved: Saved): Promise<boolean> {
+async function followTranscript(i: Input, lint: Lint<Hook>, saved: WholeSession): Promise<boolean> {
   const path = i.transcript_path
   if (!path) return false
   let fd: number
@@ -146,26 +146,15 @@ async function followTranscript(i: Input, lint: Lint<Hook>, saved: Saved): Promi
   return true
 }
 
-function reclaim(lint: Lint<Hook>, saved: Saved, hook: Hook, all: boolean, only?: (p: PendingCall) => boolean) {
-  const steps = hook.saved?.steps ?? {}
-  for (const [key, ps] of Object.entries(saved.pending)) {
-    const gone = ps.filter(p => (!only || only(p)) && (all || (steps[p.e.agent ?? 'main'] ?? 0) - p.at.step >= 2))
-    if (!gone.length) continue
-    for (const p of gone) lint.toolAbandoned(p)
-    const left = ps.filter(p => !gone.includes(p))
-    if (left.length) saved.pending[key] = left
-    else delete saved.pending[key]
-  }
-}
-const mainLoop = (p: PendingCall) => !p.e.agent
-
 const carried = (carry: string) => `壓縮前還沒做完的要求（baransu lint），照做：\n${carry.slice(carry.indexOf('\n- ') + 1)}`
 
 async function systemNotes(lint: Lint<Hook>): Promise<string> {
   return (await lint.systemNotes()).map(n => n.text).join('\n\n')
 }
 
-async function handle(i: Input, lint: Lint<Hook>, saved: Saved, hook: Hook, cwd: string, turn: string): Promise<object> {
+async function handle(i: Input, lint: Lint<Hook>, ledger: Saved, cwd: string, turn: string): Promise<object> {
+  const saved = ledger.session
+  const mine = (ledger.conversations[i.agent_id ? String(i.agent_id) : MAIN] ??= { calls: {} })
   switch (i.hook_event_name) {
     case 'SessionStart': {
       const parts: string[] = []
@@ -220,13 +209,11 @@ async function handle(i: Input, lint: Lint<Hook>, saved: Saved, hook: Hook, cwd:
         const carried = goes.flatMap(p => lint.toolRefused(p))
         return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: [...denied, ...carried].join('\n\n') } }
       }
-      if (goes.length) saved.pending[String(i.tool_use_id ?? '')] = goes
+      hold(lint, mine, String(i.tool_use_id ?? ''), goes)
       return {}
     }
     case 'PostToolUse': {
-      const key = String(i.tool_use_id ?? '')
-      const ps = saved.pending[key] ?? []
-      delete saved.pending[key]
+      const ps = take(mine, String(i.tool_use_id ?? ''))
       const o = outcomeOf(i)
       const notes: string[] = []
       for (const p of ps) notes.push(...(await lint.toolAfter(p, o)))
@@ -239,7 +226,7 @@ async function handle(i: Input, lint: Lint<Hook>, saved: Saved, hook: Hook, cwd:
       return context('PostToolUse', notes)
     }
     case 'Stop': {
-      reclaim(lint, saved, hook, true, mainLoop)
+      settle(lint, (ledger.conversations[MAIN] ??= { calls: {} }))
       if (saved.compact) {
         if (saved.carry) lint.compactAbandoned(saved.compact)
         else await lint.compactAfter(saved.compact, saved.summary ?? '')
@@ -251,7 +238,7 @@ async function handle(i: Input, lint: Lint<Hook>, saved: Saved, hook: Hook, cwd:
       return {}
     }
     case 'Interrupt': {
-      reclaim(lint, saved, hook, true, mainLoop)
+      settle(lint, (ledger.conversations[MAIN] ??= { calls: {} }))
       await lint.turnCompleted({ answered: false })
       return {}
     }
@@ -259,6 +246,7 @@ async function handle(i: Input, lint: Lint<Hook>, saved: Saved, hook: Hook, cwd:
       await lint.agentStarted({ agent: String(i.agent_id ?? ''), agentType: String(i.agent_type ?? '') })
       return {}
     case 'SubagentStop':
+      end(lint, ledger, String(i.agent_id ?? ''))
       await lint.agentStopped({ agent: String(i.agent_id ?? ''), agentType: String(i.agent_type ?? ''), text: String(i.last_assistant_message ?? '') })
       return {}
     case 'PreCompact': {
@@ -291,24 +279,26 @@ async function main() {
   const cwd = slash(String(input.cwd ?? process.cwd()))
   const hook: Hook = { cwd, pluginRoot: slash(process.env.PLUGIN_ROOT ?? '') }
   const data = slash(process.env.PLUGIN_DATA || `${homedir()}/.codex/plugins/data/baransu`)
+  const heard = listening(import.meta.url, REGISTRATION_BESIDE_BUNDLE, String(input.hook_event_name ?? ''))
+  if (!heard) return answerOnce('{}')
   await underLock<Saved>({
     dataDir: `${data}/lint`,
     session: String(input.session_id ?? 'none'),
-    lockWaitMs: input.hook_event_name === 'Interrupt' ? INTERRUPT_LOCK_WAIT_MS : LOCK_WAIT_MS,
+    listening: heard,
     pruneFirst: input.hook_event_name === 'SessionStart' && input.source === 'startup',
     writeFirst: false,
-    deadlineMs: DEADLINE_MS,
     hook,
     ports: codexPorts(),
     pass: '{}',
-    async respond(lint, saved) {
+    async respond(lint, ledger) {
+      const saved = ledger.session
       const turn = String(input.turn_id ?? saved.turn ?? '')
       if (!(await followTranscript(input, lint, saved)) && input.turn_id && input.turn_id !== saved.turn) lint.turnStarted({})
       if (input.turn_id) saved.turn = input.turn_id
-      reclaim(lint, saved, hook, false)
+      releaseStale(lint, ledger, hook.saved?.steps ?? {})
       await lookForChanges(hook, lint, saved)
       await lint.wake()
-      return JSON.stringify(await handle(input, lint, saved, hook, cwd, turn))
+      return JSON.stringify(await handle(input, lint, ledger, cwd, turn))
     },
   })
 }

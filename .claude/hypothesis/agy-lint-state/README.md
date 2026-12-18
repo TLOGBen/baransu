@@ -1,27 +1,32 @@
 # 假說：agy adapter 每個事件起一支新程式、工具後的話改走 outbox，lint 欠模型的話仍然恰好送到一次、送對對話
 
-- **使用者要拿它做什麼**：決定 agy-lint 的骨架（`.claude/draft/agy-lint.md`）能不能照現在的形狀填實作；不能的話，先改形狀再寫程式。
+- **使用者要拿它做什麼**：一開始是決定 agy-lint 的骨架能不能照那個形狀填實作（設計期，骨架的說明檔已歸檔、不在 repo）；8.69.1 起描述的是實作本身，拿來在改 agy adapter 之後確認這些規則還在。
 - **理想**：agy 上每件該提醒模型的事都恰好提醒一次、送到產生它的那個對話；擋一次的放行只給看過理由之後的同一個動作；一輪被留住的次數不超過引擎的上限；使用者每送一則訊息就是新的一輪；hook 自己出事時一律放行，也不讓 lint 從此停擺。任何事件順序、任何平行交錯、任何一支 hook 在任何一步被殺或卡住都一樣。
-- **已證明**（範圍內，見「範圍」）：改過兩處的骨架（PostToolUse 先寫檔再回答、過了時限就不寫）守住全部規則，帶三個寫明的例外——hook 死掉時放行（A4）、每死一支多送一次（A2）、每死一支 Stop 多留一次（T1）。
+- **已證明**（範圍內，見「範圍」）：改過兩處的骨架（PostToolUse 先寫檔再回答、過了時限就不寫）守住全部規則，帶三個寫明的例外——hook 死掉時放行（A4）、每死一支多送一次（A2）、每死一支 Stop 多留一次（T1）。 8.69.1 加上：子代理結束、或主對話真正閒下來之後，狀態檔裡沒有那個子代理的東西（E1，在沒有 hook 被殺也沒有等不到鎖的情況下）。
 - **最好可能**：hook 會死，死掉的 hook 送不了話也記不了帳，所以「恰好一次」做不到；每死一支最多多送一次、多留一次，是「先回答再寫檔」這個順序能做到的最好，也都有實際的例子碰到這個界線（`tools-a2-tight`、`turns-t1-tight`）。這個論證是我自己的，沒有另外的讀者看過。
 - **差距**：還能改進，有三處已知更好的做法沒做——P1（回收卡住會刪掉新鎖）、P4（寫回失敗被吞掉）、P2 剩下的那一段（PostToolUse 在跑檢查途中被殺）。前兩處在 Codex 現有的程式裡就有。
-- **主張與量詞**：在所有事件順序、所有平行 hook 程式的交錯、任何一支 hook 程式在任何一步被終止或卡住的情況下，A1–A6 與 O1–O3、T1–T2 守住。
+- **主張與量詞**：在所有事件順序、所有平行 hook 程式的交錯、任何一支 hook 程式在任何一步被終止或卡住的情況下，A1–A6 與 O1–O3、T1–T2 守住；在沒有 hook 被殺、沒有等不到鎖的執行裡，E1 守住。
 - **規則確認**：已確認（使用者 2026-12-18：「確認，兩邊都驗」）
-- **涵蓋的對象**：`plugins/baransu/hooks/adapters/agy/main.ts`（`main`、`on.*`、`prelude`、`follow`、`Saved`）、`plugins/baransu/hooks/adapters/agy/wire.ts`（`Replies`、`encode`）、`plugins/baransu/hooks/adapters/process/turn.ts`（`underLock`、`Turn`）、`plugins/baransu/hooks.json`。這些是只有型別和簽名的骨架，合約是 `.claude/draft/agy-lint.md`；鎖的行為讀自 `plugins/baransu/hooks/adapters/codex/store.ts` 和 `codex/main.ts`。
-- **描述的版本**：`5fc325a7` 加上未 commit 的骨架（2026-12-18）
+- **涵蓋的對象**：`plugins/baransu/hooks/adapters/agy/main.ts`（`main`、`on.*`、`prelude`、`follow`、`endSubagent`、`Saved`）、`plugins/baransu/hooks/adapters/agy/wire.ts`（`Replies`、`encode`）、`plugins/baransu/hooks/adapters/process/turn.ts`（`underLock`、`Turn`）、`plugins/baransu/hooks/adapters/process/conversations.ts`（`hold`、`take`、`releaseStale`、`settle`、`end`）、`plugins/baransu/hooks/adapters/process/listen.ts`（`listening`、`stillListening`）、`plugins/baransu/hooks/adapters/process/store.ts`（`SessionFile`）、`plugins/baransu/hooks.json`。8.69.1 起這些是實作，不再是骨架。
+- **描述的版本**：8.69.1 工作樹（2026-12-18）
 - **定稿雜湊**（sha256 前 16 碼）：
 
 ```
-3cf20b4ee884f773  model/AgyHooks.tla
-e561238bdd5ec503  model/AgyRules.tla
-7e4e12f523fe0431  model/check.py
-fdb08ea2f12e8a5a  plugins/baransu/hooks/adapters/agy/main.ts
-07eff50a8725efac  plugins/baransu/hooks/adapters/agy/wire.ts
-b3dd2a684e2f6533  plugins/baransu/hooks/adapters/process/turn.ts
+ae6e73cad073bc21  model/AgyHooks.tla
+07ac6cf5b7fee456  model/AgyRules.tla
+cc81feeb9d9043a7  model/check.py
+c3226346cc84c0eb  model/quick.py
+1dde95fb397f42c6  plugins/baransu/hooks/adapters/agy/main.ts
+89cd39fc5feffded  plugins/baransu/hooks/adapters/agy/wire.ts
+764c908a4c6da7cd  plugins/baransu/hooks/adapters/agy/ports.ts
+5551dd5c6066cb83  plugins/baransu/hooks/adapters/process/turn.ts
+1c2ad2306affdda6  plugins/baransu/hooks/adapters/process/conversations.ts
+6a2316780014b4f3  plugins/baransu/hooks/adapters/process/listen.ts
+2ed3c8f8f6a430b8  plugins/baransu/hooks/adapters/process/store.ts
 08887ef7af47ad2b  plugins/baransu/hooks.json
 ```
 
-- **重跑**（在 `model/` 底下）：快的 `python check.py tools subs turns`，約十秒；全部 `python check.py`，33 個設定，約兩分鐘。
+- **重跑**：`python .claude/verify/run.py quick agy-lint-state/state`（三段主情境、不殺程式的整段、對話結束的兩項，加五個弄壞的版本，約一分鐘）；完整 37 項：`cd model && python check.py`，約三分半，超過快速檢查的上限所以不在裡面
 
 ## 這一塊在做什麼
 
@@ -55,11 +60,12 @@ sequenceDiagram
 | A4 | 不能發生：check 等級的動作沒被擋過就放行 | C4 | hook 被殺時被打破——死掉的 hook 一律放行，這是設計 |
 | A5 | 不能發生：hook 自己出錯（等不到鎖）卻擋下使用者的動作 | C5 | 守住；寫回失敗那條路在模型外，P4 |
 | A6 | 不能發生：死掉的 hook 留下的鎖讓別的 hook 白等到放棄 | C6 | 守住 |
-| O1 | 終究會發生：工具之後的話，在同一個對話下一次呼叫模型前送到 | `.claude/draft/agy-lint.md` 後置條件 | 寫進狀態檔的：守住。回答了但還沒寫的：先回答再寫時被打破，P2；先寫再回答時守住 |
+| O1 | 終究會發生：工具之後的話，在同一個對話下一次呼叫模型前送到 | 骨架的說明檔（已歸檔）的後置條件 | 寫進狀態檔的：守住。回答了但還沒寫的：先回答再寫時被打破，P2；先寫再回答時守住 |
 | O2 | 不能發生：主對話的話進了子代理，或反過來 | 同上 | 守住 |
 | O3 | 不能發生：PostToolUse 的回答改寫工具的結果 | 同上 | 守住（型別擋住：`encode('PostToolUse', { overwriteResult })` 編譯不過） |
 | T1 | 不能發生：Stop 留住的次數超過上限——除了每有一支 Stop 的 hook 回答後沒寫成，多留一次；Stop 之後的續跑不算新的一輪 | `engine/timing.ts` 的 `STOP_HOLDS`、同上 | 守住；不加例外的版本被打破，P5 |
 | T2 | 不能發生：使用者送了新訊息卻沒被認成新的一輪，文字一樣也算 | 同上 | 守住 |
+| E1 | 不能發生：子代理結束之後，狀態檔裡還留著它沒結束的呼叫或沒送出的話 | `.claude/draft/agy-lint-closeout.md` 後置條件 1、2（已歸檔時見 8.69.1 的 CHANGELOG） | 守住（沒有 hook 被殺、沒有等不到鎖時）；結束時不清的版本被打破——這就是 8.69.0 的行為。子代理的 Stop 被殺或等不到鎖時，它那一格會留到主對話真正閒下來才清，這段不在 E1 裡 |
 
 ## 兩種讀法
 
@@ -72,13 +78,14 @@ sequenceDiagram
 
 | 前提 | 怎麼定的 | 備註 |
 |---|---|---|
+| 主對話真正閒下來（`fullyIdle: true` 的 Stop）時，子代理不會再有事件 | 實測（兩次實跑）；agy 文件沒有保證 | `SubOutlives`。不成立時 O1 被打破，見維護紀錄 |
 | 同一次模型回覆的工具呼叫在 transcript 是同一步；`PreToolUse` 觸發時那一步已經寫進去 | 實測 | 兩次 `agy -p` |
 | `PostToolUse` 帶工具結果，一次呼叫只來一次 | 實測 | |
 | Stop 回 continue 之後不多一個 `USER_INPUT` 步，`invocationNum` 接著數 | 實測 | |
 | `PreInvocation` 注入的話進得了模型；`PreToolUse` 的 deny 擋得住 | 實測 | |
 | 匯入的 plugin 會載入根目錄的 `hooks.json` | 實測 | |
 | payload 帶 `rootConversationId` | 實測 | 文件沒寫 |
-| 鎖的行為：硬連結搶鎖、死掉或停跳 150 秒可回收、回收檔 10 秒可清 | 讀出 | `codex/store.ts` |
+| 鎖的行為：硬連結搶鎖、死掉或停跳 150 秒可回收、回收檔 10 秒可清 | 讀出 | `process/store.ts` |
 | 寫檔一定成功 | 假設 | 不成立時見 P4 |
 | agy 逾時之後會不會殺掉 hook | 假設 | 兩種都驗了：會殺是 `Kill`，不殺是 `LateOut` |
 | 回收的程式不會卡在「看」和「刪」之間超過 10 秒 | 假設 | 不成立時見 P1 |
@@ -113,6 +120,8 @@ sequenceDiagram
 | O3 | 回 `overwriteResult` | tsc | 編譯不過 |
 | T1 | 續跑當成新的一輪／拿掉例外 | `turns-by-continue`、`turns-t1-tight` | 被打破 |
 | T2 | 只在 `invocationNum` 是 0 時認新的一輪 | `turns-by-invnum` | 被打破 |
+| E1 | 子代理結束時不清它那一格 | `subs-end-keeps` | 被打破 |
+| O1 | 主對話已經閒下來，子代理卻還會再呼叫模型 | `all-sub-outlives` | 被打破——清掉的是還活著的子代理的話。設計值假設不會這樣，見「前提」 |
 
 ## 範圍
 
@@ -139,13 +148,16 @@ sequenceDiagram
 
 ## 可能過期的假說
 
-`.claude/hypothesis/codex-lint-state/`：P1、P3、P4 走的都是它涵蓋的 `codex/store.ts`、`codex/main.ts`，而它的模型把回收當成一步、假設寫檔成功、沒有逾時還活著的 hook。它的結論在它寫明的範圍內不變，但這三條路它沒有看到。
+`.claude/hypothesis/codex-lint-state/`：P1、P3、P4 走的都是它涵蓋的 `process/store.ts`、`process/turn.ts`（當時還在 `codex/store.ts`、`codex/main.ts`），而它的模型把回收當成一步、假設寫檔成功、沒有逾時還活著的 hook。它的結論在它寫明的範圍內不變，但這三條路它沒有看到。
 
-## 實作之後（2026-12-18，8.69.0 工作樹）
+## 維護紀錄
 
-上面描述的版本仍是骨架；模型沒有照實作重畫，這一段只記實作和骨架差在哪。實作檔的 sha256 前 12 碼：`agy/main.ts` `0173ecf3d9c5`、`agy/wire.ts` `89cd39fc5fef`、`process/turn.ts` `4f36bd3f41fc`、`process/store.ts` `70d12c439fac`。
-
-- 兩處改動照骨架做進去了：PostToolUse 用 `writeFirst: true`（P2），所有事件用 `deadlineMs: 100_000`（P3）。
-- 模型沒有的一步：主對話派出子代理後，agy 會先對主對話送一次 `fullyIdle: false` 的 Stop，子代理回報後主對話再繼續。實作把這種 Stop 直接放行，不回收、不算回合結束、不跑結束前的檢查。這是在真的 agy 1.6.0 上跑出來才看到的，T1、T2 對這一步沒有證明，只有實跑：主對話之後自己改檔又只回「好了」，在 `fullyIdle: true` 的那一次 Stop 被留住一次，補了現況後結束。
-- 實跑看到、和規則對得上的：改檔後的提醒在同一個對話下一次 PreInvocation 送到（O1）；子代理的提醒只進子代理的對話（O2）；擋一次的指令原樣再送才放行（A4）；用同樣的字接續同一個對話兩次，兩次都開新的一輪（T2）。
-- 沒有改的：P1、P4 在共用的 `process/store.ts`、`process/turn.ts` 裡，照舊。
+- **2026-12-18 `--maintain`（8.69.1 工作樹）**：這份原本描述骨架，這次照實作重對，並加上對話結束。
+  - 改之前沒有再照原樣跑一次：上一次完整跑是設計期（全部符合預期），之後模型沒有動過。
+  - 照實作重對的結果：拿鎖→讀→跑引擎→回答→寫回→放鎖的順序和骨架相同（`process/turn.ts` 的 `underLock`）；PostToolUse 先寫再答（`writeFirst`）；outbox 以對話分格，現在是每個對話那一格的 `outbox`（`agy/main.ts` 的 `PerConversation`）；新的一輪由 transcript 的 `USER_INPUT` 步決定（`follow`）。這些和模型一致，沒有改。
+  - 期限：`Turn.deadlineMs` 換成 `Turn.listening`，由 `process/listen.ts` 從 `plugins/baransu/hooks.json` 登記的逾時算出（120 秒的事件是 100 秒）。模型的 `Deadline`、`LateOut` 描述的就是「過了期限不回答也不寫」，沒有改。
+  - 模型要改的地方（新的動作）：子代理的 Stop 把它那一格整個拿掉、還沒結束的呼叫交還引擎（`endSubagent` → `process/conversations.ts` 的 `end`）；主對話 `fullyIdle` 為真的 Stop 對其餘每個對話做同一件事。模型加了事件 `sstop`、`SubGone`，主對話的兩個 Stop 也套 `SubGone`，規則加 E1。
+  - 新的前提（`SubOutlives`，設計值 FALSE）：主對話真正閒下來時，子代理不會再有事件。兩次實跑如此（每個子代理的 Stop 都早於主對話 `fullyIdle: true` 的 Stop），agy 的文件沒有保證。設成 TRUE 時 O1 被打破（`all-sub-outlives`）：主對話清掉了還活著的子代理的話。所以這個前提是結論的一部分；agy 哪天不這樣了，要改成只在子代理自己的 Stop 清。
+  - 模型外、只有實跑的：主對話在等子代理時 agy 送來的 `fullyIdle: false` 的 Stop 直接放行，不清、不算回合結束（`.claude/prove-it/replays/agy-lint/` 的 SUB-swept 旅程第 9 步）。信任判斷（`agy/ports.ts`）不在這個模型裡，由同一份重播的 RN-1、RN-1-parent 涵蓋。
+  - 檢查還會說不：`subs-end-keeps`（結束時不清）打破 E1，其餘弄壞的版本各自打破自己的規則。
+  - 沒有改的：P1、P4 在共用的 `process/store.ts`、`process/turn.ts` 裡，照舊。引擎狀態裡 `steps` 每個子代理一格仍然留著（引擎不在這次範圍）。

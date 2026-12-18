@@ -25,7 +25,7 @@ on = ["post:edit", "pre:commit", "pre:push"]
 severity = "error"
 scope = "diff"
 file = ["*.ts", "*.mts", "*.cts", "*.tsx", "*.js", "*.mjs", "*.cjs", "*.py", "*.sh", "*.bash", "*.zsh", "*.css", "*.html", "*.htm", "*.toml", "*.yml", "*.yaml", "*.tla", "*.cfg", "*.lean", "*.bat", "*.cmd", "Makefile"]
-ignores = ["codex/plugins/baransu/hooks/lint.mjs"]
+ignores = ["codex/plugins/baransu/hooks/lint.mjs", "plugins/baransu/agy/lint.mjs"]
 run = ["uv", "run", "--quiet", "--with", "tree-sitter-language-pack<1", "python", "-X", "utf8", ".claude/lint/scripts/no-comments.py", "{file}"]
 message = "程式碼不寫註解（含 Python docstring）：註解是程式邏輯的劣化副本。為什麼寫在 commit message 或 docs/adr/；程式要讀的說明改成資料（例如模組層 DESCRIPTION 常數）；第三方改動記在該資料夾的 NOTICE.md"
 
@@ -90,7 +90,7 @@ severity = "check"
 scope = "diff"
 folder = ["plugins/baransu", "codex/plugins/baransu"]
 run = ["python", "scripts/verify-codex-parity.py"]
-message = "Claude 版的改動同一次變更同步到 codex/plugins/baransu/（逐檔對應）；改了 hooks 的 engine、util 或 adapters/codex 就跑 make codex-lint 重新打包 lint.mjs 一起 commit"
+message = "Claude 版的改動同一次變更同步到 codex/plugins/baransu/（逐檔對應）；改了 hooks 的 engine、util 或 adapters 底下的 codex、process、agy 就跑 make codex-lint agy-lint 重新打包兩個 lint.mjs 一起 commit"
 
 [check.commit-subject]
 on = ["around:commit"]

@@ -2,6 +2,19 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [8.69.1] - 2026-12-18
+
+### Fixed
+
+- agy：子代理結束後，它還沒結束的工具呼叫和還沒送出的提醒不再留在狀態檔裡。原本每開一個子代理就多留一份，沒結束的呼叫也不會交還給 lint，那個呼叫欠模型的話就此卡住。主對話真正閒下來時，沒說自己結束的子代理也一起清掉。
+- agy：`run` 類的檢查改看 agy 自己的信任清單（`~/.gemini/antigravity-cli/settings.json` 的 `trustedWorkspaces`），而且要清單列的就是這個專案資料夾。原本讀的是 Gemini CLI 的 `trustedFolders.json`，agy 不讀那個檔，而它在這台機器上把整個家目錄底下都算成信任。在真的 agy 上試過：清單列了家目錄，進它底下沒列出的子資料夾仍然會被問一次要不要信任。沒被信任時，模型會收到一行「會執行程式的檢查先不跑」。
+- Codex 與 agy：寫回狀態的期限改成從宿主自己讀的登記檔算出來（登記的逾時扣掉六分之一，至少半秒），不再是程式裡寫死的 100 秒。8.69.0 把那個 100 秒也套到 Codex 上，卻寫成「Codex 行為不變」，而 Codex 的 Interrupt 只登記 3 秒，100 秒對它沒有作用；現在 Interrupt 的期限是 2.5 秒，其餘事件仍是 100 秒。登記檔裡找不到逾時的事件，lint 整個放行、不碰狀態檔，`make parity-check` 會在出貨前擋下這種登記。
+
+### Changed
+
+- 兩個 adapter 的狀態檔改成三格：引擎的狀態、整個 session 一份的、每個對話一格的（`adapters/process/conversations.ts`）。屬於某個對話的東西放在它那一格，對話結束時整格拿掉。舊格式的狀態檔讀到就整份重來，升級當下進行中的 session 會忘掉它記著的事。
+- 新增 agy 的重播檢查（`.claude/prove-it/replays/agy-lint/`），七條旅程，不需要 agy 就能跑；`agy-lint-state` 的模型加上「對話結束」並登記成檢查。
+
 ## [8.69.0] - 2026-12-18
 
 ### Added

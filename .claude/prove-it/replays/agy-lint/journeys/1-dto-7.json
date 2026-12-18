@@ -1,0 +1,154 @@
+{
+  "id": "DTO-7",
+  "trusted": "exact",
+  "promise": "a write whose text has BeanUtils is refused before it lands; a clean write goes through and leaves nothing pending",
+  "steps": [
+    {
+      "transcript": "main",
+      "line": {
+        "step_index": 0,
+        "type": "USER_INPUT",
+        "content": "寫 A.java"
+      }
+    },
+    {
+      "hook": {
+        "hookEventName": "SessionStart",
+        "conversationId": "{main}",
+        "rootConversationId": "{main}",
+        "cwd": "{cwd}",
+        "workspacePaths": [
+          "{cwd}"
+        ],
+        "transcriptPath": "{transcript:main}",
+        "lastUserInput": "寫 A.java"
+      },
+      "expect": {
+        "decision": "none",
+        "codes": [],
+        "marks": []
+      }
+    },
+    {
+      "hook": {
+        "hookEventName": "PreInvocation",
+        "conversationId": "{main}",
+        "rootConversationId": "{main}",
+        "cwd": "{cwd}",
+        "workspacePaths": [
+          "{cwd}"
+        ],
+        "transcriptPath": "{transcript:main}",
+        "lastUserInput": "寫 A.java"
+      },
+      "expect": {
+        "decision": "inject",
+        "codes": [
+          "DTO-7"
+        ],
+        "marks": []
+      }
+    },
+    {
+      "hook": {
+        "hookEventName": "PreToolUse",
+        "conversationId": "{main}",
+        "rootConversationId": "{main}",
+        "cwd": "{cwd}",
+        "workspacePaths": [
+          "{cwd}"
+        ],
+        "transcriptPath": "{transcript:main}",
+        "toolCall": {
+          "id": "c1",
+          "name": "write_file",
+          "args": {
+            "Path": "{cwd}/A.java",
+            "Content": "class A { Object o = BeanUtils.copy(); }\n",
+            "Overwrite": true
+          }
+        },
+        "stepIdx": 2
+      },
+      "expect": {
+        "decision": "deny",
+        "codes": [
+          "DTO-7"
+        ],
+        "marks": [
+          "✖ remind-dto"
+        ]
+      }
+    },
+    {
+      "hook": {
+        "hookEventName": "PreToolUse",
+        "conversationId": "{main}",
+        "rootConversationId": "{main}",
+        "cwd": "{cwd}",
+        "workspacePaths": [
+          "{cwd}"
+        ],
+        "transcriptPath": "{transcript:main}",
+        "toolCall": {
+          "id": "c2",
+          "name": "write_file",
+          "args": {
+            "Path": "{cwd}/A.java",
+            "Content": "class A { int x; }\n",
+            "Overwrite": true
+          }
+        },
+        "stepIdx": 3
+      },
+      "expect": {
+        "decision": "none",
+        "codes": [],
+        "marks": []
+      }
+    },
+    {
+      "write": "A.java",
+      "text": "class A { int x; }\n"
+    },
+    {
+      "hook": {
+        "hookEventName": "PostToolUse",
+        "conversationId": "{main}",
+        "rootConversationId": "{main}",
+        "cwd": "{cwd}",
+        "workspacePaths": [
+          "{cwd}"
+        ],
+        "transcriptPath": "{transcript:main}",
+        "toolCall": {
+          "id": "c2",
+          "name": "write_file",
+          "args": {
+            "Path": "{cwd}/A.java",
+            "Content": "class A { int x; }\n",
+            "Overwrite": true
+          }
+        },
+        "stepIdx": 3,
+        "result": "Created file.",
+        "error": ""
+      },
+      "expect": {
+        "decision": "none",
+        "codes": [],
+        "marks": []
+      }
+    }
+  ],
+  "state": {
+    "conversations": {
+      "main": {
+        "calls": 0,
+        "outbox": 0
+      }
+    },
+    "held": 0,
+    "locks": 0
+  }
+}

@@ -1,11 +1,9 @@
 import { linkSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs'
-import type { LintState } from '../../engine'
+import type { AnyLedger } from './conversations'
 
 const MAX_HOLD_MS = 150_000
 const BEAT_MS = 10_000
 const MAX_REAP_MS = 10_000
-
-export type Kept = { lint?: LintState; pending: Record<string, unknown> }
 
 const KEEP_MS = 14 * 24 * 3600_000
 
@@ -30,7 +28,7 @@ export function pruneOld(dir: string) {
   }
 }
 
-export class SessionFile<S extends Kept> {
+export class SessionFile<L extends AnyLedger> {
   readonly #path: string
   readonly #lock: string
   readonly #token = `${process.pid}:${Math.random().toString(36).slice(2)}`
@@ -76,15 +74,16 @@ export class SessionFile<S extends Kept> {
     if (readText(this.#lock) === this.#token) tryUnlink(this.#lock)
   }
 
-  read(): S {
+  read(): L {
     try {
-      return { pending: {}, ...JSON.parse(readFileSync(this.#path, 'utf8')) } as S
-    } catch {
-      return { pending: {} } as S
-    }
+      const { lint, session, conversations } = JSON.parse(readFileSync(this.#path, 'utf8'))
+      if (isRecord(session) && isRecord(conversations) && Object.values(conversations).every(c => isRecord(c) && isRecord(c.calls)))
+        return { lint, session, conversations } as L
+    } catch {}
+    return { session: {}, conversations: {} } as L
   }
 
-  write(v: S) {
+  write(v: L) {
     const tmp = `${this.#path}.${process.pid}.tmp`
     writeFileSync(tmp, JSON.stringify(v))
     renameSync(tmp, this.#path)
@@ -150,4 +149,8 @@ function alive(pid: number): boolean {
   } catch (err: any) {
     return err?.code === 'EPERM'
   }
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v)
 }

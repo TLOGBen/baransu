@@ -9,13 +9,15 @@
   },
   "synced": {
    "files": {
-    "plugins/baransu/hooks/adapters/codex/main.ts": "e5ce0cda29d25d22b3de91a67a58ac761be53d73170d019c3b37b565c2656204",
-    "plugins/baransu/hooks/adapters/process/store.ts": "70d12c439fac33bc5e83e543f695d039e036ef051128a796b1ac55814e90fd42",
-    "plugins/baransu/hooks/adapters/process/turn.ts": "4f36bd3f41fc4004f82c0e6e4afff521cabc270ddfdb4002d82d74790c4d67aa",
+    "plugins/baransu/hooks/adapters/codex/main.ts": "5dc9e032e011767464de8be47d86fb995e64e64dd9b86ebcb3e87d6019310834",
+    "plugins/baransu/hooks/adapters/process/conversations.ts": "1c2ad2306affdda64b2fe47f3fedd6009f1527752b0ee5e7314541d7000c0f52",
+    "plugins/baransu/hooks/adapters/process/listen.ts": "6a2316780014b4f3a23359cc60028fa08391758289caa2df7d6ca2e1743a9ab1",
+    "plugins/baransu/hooks/adapters/process/store.ts": "2ed3c8f8f6a430b8c9f8bdf7024b805f6531eb9b180b16d60e6cab9f4e413769",
+    "plugins/baransu/hooks/adapters/process/turn.ts": "5551dd5c6066cb830ff35c2edb0b1ab46514720bdfd544d9fe47efb9b776d151",
     "plugins/baransu/hooks/engine/engine.ts": "d8f5103446b1321a057a937d9554783412005f5a8831baeb56fa6d62c3c2a1ff"
    },
-   "head": "5fc325a78934c661b08c51ab2fa009c21a4ad4d3",
-   "when": "2026-12-18T05:06:28+00:00"
+   "head": "68422e96b4fb6056a73c0350820b830f12e38707",
+   "when": "2026-12-18T06:28:13+00:00"
   }
  }
 }

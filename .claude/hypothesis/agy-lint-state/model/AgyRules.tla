@@ -21,7 +21,8 @@ VARIABLES
   wrongConv,
   holdsAns,
   holdExtra,
-  turnMissed
+  turnMissed,
+  subLeft
 
 A1 == ~lostG
 
@@ -49,4 +50,6 @@ T1 == holdsAns <= HoldLimit + holdExtra
 T1Strict == holdsAns <= HoldLimit
 
 T2 == ~turnMissed
+
+E1 == ~subLeft
 ====

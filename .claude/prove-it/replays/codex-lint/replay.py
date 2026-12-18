@@ -60,7 +60,8 @@ def state_of(data, session, proj):
     saved = json.loads((lint / f"{session}.json").read_text("utf-8"))
     p = proj.as_posix()
     held = sorted(SHELL.sub(r"\1|<shell>|", h["key"].replace(p, "<P>").replace(p.lower(), "<P>")) for h in saved.get("lint", {}).get("held", []))
-    return {"pending": len(saved.get("pending", {})), "held": held, "steps": saved.get("lint", {}).get("steps", {}),
+    pending = sum(len(c.get("calls", {})) for c in saved.get("conversations", {}).values())
+    return {"pending": pending, "held": held, "steps": saved.get("lint", {}).get("steps", {}),
             "locks": len(list(lint.glob("*.lock")))}
 
 def journey(spec, hooks, node, git):

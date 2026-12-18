@@ -31,7 +31,9 @@ Codex 版放在 `codex/` 子樹，與 Claude 版並列手動維護。Codex 以 `
 
 - **25 個 skill**：見 [文件索引](README.md#skill-參考)。
 - **bundled agents**：review 的 reviewer 與 verifier、health inspector、evolve 的 diagnostician 與 judge，由對應 skill 派遣，不需要手動呼叫。
-- 沒有 hook：8.0.0 起 plugin 不再附任何 lifecycle hook。
+- Claude Code 上沒有 lifecycle hook（8.0.0 起）：lint 由 `hooks/hooks.json` 登記的 mod 執行。
+- Antigravity（agy）：plugin 根目錄的 `hooks.json` 登記五個事件，都跑 `agy/lint.mjs`。`agy plugin import claude` 匯入後生效；之後每次升版要再匯入一次。`run` 類的檢查只在 agy 自己信任清單（`~/.gemini/antigravity-cli/settings.json` 的 `trustedWorkspaces`）列出的那個資料夾執行，清單列的是上層資料夾不算。
+- Codex：`codex/plugins/baransu/hooks/hooks.json` 登記的事件都跑 `hooks/lint.mjs`。
 
 ## 更新
 

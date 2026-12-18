@@ -9,14 +9,14 @@ XMX = "-Xmx3g"
 DESIGN = dict(PostOrder='"outfirst"', MainOrder='"outfirst"', TurnBy='"step"', SharedOutbox="FALSE", DropNotes="FALSE",
               GiveUpDeny="FALSE", GiveUpOn="TRUE", MaxKills="1", Stalls="0", WriteGuard="TRUE", SubCancel="FALSE",
               HoldLimit="1", LockOn="TRUE", Reclaim="TRUE", Part='"all"',
-              ReapStall="FALSE", Late="0", Deadline="TRUE")
+              ReapStall="FALSE", Late="0", Deadline="TRUE", EndClears="TRUE", SubOutlives="FALSE")
 TOOLS = {**DESIGN, "Part": '"tools"'}
 TURNS = {**DESIGN, "Part": '"turns"'}
 SUBS = {**DESIGN, "Part": '"subs"'}
 B = {"PostOrder": '"writefirst"'}
 QUIET = {"GiveUpOn": "FALSE", "MaxKills": "0"}
 BASE = ["A1", "A2", "A3", "A5", "A6", "O1w", "O2", "T1", "T2"]
-ALL = BASE + ["A4", "O1a", "A2Strict", "T1Strict"]
+ALL = BASE + ["A4", "O1a", "A2Strict", "T1Strict", "E1"]
 
 RUNS = {
     "all-quiet":          ({**DESIGN, **QUIET}, ALL, "held"),
@@ -29,6 +29,10 @@ RUNS = {
     "subs":               (SUBS, BASE, "held"),
     "subs-B":             ({**SUBS, **B}, BASE + ["O1a"], "held"),
     "subs-cancel":        ({**SUBS, "SubCancel": "TRUE"}, BASE, "held"),
+    "subs-quiet-end":     ({**SUBS, **QUIET}, BASE + ["E1"], "held"),
+    "subs-cancel-end":    ({**SUBS, **QUIET, "SubCancel": "TRUE"}, BASE + ["E1"], "held"),
+    "subs-end-keeps":     ({**SUBS, **QUIET, "EndClears": "FALSE"}, ["E1"], "E1"),
+    "all-sub-outlives":   ({**DESIGN, **QUIET, "SubOutlives": "TRUE"}, ["O1w"], "O1w"),
     "tools-no-lock":      ({**TOOLS, "LockOn": "FALSE"}, ["A1"], "A1"),
     "tools-no-reclaim":   ({**TOOLS, "Reclaim": "FALSE"}, ["A6"], "A6"),
     "tools-giveup-deny":  ({**TOOLS, "GiveUpDeny": "TRUE"}, ["A5"], "A5"),
