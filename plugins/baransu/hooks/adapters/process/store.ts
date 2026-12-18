@@ -1,22 +1,11 @@
 import { linkSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs'
-import type { LintState, PendingCall, PendingCompact } from '../../engine'
+import type { LintState } from '../../engine'
 
 const MAX_HOLD_MS = 150_000
 const BEAT_MS = 10_000
 const MAX_REAP_MS = 10_000
 
-export type Saved = {
-  lint?: LintState
-  pending: Record<string, PendingCall[]>
-  turn?: string
-  reads?: Record<string, number>
-  notes?: string
-  compact?: PendingCompact
-  carry?: string
-  summary?: string
-  skills?: { turn: string; names: string[] }
-  files?: Record<string, number>
-}
+export type Kept = { lint?: LintState; pending: Record<string, unknown> }
 
 const KEEP_MS = 14 * 24 * 3600_000
 
@@ -41,7 +30,7 @@ export function pruneOld(dir: string) {
   }
 }
 
-export class SessionFile {
+export class SessionFile<S extends Kept> {
   readonly #path: string
   readonly #lock: string
   readonly #token = `${process.pid}:${Math.random().toString(36).slice(2)}`
@@ -87,15 +76,15 @@ export class SessionFile {
     if (readText(this.#lock) === this.#token) tryUnlink(this.#lock)
   }
 
-  read(): Saved {
+  read(): S {
     try {
-      return { pending: {}, ...JSON.parse(readFileSync(this.#path, 'utf8')) }
+      return { pending: {}, ...JSON.parse(readFileSync(this.#path, 'utf8')) } as S
     } catch {
-      return { pending: {} }
+      return { pending: {} } as S
     }
   }
 
-  write(v: Saved) {
+  write(v: S) {
     const tmp = `${this.#path}.${process.pid}.tmp`
     writeFileSync(tmp, JSON.stringify(v))
     renameSync(tmp, this.#path)

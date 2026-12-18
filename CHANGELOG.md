@@ -2,6 +2,18 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [8.69.0] - 2026-12-18
+
+### Added
+
+- lint 的自動攔截接上 Antigravity（agy）。plugin 根目錄多了 `hooks.json`，註冊 SessionStart、PreInvocation、PreToolUse、PostToolUse、Stop 五個事件，都跑 `agy/lint.mjs`（`make agy-lint` 打包）。改檔和指令在執行前會被擋下或先擋一次；改檔後的提醒 agy 沒有地方當場交給模型，所以先存起來，在同一個對話下一次呼叫模型前送進去；結束前沒交代現況會被叫回來補；訊息開頭打 `/skill` 會跑那個 skill 的開場檢查。子代理和主對話共用一份狀態檔，提醒各進各的對話。主對話還在等子代理時 agy 送來的 Stop 不算回合結束。
+- `run` 類的檢查在 agy 上只對 `~/.gemini/trustedFolders.json` 信任的資料夾執行；agy 是否真的讀這個檔還沒查證。
+
+### Changed
+
+- 每個事件起一支程式的 adapter 共用的部分搬到 `hooks/adapters/process/`：狀態檔與鎖（`store.ts`）、設定與執行（`ports.ts`）、拿鎖→讀→跑引擎→回答→寫回→放鎖的順序（`turn.ts`）、指令判讀（`calls.ts`）、外部改檔偵測（`watch.ts`）。Codex adapter 改成呼叫它們；同一串事件餵給搬動前後的 Codex bundle，每一步的回答和狀態檔都相同。
+- 共用的順序多了兩個開關，agy 用到：PostToolUse 先寫回再回答（先回答再被殺會掉提醒），以及超過期限就不寫回（agy 逾時後已經不採用回答，寫回會把沒送到的提醒記成送過）。
+
 ## [8.68.0] - 2026-12-17
 
 ### Changed

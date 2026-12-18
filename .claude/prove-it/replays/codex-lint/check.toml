@@ -4,6 +4,7 @@ promise = "On Codex the lint hook decides each journey the same way: a remind ru
 source = ".claude/prove-it/features/codex-lint.md (Sub-features table: DTO-7, PE-5, RM-6, KP-8, ST-9, RN-1); fixture .claude/prove-it/fixtures/codex-lint/checks.toml"
 covers = [
   "plugins/baransu/hooks/adapters/codex/**",
+  "plugins/baransu/hooks/adapters/process/**",
   "plugins/baransu/hooks/engine/**",
   "plugins/baransu/hooks/util/**",
   "codex/plugins/baransu/hooks/lint.mjs",

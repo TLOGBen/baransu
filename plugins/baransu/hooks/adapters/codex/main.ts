@@ -1,14 +1,29 @@
-import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs'
+import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { posix } from 'node:path'
-import { createEngine, type DoneSkillEvent, type Lint, type Outcome, type PendingCall, type ToolCallEvent } from '../../engine'
-import { segments, writesFiles } from '../../engine/shell'
+import type { DoneSkillEvent, Lint, LintState, Outcome, PendingCall, PendingCompact, ToolCallEvent } from '../../engine'
 import { patchOps } from './patch'
-import { codexPorts, nodeRunner, type Hook } from './ports'
-import { pruneOld, SessionFile, type Saved } from './store'
+import { absolute, readOnly, slash } from '../process/calls'
+import type { Hook } from '../process/ports'
+import { answerOnce, underLock } from '../process/turn'
+import { lookForChanges } from '../process/watch'
+import { codexPorts } from './ports'
 
 const LOCK_WAIT_MS = 5000
 const INTERRUPT_LOCK_WAIT_MS = 1500
+const DEADLINE_MS = 100_000
+
+type Saved = {
+  lint?: LintState
+  pending: Record<string, PendingCall[]>
+  turn?: string
+  reads?: Record<string, number>
+  notes?: string
+  compact?: PendingCompact
+  carry?: string
+  summary?: string
+  skills?: { turn: string; names: string[] }
+  files?: Record<string, number>
+}
 
 type Input = {
   hook_event_name?: string
@@ -27,28 +42,9 @@ type Input = {
   last_assistant_message?: string | null
 }
 
-const slash = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '')
-const absolute = (p: string, cwd: string) => {
-  const f = slash(p)
-  return posix.normalize(/^([A-Za-z]:)?\//.test(f) ? f : `${cwd}/${f}`)
-}
 const quote = (p: string) => `'${p.replace(/'/g, `'\\''`)}'`
 const context = (event: string, parts: readonly string[]) =>
   (parts.length ? { hookSpecificOutput: { hookEventName: event, additionalContext: parts.join('\n\n') } } : {})
-
-const LOOKS = new Set(['ls', 'dir', 'cat', 'type', 'head', 'tail', 'less', 'more', 'pwd', 'echo', 'wc', 'which', 'where', 'rg', 'grep',
-  'get-childitem', 'gci', 'get-content', 'gc', 'get-location', 'select-string', 'sls', 'get-command', 'test-path', 'write-output', 'get-item'])
-const GIT_LOOKS = new Set(['status', 'log', 'diff', 'show', 'rev-parse', 'ls-files', 'blame', 'describe', 'grep'])
-function readOnly(command: string): boolean {
-  if (writesFiles(command)) return false
-  const segs = segments(command).map(s => s.trim()).filter(Boolean)
-  return segs.length > 0 && segs.every(s => {
-    const w = s.split(/\s+/)
-    const prog = (w[0] ?? '').replace(/^.*[\\/]/, '').replace(/\.exe$/i, '').toLowerCase()
-    if (prog === 'git') return GIT_LOOKS.has((w.find((x, i) => i > 0 && !x.startsWith('-')) ?? '').toLowerCase())
-    return LOOKS.has(prog)
-  })
-}
 
 function outcomeOf(i: Input): Outcome {
   const text = typeof i.tool_response === 'string' ? i.tool_response : JSON.stringify(i.tool_response ?? '')
@@ -148,52 +144,6 @@ async function followTranscript(i: Input, lint: Lint<Hook>, saved: Saved): Promi
     }
   }
   return true
-}
-
-const MAX_SCAN = 5000
-async function changedFiles(h: Hook, root: string): Promise<Record<string, number>> {
-  const out: Record<string, number> = {}
-  const stamp = (file: string) => {
-    try {
-      out[file] = statSync(`${root}/${file}`).mtimeMs
-    } catch {}
-  }
-  const r = await nodeRunner.run(h, ['git', 'ls-files', '--modified', '--others', '--exclude-standard', '-z'], { cwd: root, timeoutMs: 20000 })
-  if (r.exitCode === 0) {
-    for (const file of r.stdout.split('\0')) if (file) stamp(file)
-    return out
-  }
-  let seen = 0
-  const walk = (dir: string) => {
-    let ents
-    try {
-      ents = readdirSync(`${root}/${dir}`, { withFileTypes: true })
-    } catch {
-      return
-    }
-    for (const ent of ents) {
-      if (seen >= MAX_SCAN) return
-      const rel = dir ? `${dir}/${ent.name}` : ent.name
-      if (ent.isDirectory()) {
-        if (!ent.name.startsWith('.') && ent.name !== 'node_modules') walk(rel)
-      } else if (ent.isFile()) {
-        seen++
-        stamp(rel)
-      }
-    }
-  }
-  walk('')
-  return out
-}
-
-async function lookForChanges(h: Hook, lint: Lint<Hook>, saved: Saved) {
-  const roots = await lint.watchPaths()
-  if (!roots.length) return void (saved.files = undefined)
-  const now = await changedFiles(h, roots[0])
-  const before = saved.files
-  saved.files = now
-  if (!before) return
-  for (const [file, t] of Object.entries(now)) if (before[file] !== t) await lint.fileChanged({ file, change: file in before ? 'change' : 'add' })
 }
 
 function reclaim(lint: Lint<Hook>, saved: Saved, hook: Hook, all: boolean, only?: (p: PendingCall) => boolean) {
@@ -331,54 +281,36 @@ async function handle(i: Input, lint: Lint<Hook>, saved: Saved, hook: Hook, cwd:
   }
 }
 
-let answered = false
-function answer(v: object) {
-  if (answered) return
-  answered = true
-  process.stdout.write(JSON.stringify(v))
-}
-
 async function main() {
   let input: Input
   try {
     input = JSON.parse(readFileSync(0, 'utf8'))
   } catch {
-    return answer({})
+    return answerOnce('{}')
   }
   const cwd = slash(String(input.cwd ?? process.cwd()))
   const hook: Hook = { cwd, pluginRoot: slash(process.env.PLUGIN_ROOT ?? '') }
-  const ports = codexPorts()
-  if (!(await ports.config.load(hook).catch(() => null))) return answer({})
   const data = slash(process.env.PLUGIN_DATA || `${homedir()}/.codex/plugins/data/baransu`)
-  const file = new SessionFile(`${data}/lint`, String(input.session_id ?? 'none'))
-  if (input.hook_event_name === 'SessionStart' && input.source === 'startup') pruneOld(`${data}/lint`)
-  if (!(await file.lock(input.hook_event_name === 'Interrupt' ? INTERRUPT_LOCK_WAIT_MS : LOCK_WAIT_MS))) return answer({})
-  try {
-    const saved = file.read()
-    if (saved.lint) hook.saved = saved.lint
-    let reply: object = {}
-    try {
-      const lint = await createEngine(ports).ready(hook)
+  await underLock<Saved>({
+    dataDir: `${data}/lint`,
+    session: String(input.session_id ?? 'none'),
+    lockWaitMs: input.hook_event_name === 'Interrupt' ? INTERRUPT_LOCK_WAIT_MS : LOCK_WAIT_MS,
+    pruneFirst: input.hook_event_name === 'SessionStart' && input.source === 'startup',
+    writeFirst: false,
+    deadlineMs: DEADLINE_MS,
+    hook,
+    ports: codexPorts(),
+    pass: '{}',
+    async respond(lint, saved) {
       const turn = String(input.turn_id ?? saved.turn ?? '')
       if (!(await followTranscript(input, lint, saved)) && input.turn_id && input.turn_id !== saved.turn) lint.turnStarted({})
       if (input.turn_id) saved.turn = input.turn_id
       reclaim(lint, saved, hook, false)
       await lookForChanges(hook, lint, saved)
       await lint.wake()
-      reply = await handle(input, lint, saved, hook, cwd, turn)
-    } catch (err) {
-      if (process.env.BARANSU_LINT_DEBUG) process.stderr.write(String((err as Error)?.stack ?? err))
-      reply = {}
-    }
-    if (!file.owns()) return answer({})
-    answer(reply)
-    if (hook.saved) saved.lint = hook.saved
-    try {
-      if (file.owns()) file.write(saved)
-    } catch {}
-  } finally {
-    file.unlock()
-  }
+      return JSON.stringify(await handle(input, lint, saved, hook, cwd, turn))
+    },
+  })
 }
 
-main().catch(() => answer({}))
+main().catch(() => answerOnce('{}'))

@@ -9,12 +9,13 @@
   },
   "synced": {
    "files": {
-    "plugins/baransu/hooks/adapters/codex/main.ts": "b6ba20e829911d805a502977723751d8f281f0109ae5710f18eb8447f6e9a11e",
-    "plugins/baransu/hooks/adapters/codex/store.ts": "8ad1749c54d298ae4d547491c8aad4168c27d9afaf209e6de11fe1f43f2ee00e",
+    "plugins/baransu/hooks/adapters/codex/main.ts": "e5ce0cda29d25d22b3de91a67a58ac761be53d73170d019c3b37b565c2656204",
+    "plugins/baransu/hooks/adapters/process/store.ts": "70d12c439fac33bc5e83e543f695d039e036ef051128a796b1ac55814e90fd42",
+    "plugins/baransu/hooks/adapters/process/turn.ts": "4f36bd3f41fc4004f82c0e6e4afff521cabc270ddfdb4002d82d74790c4d67aa",
     "plugins/baransu/hooks/engine/engine.ts": "d8f5103446b1321a057a937d9554783412005f5a8831baeb56fa6d62c3c2a1ff"
    },
-   "head": "04974997011a143032d4b96ef7274f5969a0128e",
-   "when": "2026-12-09T09:30:57+00:00"
+   "head": "5fc325a78934c661b08c51ab2fa009c21a4ad4d3",
+   "when": "2026-12-18T05:06:28+00:00"
   }
  }
 }

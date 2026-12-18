@@ -4,7 +4,8 @@ promise = "On Codex, where every hook event starts a new process and parallel ho
 source = ".claude/hypothesis/codex-lint-state/README.md (rules C1-C6, claim and quantifiers; confirmed by the user 2026-11-18)"
 covers = [
   "plugins/baransu/hooks/adapters/codex/main.ts",
-  "plugins/baransu/hooks/adapters/codex/store.ts",
+  "plugins/baransu/hooks/adapters/process/store.ts",
+  "plugins/baransu/hooks/adapters/process/turn.ts",
   "plugins/baransu/hooks/engine/engine.ts",
 ]
 tier = "quick"

@@ -14,7 +14,7 @@
   - 程式：`plugins/baransu/hooks/adapters/codex/{main,store}.ts`；`plugins/baransu/hooks/engine/engine.ts` 的 `callBefore`／`callAfter`、`compactBefore`／`compactAfter`、`wake`。
   - **鎖照程式建模**（`LockMode = "code"`，2026-11-18 `--maintain`）：hard link 一步建鎖；回收分三步——拿回收鎖、再確認舊鎖過期才刪、放回收鎖；回收鎖的主人死掉時由下一個等的人清掉；拿鎖期間每 10 秒心跳，所以只有死掉或卡住（`Stall`）的程式的鎖會過期；回答 Codex 前和寫回前各確認一次鎖還是自己的（`WriteGuard`）。設計版（`LockMode = "pid"`）的 run 保留，當作對照。
   - **沒有建模、靠論證繼承的**：回覆的計數（依序讀 transcript，`turn_context` 是新的一輪、`token_usage_record` 是一次回覆結束）、`after:*`（每支 hook 在鎖內呼叫引擎的 `wake()`）、使用者送出訊息、session 開始、subagent 開始與結束、壓縮前後。它們都是在鎖內跑完的一個引擎方法，Q1 的論證同樣適用；壓縮的前後兩半和工具呼叫的前後兩半是同一種形狀（拿走的東西存成紀錄，交給後一半或還回去）。
-- **描述的版本**：8.65.0（commit 04974997，涵蓋的三個檔沒有未 commit 的改動）：`plugins/baransu/hooks/adapters/codex/store.ts` `8ad1749c54d2…`、`plugins/baransu/hooks/adapters/codex/main.ts` `b6ba20e82991…`、`plugins/baransu/hooks/engine/engine.ts` `f3bc73ddbcbf…`（sha256）。
+- **描述的版本**：8.69.0 工作樹（2026-12-18，還沒 commit）：`plugins/baransu/hooks/adapters/process/store.ts` `70d12c439fac…`、`plugins/baransu/hooks/adapters/process/turn.ts` `4f36bd3f41fc…`、`plugins/baransu/hooks/adapters/codex/main.ts` `e5ce0cda29d2…`、`plugins/baransu/hooks/engine/engine.ts` `d8f5103446b1…`（sha256）。
 - **定稿雜湊**：CodexHooks.tla `a4a0c264e376…`、CodexRules.tla `de43252d80a6…`、check.py `87c981daacaf…`、quick.py `eb26b68b3a1b…`（8.60.0 只拿掉註解，定義和 run 清單沒有動；說明搬到 `model/sources.md`）
 - **重跑**：`python .claude/verify/run.py quick codex-lint-state/state`（跑完整 19 個 run，約 40 秒，指紋與判定見 `check.toml`）；完整（同一組 run 直接看每一行）：`cd model && python check.py`（19 個 run，約 45 秒）；只跑程式版：`python check.py code code-stall code-stall-noguard`（約 6 秒）
 
@@ -137,7 +137,7 @@ Codex Sol 6.2 只拿到主張、規則、計畫檔、引擎與 adapter 的原始
 | `Acquire`／`GiveUp`／`Release` | store.ts `SessionFile.lock`（`#create`：hard link）、`lock` 的放棄、`unlock`（只刪自己的） |
 | `ReapTake`／`ReapDo`／`ReapDrop`／`ReapBreak` | store.ts `#reap`：`.reap` 回收鎖、再確認 `#stale` 才刪、只刪自己的回收鎖；死掉的回收者留下的回收鎖由 `#stale(reap, MAX_REAP_MS)` 清掉 |
 | `StaleL`／`Stall` | store.ts `#stale`：pid 已死，或鎖檔超過 150 秒沒被碰過；拿鎖期間每 10 秒心跳（`BEAT_MS`），所以活著的程式只有卡住時才會過期 |
-| `Skip` | main.ts：`file.owns()` 為 false 時回答 `{}`、不寫回 |
+| `Skip` | process/turn.ts `underLock`：`file.owns()` 為 false 時回答 `{}`、不寫回 |
 | `Read` | 計畫：讀回 `LintState`，跑一個引擎方法（`engine.ts` 的 `toolCall` 拆成兩半之後的 before 或 after、`stopping`、`promptSubmit`） |
 | `Out` | 回答 Codex：`permissionDecision`、`additionalContext`、Stop 的 `decision`（PoC 第一、二輪） |
 | `Write` | 計畫：把狀態原子替換回 `PLUGIN_DATA` |
@@ -166,3 +166,4 @@ Codex Sol 6.2 只拿到主張、規則、計畫檔、引擎與 adapter 的原始
   
   鎖的每一步重新對過現在的 store.ts 和 main.ts `main()`：hard link 建鎖、`#stale`（pid 已死或 150 秒沒碰）、`#reap` 三步、10 秒心跳、回答前 `owns()`、寫回前 `owns()`、放棄回答 `{}`，和 `LockMode = "code"` 一致。沒有新的程式寫狀態檔或鎖（`SessionFile` 仍只有 main.ts 用）。檢查還會說不：同一次 run 裡 8 個弄壞的版本各自打破自己的規則（`code-stall-noguard`→C1、`no-lock`→C1、`timeout-break`→C1、`no-reclaim`→C6、`write-first-c3`→C3、`giveup-deny`→C5、`design-c4`／`code-c4`／`answering-plus-kill`→C4、`design-c2-tight`→C2Strict）。沒有做的：`pruneOld`（session 開始時在鎖外刪 14 天沒動、沒有鎖檔的其他 session 狀態檔）從 8.49.0 起就在、這次沒有變，模型一直沒有涵蓋它。
 - **8.65.1（2026-12-09）**：`engine.ts` 多了 `typedRow`，`skillPrompt` 把你打的 skill 的卡片記在那則訊息的列 id 底下（`typed:#<row>`），狀態多兩個欄位 `typedRows`、`typedWaiting`。只改卡片存在哪個鍵，Codex 不畫卡片，`store.ts` 存取狀態的方式不變：沒有影響，模型沒有改。打包檔 `codex/plugins/baransu/hooks/lint.mjs` 已重建。
+- **2026-12-18 `--maintain`（8.69.0 工作樹）**：為了讓 agy 共用，`codex/store.ts` 搬到 `process/store.ts`（內容只把狀態的型別改成泛型），拿鎖→讀→跑引擎→回答前 `owns()`→回答→寫回前 `owns()`→放鎖這一段從 `codex/main.ts` 的 `main()` 搬到 `process/turn.ts` 的 `underLock`，Codex 用 `writeFirst: false` 呼叫，順序和搬動前相同。改之前先照原樣跑：19 個 run 全部符合預期。逐項對過：搬動與型別改名沒有影響；新增的一項是 `deadlineMs`（Codex 設 100 秒），超過就回答 `{}`、不寫回，效果等同模型已有的「回答前被殺」（Codex 沒收到回答就放行、狀態檔沒被動到），C5 仍成立，模型沒有改。`SessionFile` 現在有兩個使用者（`codex/main.ts`、`agy/main.ts`），各用自己的資料夾，不共用狀態檔。同一串 13 個 Codex 事件餵給搬動前後的 bundle，每一步的回答和狀態檔相同。檢查還會說不：同一次 run 裡弄壞的版本各自打破自己的規則。沒有做的：agy 用到的 `writeFirst: true` 不在這個模型裡，由 `.claude/hypothesis/agy-lint-state/` 涵蓋；回收者卡住超過 10 秒會刪掉新鎖（agy-lint-state 的 P1，對應上面假設的那一列）仍是假設，程式沒有改。

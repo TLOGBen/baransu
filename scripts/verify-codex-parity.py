@@ -26,7 +26,7 @@ def skill_files(root: Path) -> set[str]:
         if p.is_file() and not (IGNORED_PARTS & set(p.relative_to(root).parts))
     }
 
-LINT_SOURCES = ("hooks/engine", "hooks/util", "hooks/adapters/codex")
+LINT_SOURCES = ("hooks/engine", "hooks/util", "hooks/adapters/codex", "hooks/adapters/process", "hooks/adapters/agy")
 LINT_HASH = re.compile(r'LINT_SOURCES_SHA256 ?= ?"([0-9a-f]{64})"')
 
 def lint_hash(claude_plugin: Path) -> str:
@@ -69,17 +69,22 @@ def check(claude_plugin: Path, codex_plugin: Path) -> list[str]:
     xv = read_version(codex_plugin / ".codex-plugin" / "plugin.json")
     if cv != xv:
         v.append(f"version 不一致：Claude {cv!r} vs Codex {xv!r}")
-    bundle = codex_plugin / "hooks" / "lint.mjs"
-    if (claude_plugin / LINT_SOURCES[2]).is_dir():
+    bundles = (
+        ("Codex 版 hooks/lint.mjs", codex_plugin / "hooks" / "lint.mjs", "hooks/adapters/codex", "make codex-lint"),
+        ("agy 版 agy/lint.mjs", claude_plugin / "agy" / "lint.mjs", "hooks/adapters/agy", "make agy-lint"),
+    )
+    for name, bundle, source, fix in bundles:
+        if not (claude_plugin / source).is_dir():
+            continue
         try:
             head = bundle.read_text(encoding="utf-8").split("\n", 1)[0]
         except OSError:
             head = ""
         m = LINT_HASH.search(head)
         if not m:
-            v.append("Codex 版 hooks/lint.mjs 不存在或沒有原始碼雜湊：跑 make codex-lint")
+            v.append(f"{name} 不存在或沒有原始碼雜湊：跑 {fix}")
         elif m.group(1) != lint_hash(claude_plugin):
-            v.append("Codex 版 hooks/lint.mjs 和 lint 原始碼不一致：跑 make codex-lint 並 commit 結果")
+            v.append(f"{name} 和 lint 原始碼不一致：跑 {fix} 並 commit 結果")
     return v
 
 def main(argv: list[str]) -> int:
