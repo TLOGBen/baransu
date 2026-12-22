@@ -2,6 +2,14 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [8.70.0] - 2026-12-22
+
+### Changed
+
+- `models.md` 的模型表照 12/22 的實測更新：Claude 那欄的 `claude-opus-5-5` 全部換成 `claude-opus-5-6`，worker 的 `claude-sonnet-5-5` 換成 `claude-sonnet-5-6`。同一題審查，Opus 5.6 找到九處、5.5 找到四處，多出來的都是往引擎裡多讀幾層才看得到的；同一題施工，兩個 5.6 都把期限的起算點改成程式啟動那一刻，兩個 5.5 都沿用舊的起算點。三種題目 5.6 都比 5.5 快。其餘不變：施工和獨立讀者第一選仍是 `gpt-6.3-astra`（施工最貼近實際修法，花的時間是 Opus 5.6 的三倍；審查時它多讀了 lint 的格式合約和 Antigravity 的文件，找到別人沒找到的），Fable 仍當第二讀者，給人讀的文字仍是 `gemini-4-neon`（新出的 Gemini Helium 寫法相近、快一倍多，還沒決定換）。
+- `models.md` 寫明 Gemini 的 brief 要指到檔案：`agy -p` 不能執行指令，叫它自己 `git show` 會空手而回，要看的變更先存成 diff 檔。
+- `models.md` 新增一段：Opus 5.6 和 Sonnet 5.6 碰到密碼學、進階數學、生物的請求會轉給 5.5 回答，Opus 5.6 對訓練語言模型的研究也是。證明和模型檢查可能碰到前兩種，所以報告寫的是實際回答的那個模型。
+
 ## [8.69.1] - 2026-12-18
 
 ### Fixed
