@@ -2,6 +2,14 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [8.70.1] - 2026-12-22
+
+### Fixed
+
+- agy：讀 SKILL.md 的指令失敗或沒跑完時，不再算成那個 skill 開始了。原本只看 agy 有沒有回報錯誤，不看指令的結束碼，所以 `cat` 一個不存在的 `skills/review/SKILL.md` 也會送出 review 的開場檢查，這一輪結束後還會記成「最後一次改檔之後 review 過」，`/wrap` 收尾時就拿這筆錯的紀錄給人看。Codex 一直有看結束碼。
+- 這一條是用 8.69.0 當題目比較模型時，審查的模型指出來的，在 8.70.0 上用打包好的 agy lint 重現後才修。新增 agy 重播旅程 `SK-unread`，修之前是紅的。在 agy 1.6.1 上錄過一次：失敗的 `cat` 送給 hook 的 `error` 是空字串，結束碼只寫在 `result` 的「Command exited with code 1.」裡。
+- 同一次比較還指出「最後一則回覆是空的時，結束前的檢查會拿改檔前的文字來看」，這條沒修：在 agy 1.6.1 上，模型交出空回覆時 agy 自己會報錯並叫它重答，hook 收到 Stop 時最後一則回覆不會是空的。
+
 ## [8.70.0] - 2026-12-22
 
 ### Changed

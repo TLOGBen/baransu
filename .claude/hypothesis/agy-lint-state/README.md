@@ -8,7 +8,7 @@
 - **主張與量詞**：在所有事件順序、所有平行 hook 程式的交錯、任何一支 hook 程式在任何一步被終止或卡住的情況下，A1–A6 與 O1–O3、T1–T2 守住；在沒有 hook 被殺、沒有等不到鎖的執行裡，E1 守住。
 - **規則確認**：已確認（使用者 2026-12-18：「確認，兩邊都驗」）
 - **涵蓋的對象**：`plugins/baransu/hooks/adapters/agy/main.ts`（`main`、`on.*`、`prelude`、`follow`、`endSubagent`、`Saved`）、`plugins/baransu/hooks/adapters/agy/wire.ts`（`Replies`、`encode`）、`plugins/baransu/hooks/adapters/process/turn.ts`（`underLock`、`Turn`）、`plugins/baransu/hooks/adapters/process/conversations.ts`（`hold`、`take`、`releaseStale`、`settle`、`end`）、`plugins/baransu/hooks/adapters/process/listen.ts`（`listening`、`stillListening`）、`plugins/baransu/hooks/adapters/process/store.ts`（`SessionFile`）、`plugins/baransu/hooks.json`。8.69.1 起這些是實作，不再是骨架。
-- **描述的版本**：8.69.1 工作樹（2026-12-18）
+- **描述的版本**：8.70.1 工作樹（2026-12-22）；8.69.1 之後 `main.ts` 只改了一處，在模型之外：指令失敗時不算讀到 SKILL.md
 - **定稿雜湊**（sha256 前 16 碼）：
 
 ```
@@ -16,7 +16,7 @@ ae6e73cad073bc21  model/AgyHooks.tla
 07ac6cf5b7fee456  model/AgyRules.tla
 cc81feeb9d9043a7  model/check.py
 c3226346cc84c0eb  model/quick.py
-1dde95fb397f42c6  plugins/baransu/hooks/adapters/agy/main.ts
+b0cc7fb5bdb63413  plugins/baransu/hooks/adapters/agy/main.ts
 89cd39fc5feffded  plugins/baransu/hooks/adapters/agy/wire.ts
 764c908a4c6da7cd  plugins/baransu/hooks/adapters/agy/ports.ts
 5551dd5c6066cb83  plugins/baransu/hooks/adapters/process/turn.ts

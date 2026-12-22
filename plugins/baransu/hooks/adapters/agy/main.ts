@@ -78,7 +78,7 @@ const on: { readonly [E in EventName]: Handler<E> } = {
     const [p] = take(r.mine, i.toolCall.id)
     const o = outcomeOf(i)
     const notes = !p ? [] : o === 'unfinished' ? (r.lint.toolAbandoned(p), []) : [...(await r.lint.toolAfter(p, o))]
-    const skill = r.sub || i.error ? undefined : skillRead(i)
+    const skill = r.sub || o === 'unfinished' || o.isError ? undefined : skillRead(i)
     const preface = skill && (await skillStart(r.lint, r.session, skill))
     if (preface) notes.push(preface)
     r.mine.outbox.push(...notes)

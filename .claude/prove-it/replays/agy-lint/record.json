@@ -10,9 +10,9 @@
   "synced": {
    "files": {
     ".claude/prove-it/fixtures/codex-lint/checks.toml": "a4bab69a74ea297eec1c16c75f8ec74738768da19460d7af2ecd3c93d59fdb40",
-    "plugins/baransu/agy/lint.mjs": "bc15fc08deb0ea0120dcf1e08977055b4acfecba3b59ce97ec5388a3eb4f20de",
+    "plugins/baransu/agy/lint.mjs": "14ea4b290f6c3a316c57cecc572b9d4597fcba5bfcf599ca659309a5d5a80102",
     "plugins/baransu/hooks.json": "08887ef7af47ad2b51b4eadeea5d1021067eb388e364fe0d70b296d1377dbf7d",
-    "plugins/baransu/hooks/adapters/agy/main.ts": "1dde95fb397f42c6347f497878cd0f2b8c607677d7f676965f631c9954acde99",
+    "plugins/baransu/hooks/adapters/agy/main.ts": "b0cc7fb5bdb63413fb840ea84c07daf6b12000c5a89d4000eb228c7012c6d6da",
     "plugins/baransu/hooks/adapters/agy/ports.ts": "764c908a4c6da7cd73291bb0765d8c5b6feb8e8361567881d35d1533a3fc0793",
     "plugins/baransu/hooks/adapters/agy/wire.ts": "89cd39fc5feffded61bef64adbcb285697db23cd72b79b91b1ead28c609f7609",
     "plugins/baransu/hooks/adapters/process/calls.ts": "dd4ad6b849762abc7e47977e703292f93f4dceb91ebfec7c696c72291064cac6",
@@ -51,8 +51,8 @@
     "plugins/baransu/hooks/util/languages/rust.ts": "f314ca2994ddca12b9afbb02b398a5e1d1a3e80003ff27f47a19e396b850adcb",
     "plugins/baransu/hooks/util/languages/typescript.ts": "ffebbe092ac2519d0ec769e5021a3feb712267fa20b610dce1f2cee9991ea966"
    },
-   "head": "68422e96b4fb6056a73c0350820b830f12e38707",
-   "when": "2026-12-18T06:28:14+00:00"
+   "head": "2f06b5276e42480921c1b67092f014ceadfcd7a6",
+   "when": "2026-12-22T03:12:17+00:00"
   }
  }
 }

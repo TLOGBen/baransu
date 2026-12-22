@@ -11,7 +11,7 @@
    "files": {
     ".claude/prove-it/fixtures/codex-lint/checks.toml": "a4bab69a74ea297eec1c16c75f8ec74738768da19460d7af2ecd3c93d59fdb40",
     "codex/plugins/baransu/hooks/hooks.json": "ae54b1e0616d3892550dbd91c1b4a086b74fe1f274cae779856e745e4cfd788e",
-    "codex/plugins/baransu/hooks/lint.mjs": "bbf6b449323329b2f99ba43de6a3574469b3abc489c5355ace15bc002e98db41",
+    "codex/plugins/baransu/hooks/lint.mjs": "ed59128a821047b4872e588ba4e364f5205d1bc36006e5953f89a296f3d09b94",
     "plugins/baransu/hooks/adapters/codex/main.ts": "5dc9e032e011767464de8be47d86fb995e64e64dd9b86ebcb3e87d6019310834",
     "plugins/baransu/hooks/adapters/codex/patch.ts": "61ac69e79f5b9c95b0fd4dfe7ce2adc6e20d6e8f188cd081deef095da6de5628",
     "plugins/baransu/hooks/adapters/codex/ports.ts": "cfc2af5f3b1bc67805ef97c181f488e824d1a875a80204e979ca2bdbab532127",
@@ -51,8 +51,8 @@
     "plugins/baransu/hooks/util/languages/rust.ts": "f314ca2994ddca12b9afbb02b398a5e1d1a3e80003ff27f47a19e396b850adcb",
     "plugins/baransu/hooks/util/languages/typescript.ts": "ffebbe092ac2519d0ec769e5021a3feb712267fa20b610dce1f2cee9991ea966"
    },
-   "head": "68422e96b4fb6056a73c0350820b830f12e38707",
-   "when": "2026-12-18T06:28:14+00:00"
+   "head": "2f06b5276e42480921c1b67092f014ceadfcd7a6",
+   "when": "2026-12-22T03:12:17+00:00"
   }
  }
 }

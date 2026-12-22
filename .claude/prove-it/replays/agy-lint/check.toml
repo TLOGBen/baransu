@@ -1,6 +1,6 @@
 [[check]]
 id = "journeys"
-promise = "On Antigravity the lint hook decides each journey the same way: a BeanUtils write is refused, what an edit left behind is told to the model before its next call and only once, a subagent's reminder reaches only the subagent, nothing of a subagent is kept after it stops or after the main conversation is really idle, a TODO answer is sent back to work, and a run check runs only when agy's own trust list names the project folder itself"
+promise = "On Antigravity the lint hook decides each journey the same way: a BeanUtils write is refused, what an edit left behind is told to the model before its next call and only once, a subagent's reminder reaches only the subagent, nothing of a subagent is kept after it stops or after the main conversation is really idle, a TODO answer is sent back to work, and a run check runs only when agy's own trust list names the project folder itself; a command that fails to read a skill's SKILL.md does not start that skill"
 source = ".claude/draft/agy-lint-closeout.md (後置條件 1 to 4); fixture .claude/prove-it/fixtures/codex-lint/checks.toml; input shapes from agy 1.6.0 hook payloads recorded on 2026-12-18"
 covers = [
   "plugins/baransu/hooks/adapters/agy/**",
