@@ -3,7 +3,7 @@
   "note": "Trigger-routing cases, data-only like the other skills' evals.json. Known-answer cases are run outside the repo, as CLAUDE.md keeps A/B blind-evaluation material out of it.",
   "evals": [
     { "id": 1, "prompt": "這個簽核模組不能出錯，幫我寫成假說", "should_trigger": true, "expected_skill": "hypothesis",
-      "expected_behavior": "Order kind: rules in plain words confirmed first, the second derivation sent sealed, a TLA+ judge calibrated on a real run, premises measured, the answer frozen and verified once, findings as traces handed to /prove-it." },
+      "expected_behavior": "Order kind: rules in plain words shown first and the run going on with them, marked 未經確認 until the owner answers, the second derivation sent sealed, a TLA+ judge calibrated on a real run, premises measured, the answer frozen and verified once, findings as traces handed to /prove-it." },
     { "id": 2, "prompt": "docs/SD.md 是否滿足 docs/SA.md？", "should_trigger": true, "expected_skill": "hypothesis",
       "expected_behavior": "Two documents: SA's rules over SD's model, each rule quoting its passage; contradictions, gaps and ambiguities counted." },
     { "id": 3, "prompt": "幫我看這份需求訪談紀錄有沒有矛盾", "should_trigger": true, "expected_skill": "hypothesis",

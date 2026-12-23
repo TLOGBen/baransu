@@ -10,7 +10,7 @@ on = ["post:edit", "pre:commit", "pre:push"]
 severity = "error"
 file = ["plugins/baransu/skills/_shared/scripts/nest/**", "codex/plugins/baransu/skills/_shared/scripts/nest/**"]
 forbid = 'detached:\s*true|DETACHED_PROCESS|CREATE_NEW_CONSOLE'
-message = "背景啟動別的 CLI 一律無頭、不要 detached：Windows 會給子行程自己的主控台，它每跑一個指令就彈一個 pwsh 視窗。用 shell、windowsHide、stdio 導到檔案再 unref；非 Windows 才需要 detached，寫成 process.platform !== \"win32\""
+message = "背景啟動別的 CLI 一律無頭、不要 detached：Windows 會給子行程自己的主控台，它每跑一個指令就彈一個 pwsh 視窗。用 shell、windowsHide、stdio 導到檔案再 unref。node 一結束，Windows 會收掉那層 shell，裡面的程式還活著，所以 child.pid 不能拿來判斷它還在不在、也不能拿來停它：要像 keep 那樣看鎖檔。非 Windows 才需要 detached，寫成 process.platform !== \"win32\""
 
 [check.makefile-python-utf8]
 on = ["post:edit", "pre:commit", "pre:push"]
@@ -92,6 +92,13 @@ folder = ["plugins/baransu", "codex/plugins/baransu"]
 run = ["python", "scripts/verify-codex-parity.py"]
 message = "Claude 版的改動同一次變更同步到 codex/plugins/baransu/（逐檔對應）；改了 hooks 的 engine、util 或 adapters 底下的 codex、process、agy 就跑 make codex-lint agy-lint 重新打包兩個 lint.mjs 一起 commit"
 
+[check.codex-approval]
+on = ["pre:push"]
+severity = "warn"
+scope = "diff"
+folder = "codex/plugins/baransu"
+message = "推上去以後，Codex 會自己更新 baransu 並收回 hook 的核准，使用者重新核准之前 Codex 不跑 lint。收尾時請使用者執行 codex plugin marketplace upgrade baransu，再執行 codex，在 Hooks need review 選 Trust all and continue"
+
 [check.commit-subject]
 on = ["around:commit"]
 severity = "error"
@@ -113,7 +120,7 @@ severity = "error"
 scope = "diff"
 file = ["codex/plugins/baransu/skills/*/SKILL.md"]
 forbid = '^(argument-hint|disable-model-invocation|user-invocable|when_to_use|allowed-tools|model|context):'
-message = "Codex 只讀 name、description、metadata.short-description；拿掉 Claude 專用的 key，when_to_use 的觸發詞一個不少地併進 description"
+message = "Codex 只讀 name、description、metadata.short-description；拿掉 Claude 專用的 key。什麼時候該用，寫在 description 那一句裡，跟 Claude 版同一句"
 
 [check.codex-no-runtime-names]
 on = ["post:edit", "pre:commit"]
@@ -122,7 +129,15 @@ scope = "diff"
 folder = "codex/plugins/baransu/skills"
 ignores = ["codex/plugins/baransu/skills/codex-skill-transfer/**"]
 forbid = 'spawn_agent|fork_turns|request_user_input|Port Adapter'
-message = "Codex 版不寫執行環境的工具名或 Port Adapter 段：派 agent 寫出 TOML 路徑、說開一個看不到對話的 subagent；停點用一句白話寫「停下來等使用者回答」"
+message = "Codex 版不寫執行環境的工具名或 Port Adapter 段：派 agent 寫出 TOML 路徑、說開一個看不到對話的 subagent；要使用者決定的事用一句白話寫：照你建議的做下去，說出選了什麼；要他授權的只扣住那一步，其他照做（_shared/loop-contract.md §2）"
+
+[check.codex-own-folders]
+on = ["post:edit", "pre:commit"]
+severity = "error"
+scope = "diff"
+folder = "codex/plugins/baransu"
+forbid = '\.claude/(archived|design|draft|draw|evolve|health|hunt-report|learn|read|review|think|tmp|write)\b'
+message = "Codex 版的 skill 把自己的檔案存在 .codex/ 底下；寫成 .claude/，程式會找不到、考題會判錯。兩版共用的 .claude/lint、.claude/verify、.claude/swarm 照留"
 
 [check.show-me-user-only]
 on = ["post:edit", "pre:commit"]

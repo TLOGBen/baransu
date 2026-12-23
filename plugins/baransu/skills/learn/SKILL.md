@@ -1,6 +1,6 @@
 ---
 name: learn
-description: "Turns one or more sources into a structured learning note: a digest per source and an optional filled outline. Trigger On '/learn', '研究主題', '整理筆記', '學一下'. Not for saving a raw copy (/read --save)."
+description: "When you want to look into a topic or want notes on it, on an article or on a pile of links, open this before you start, and digest and compare the sources."
 argument-hint: "[URL... | --topic 'keyword' | slug... | mixed]"
 user-invocable: true
 ---
@@ -15,8 +15,7 @@ This skill takes any content source and produces structured learning output via 
 - **Done when**: `--brief` path — `.claude/learn/briefs/{$BRIEF_SLUG}.md` exists with the five-column body per Stage 2 §4; full path — `.claude/learn/digests/{$DIGEST_SLUG}.md` exists with the Stage 5 §5 frontmatter schema and the refined body, whose body ends with the 批判層 block containing all four sections（來源矛盾點 / 缺少資訊與盲點 / 各來源信度評分 / 建議後續調查角度）.
 - **Evidence**: The 繁中 completion notice naming the written file path; the file's frontmatter lists every surviving `$FILTERED_SOURCES` entry (and, for digests, `phases_completed`).
 - **Output**: A brief under `.claude/learn/briefs/` or a digest under `.claude/learn/digests/`.
-- **Automation**: ultracode=overlap, loop=drivable（when driven non-interactively — /loop, cron, Workflow — read `../_shared/loop-contract.md` first and apply its PAUSE semantics）
-  In the same non-interactive pass, read `references/loop-pauses.md` for this skill's own PAUSE classification.
+- **Automation**: ultracode=overlap, loop=drivable（whoever is there: pick what you would recommend, say so, and go on. Which steps wait for the user is in `../_shared/loop-contract.md` §2: read it before the first step that changes anything beyond this skill's own files, and before stopping for the user; §3 too, when /loop, cron or a Workflow drives the run）
 
 ## Stage 0 — Environment Self-Check
 
@@ -49,9 +48,7 @@ Process multiple URLs one at a time, not in parallel.
 
 A bare topic that asks for papers specifically（「找論文」「paper」「學術上怎麼說」）takes this route as if `--topic` were given, per `../_shared/auto-flags.md`.
 
-Call `/read --save --topic "keyword"`. The paper-list display and user-selection prompt from `/read` **must surface to the user as-is** — do not hide, automate, or skip the selection step. After the user selects a paper and `/read` completes acquisition, append the resulting `.claude/read/material/{slug}/index.md` path to `$SOURCES`.
-
-Note: the paper selection UI is shown to the user, not performed silently inside /learn.
+Call `/read --save --topic "keyword"`. `/read` takes the first-ranked paper and lists the others: pass both on to the user as `/read` words them, and append the resulting `.claude/read/material/{slug}/index.md` path to `$SOURCES`.
 
 ### 3. Slug input (no `http://`, `https://`, `./`, `/`, `*`, `?` prefix and no `--` prefix)
 
@@ -102,7 +99,7 @@ Triggered when §3 matches the syntactic shape of a slug but `.claude/read/mater
 
 **Candidate pool merging**:
 - Each lane's candidates are written into `$SOURCES` as `{url, path|null, lane}` tuples (the `lane` field carries `academic|web|gh|x`; `path` is `null` until the capture step below fills it; for inputs from §1/§2/§3, the `lane` field is `null` and `path` is already resolved).
-- Deduplicate across lanes by the candidate's `url` field, exact-string equality (no fuzzy normalization; trailing slash / query string differences are kept distinct, Stage 2 will surface them and the user can drop duplicates during the trim step).
+- Deduplicate across lanes by the candidate's `url` field, exact-string equality (no fuzzy normalization; trailing slash / query string differences are kept distinct, and Stage 2 will surface them).
 
 **Capture step (main flow, after merging, before Stage 2)**: the MAIN flow — never the lanes themselves — routes each surviving candidate URL through the Stage 1 §1 `/read --save` route to produce `.claude/read/material/{slug}/index.md`, filling the tuple's `path` field. Only those captured paths enter Stage 2 scoring. A candidate whose capture fails is dropped from `$SOURCES` with a one-line 繁中 notice naming the URL.
 
@@ -110,7 +107,7 @@ Triggered when §3 matches the syntactic shape of a slug but `.claude/read/mater
 - `/learn react` (single word, slug shape, slug-file exists) → §3 reads existing material.
 - `/learn react` (slug-file does NOT exist) → §3.5 fan-out on topic "react".
 - `/learn react hooks` (multi-arg, slug shape per arg) → handled by §4 mixed input rule: each argument is processed individually. `react` → §3 → fan-out (if missing); `hooks` → §3 → fan-out (if missing). To search a multi-word topic explicitly as one query, use `/learn --topic "react hooks"`. The §4 reading is authoritative; multi-word bare input is NOT auto-joined into a single fan-out topic.
-- `/learn ./typo.md` (path prefix `./`) → fails §3 explicitly; behaviour outside the slug branch — currently no §1/§2 routing for local paths in `/learn`. Treat as user error: output 「未識別輸入：{input}」 and stop. Do NOT fall through to §3.5 for inputs with explicit path prefixes.
+- `/learn ./typo.md` (path prefix `./`) → fails §3 explicitly; behaviour outside the slug branch — currently no §1/§2 routing for local paths in `/learn`. Treat as user error: output 「未識別輸入：{input}」 and skip that argument as §4 says. Do NOT fall through to §3.5 for inputs with explicit path prefixes.
 - `/learn` (no argument) or `/learn ""` (empty string argument) → output 「請提供 URL、--topic 「關鍵字」或 slug」 and stop. Do NOT enter §3.5 fan-out with an empty topic (would trigger four no-op searches).
 - `/learn --brief slug-not-found` → §3 falls through to §3.5 fan-out using slug as topic; the `--brief` flag is honored at Stage 2's stop path regardless of how Stage 1 resolved sources (i.e. brief output is generated from fan-out's filtered candidates).
 - `/learn --brief` (flag only, no topic) → output 「請提供 URL、--topic 「關鍵字」或 slug」 and stop. Same as no-argument case.
@@ -119,7 +116,7 @@ Triggered when §3 matches the syntactic shape of a slug but `.claude/read/mater
 
 Process each argument sequentially using the rules above (URL → --topic → slug → §3.5 fan-out). Each resolved argument appends its material paths (with `lane` tuples) to `$SOURCES`.
 
-If any individual argument fails after fallback (e.g. fan-out also returns nothing), stop immediately with the relevant error message.
+An argument that fails after fallback (e.g. fan-out also returns nothing) is named in one line with its reason, and the others go on; stop only when no argument produced a source.
 
 ### Source list handoff
 
@@ -127,17 +124,15 @@ After all arguments have been processed and `$SOURCES` is complete, output a bri
 
 ## Stage 2 — Digest
 
-Receives `$SOURCES` from Stage 1. Scores each source on three criteria, presents results to the user for confirmation, then either produces the `--brief` output (stop path) or hands off to Stage 3.
+Receives `$SOURCES` from Stage 1. Scores each source on three criteria, shows the scores, then either produces the `--brief` output (stop path) or hands off to Stage 3.
 
 ### 1. Resolve research topic (`$TOPIC`)
 
 The topic string is needed for the brief filename (slug) and YAML frontmatter.
 
 - If the original invocation included `--topic "keyword"`: set `$TOPIC` to that keyword.
-- If Stage 1 entered §3.5 fan-out: set `$TOPIC` to the bare input that seeded the fan-out; do not ask.
-- Otherwise (URL-only or slug-only input): ask the user once:
-  「請輸入這批資料的研究主題（用於生成 brief 檔名）：」
-  Set `$TOPIC` to the user's reply.
+- If Stage 1 entered §3.5 fan-out: set `$TOPIC` to the bare input that seeded the fan-out.
+- Otherwise (URL-only or slug-only input): name the topic from the request, or else from what the sources' titles have in common, and say it: 「此處採預設：研究主題取「{$TOPIC}」」
 
 ### 2. Score each source
 
@@ -167,9 +162,9 @@ For each entry in `$SOURCES`, read its `index.md` and evaluate it on three crite
 - 5 = replicated across time and population in the source.
 - (2 and 4 = between the adjacent anchors above.)
 
-### 3. Present scoring table for user confirmation
+### 3. Show the scoring table
 
-Display the scoring results in a 繁中 table for the user to review.
+Display the scoring results in a 繁中 table.
 
 **Layout rule**: count distinct **non-null** `lane` values in `$SOURCES`.
 - 0 distinct (all sources have `lane=null`, i.e. URL/slug-only inputs from §1/§2/§3): combined form, no lane attribution needed.
@@ -179,10 +174,7 @@ Read `references/scoring-tables.md` before rendering the table and render the ch
 
 Each per-lane sub-table caps at the lane's hit count (no further truncation). Scoring uses the per-criterion anchor scales in §2.
 
-Wait for the user's reply. Build `$FILTERED_SOURCES` from the sources the user confirms to keep.
-
-If `$FILTERED_SOURCES` is empty (user dropped all sources, or all sources were excluded):
-Output 「所有來源評分過低，建議補充高品質來源」 and stop.
+`$FILTERED_SOURCES` is every scored source, less any the user has already said to drop; go on in the same turn. With none left, say 「沒有留下可用的來源，請補充」 and stop. A source they drop later leaves the note the next time it is written.
 
 ### 4. `--brief` path (stop path)
 
@@ -200,9 +192,9 @@ Derive `$BRIEF_SLUG` from `$TOPIC`:
 - Replace spaces and special characters with hyphens
 - Strip leading/trailing hyphens
 - Truncate to 60 characters
-- If the result is empty, ask the user once — 「請提供英文檔名 slug：」 — and apply this same derivation to the reply.
+- If the result is empty, apply this same derivation to an English rendering of the topic taken from the source slugs and URL keywords; if that is empty too, use `learn-{YYYYMMDD-HHMMSS}`. Say the slug taken: 「此處採預設：檔名取 {slug}」
 
-Example: `$TOPIC = "小樣本場景的泛化策略"` → dropping non-ASCII leaves an empty string → ask the user; reply `few-shot generalization` → `$BRIEF_SLUG = "few-shot-generalization"`.
+Example: `$TOPIC = "小樣本場景的泛化策略"` → dropping non-ASCII leaves an empty string → the sources are `few-shot-survey` and `generalization-in-few-shot` → `$BRIEF_SLUG = "few-shot-generalization"`. Before deriving one, look for a file already written for this same `topic` and reuse its slug, so a re-run versions the first file instead of forking a second.
 
 **c. Produce the five-column brief body.**
 
@@ -241,6 +233,7 @@ Followed by the five-column Markdown body defined in step c.
 Output (繁中):
 「brief 已儲存至 .claude/learn/briefs/{$BRIEF_SLUG}.md」
 「想讓我帶你讀懂這份筆記：/teach-me .claude/learn/briefs/{$BRIEF_SLUG}.md」
+Then each 「此處採預設」 of the run, one line each, with how to change it.
 
 Stage 2 returns here. Do NOT continue to Stage 3, Stage 4, or Stage 5.
 
@@ -271,26 +264,20 @@ If a bullet or point cannot be grounded in any entry in `$FILTERED_SOURCES` — 
 - {Unsupported claim} ⚠️ 需補充調查
 ```
 
-### 2. Present outline to user
+### 2. Show the outline
 
-Output the outline in 繁體中文. Precede it with the notice:
-「大綱已生成，請確認結構後繼續填充。」
-
-Wait for the user's reply (confirmation or edits) before Stage 4; non-interactive runs take the loop-pauses default (accept as generated).
+Output the outline in 繁體中文 and go on to Stage 4 with it as it stands. Precede it with the notice:
+「大綱如下，接著照它填寫；要改結構隨時說，會照新的重寫。」
 
 Store the outline as `$OUTLINE` for use in Stage 4.
 
-If `$OUTLINE` contains any entries marked `⚠️ 需補充調查`, output the following reminder **before** proceeding:
-
-「以下段落缺乏來源支撐（標記 ⚠️ 需補充調查），可補充 /read --save 資料後繼續。」
-
-Followed by a list of the affected outline sections (section titles and/or bullet points that carry the `⚠️ 需補充調查` marker).
+Entries marked `⚠️ 需補充調查` go on the gap list (Stage 4 §3), each with its section title.
 
 Pass `$OUTLINE`, `$FILTERED_SOURCES`, and `$TOPIC` to Stage 4 — Fill In.
 
 ## Stage 4 — Fill In
 
-Receives `$OUTLINE`, `$FILTERED_SOURCES`, and `$TOPIC` from Stage 3. Writes prose for each outline section, checks for gap triggers after each section, and falls back to Stage 2 when gaps are detected.
+Receives `$OUTLINE`, `$FILTERED_SOURCES`, and `$TOPIC` from Stage 3. Writes prose for each outline section, and checks for gap triggers after each section.
 
 ### 1. Write prose section by section
 
@@ -302,33 +289,24 @@ Track the number of times you revise any single section. This count is used by t
 
 ### 2. Gap trigger checks (after each section)
 
-After completing each section's prose, check all three gap triggers. If **any** trigger fires, execute the gap-handling procedure (§3 below) before writing the next section.
+After completing each section's prose, check all three gap triggers. If **any** trigger fires, handle the gap (§3 below) before writing the next section.
 
 **Trigger 1 — Repeated edits**: the same section has been reworked ≥ 2 times (same content revised repeatedly without settling). Reset rule: after a gap-fill supplies new sources and the section is rewritten with them, reset that section's revision count to 0.
 
-**Trigger 2 — Single-source dependency**: a critical claim in the section is supported by only one source (only one entry in `$FILTERED_SOURCES` backs it). Observable definition: any claim in the section that carries a `[source: {slug}]` citation tag in `$OUTLINE` is a critical claim — no further judgment call. Scoping rule: when `|$FILTERED_SOURCES| ≤ 2`, this trigger fires at most ONCE per run — one batch supplementation offer covering the whole digest, not one per section; the sections it would otherwise have flagged get a `⚠️ 單一來源` annotation instead.
+**Trigger 2 — Single-source dependency**: a critical claim in the section is supported by only one source (only one entry in `$FILTERED_SOURCES` backs it). Observable definition: any claim in the section that carries a `[source: {slug}]` citation tag in `$OUTLINE` is a critical claim — no further judgment call. Scoping rule: when `|$FILTERED_SOURCES| ≤ 2`, this trigger fires at most ONCE per run — one line on the gap list covering the whole digest, not one per section; the sections it would otherwise have flagged get a `⚠️ 單一來源` annotation instead.
 
 **Trigger 3 — Core concept opacity**: the section's prose leans on a core term it cannot define from the sources. Observable definition: for each core term the section's prose carries over from an outline point tagged `[source: {slug}]`, attempt to write a one-sentence definition of that term using only `$FILTERED_SOURCES` content and place that sentence into the prose; if the sentence cannot be written and placed, the trigger fires; if it is written and placed, the trigger does not fire — your own assessment of how well you understand the concept is never the test, no further judgment call.
 
-### 3. Gap handling — Stage 2 fallback
+### 3. Gap handling
 
-When a gap trigger fires for a section:
+A gap does not hold the digest. Write the section from what the sources do support, keep `⚠️ 需補充調查` where they do not, put the gap on the list — the section, the trigger, and the kind of source that would close it — and go on. The list goes into the closing message, one line each:
+「[第N節] 缺口：{觸發原因}；補上{哪一種來源}就能補齊。」
 
-1. Output a 繁中 notice identifying the trigger and section:
-   「[第N節] 偵測到缺口（{觸發原因}），回退至 Stage 2 補充來源。」
-
-2. Return to Stage 2 — Digest with the following scoped call: present the user with the gap description and ask them to provide additional sources (URLs or slugs) for that section specifically. URL supplements first pass through the Stage 1 §1 route (`/read --save` capture) to obtain their `material/{slug}/index.md` paths, and only then enter the scoped Stage 2 scoring; slug supplements resolve directly as Stage 1 §3 does. Re-run Stage 2 scoring on these new sources only. Append accepted sources to `$FILTERED_SOURCES`.
-
-3. Track the number of consecutive retreats for this section in `$RETREAT_COUNT[section]`.
-
-4. **Consecutive retreat cap**: if `$RETREAT_COUNT[section]` reaches 2, stop retreating and ask the user:
-   「[第N節] 已連續回退 2 次仍無法補齊缺口。請選擇：\n1. 繼續（提供更多來源）\n2. 跳過此節」
-   - If the user selects 1 (continue): accept new sources and resume fill-in for this section; reset `$RETREAT_COUNT[section]` to 0.
-   - If the user selects 2 (skip): omit this section from the draft and proceed to the next section.
+When the user comes back with sources for a section, URLs first pass through the Stage 1 §1 route (`/read --save` capture) to obtain their `material/{slug}/index.md` paths, and only then enter the scoped Stage 2 scoring; slug supplements resolve directly as Stage 1 §3 does. Run Stage 2 scoring on these new sources only, append them to `$FILTERED_SOURCES`, and rewrite that section.
 
 ### 4. Critical apparatus — 批判層 (mandatory)
 
-After all sections have been written (or skipped), the draft must end with a 批判層 block: four short sections, each grounded in analysis already performed in earlier stages (Stage 2 scoring, Stage 3 grounding, this stage's gap checks) — never fabricated here from scratch:
+After all sections have been written, the draft must end with a 批判層 block: four short sections, each grounded in analysis already performed in earlier stages (Stage 2 scoring, Stage 3 grounding, this stage's gap checks) — never fabricated here from scratch:
 
 - 「## 來源矛盾點」 — every place the sources disagree, each with a one-line adjudication (which reading is better supported and why). If a genuine cross-check across `$FILTERED_SOURCES` found no contradictions, state 「已交叉比對，未發現矛盾」 affirmatively — silence is not allowed.
 - 「## 缺少資訊與盲點」 — concrete missing angles the sources do not cover.
@@ -353,7 +331,7 @@ The threshold is one character — a single CJK character is sufficient to trigg
 
 The Refine pass covers the prose sections only; the trailing 批判層 block (Stage 4 §4) must be carried through intact. Before calling `/write`, split `$DRAFT` at the 批判層 boundary (the 「## 來源矛盾點」 heading): only the prose portion is passed to `/write`; the 批判層 block is held back verbatim and re-appended in §3.
 
-Call `/write {$LANG}` passing the prose portion of `$DRAFT` as the input. The explicit language prefix (`zh` or `en`) is always provided — do NOT omit the prefix or rely on `/write` auto-detection.
+Call `/write {$LANG}` passing the prose portion of `$DRAFT` as the input, and ask it to apply every change point（「全部」）, so a draft long enough for its long-form path still comes back as full text. The explicit language prefix (`zh` or `en`) is always provided — do NOT omit the prefix or rely on `/write` auto-detection.
 
 `/write` Refine must treat citation tags (`[source: {slug}]` or the note's declared equivalent) as content — never polish them away.
 
@@ -374,7 +352,7 @@ Call `/write {$LANG}` passing the prose portion of `$DRAFT` as the input. The ex
 
 From `/write`'s output, extract only the content between `**After:**` and the next `**修正說明：**` heading. Discard the `**Before:**` section and the `**修正說明：**` section entirely. The extracted text is the refined prose; store it as `$REFINED_BODY`.
 
-If `/write` instead returns a change-points list awaiting selection (its long-document path) rather than Before/After: reply 「全部」 and reassemble the refined prose from the returned fragments into `$REFINED_BODY`; if reassembly is not possible, fall back to `$REFINED_BODY = $DRAFT` (prose portion) as below.
+On its long-form path `/write` returns the `**After:**` block without a `**Before:**`; extract it the same way.
 
 If `/write`'s output contains no `**After:**` marker (e.g. it classified the input as Generate/Proofread rather than Refine, or returned an unexpected shape): do NOT write an empty or truncated digest. Set `$REFINED_BODY = $DRAFT` (prose portion) verbatim and continue.
 
@@ -386,7 +364,7 @@ Finally, re-append the held-back 批判層 block verbatim to the end of `$REFINE
 
 ### 4. Derive digest slug
 
-Derive `$DIGEST_SLUG` from `$TOPIC` by applying the `$BRIEF_SLUG` derivation in Stage 2 §4b exactly — same steps, including the empty-result fallback ask 「請提供英文檔名 slug：」. Identical topics must yield identical slugs on both paths.
+Derive `$DIGEST_SLUG` from `$TOPIC` by applying the `$BRIEF_SLUG` derivation in Stage 2 §4b exactly — same steps, including what it does when the result is empty. Identical topics must yield identical slugs on both paths.
 
 ### 5. Write digest file
 
@@ -424,3 +402,4 @@ Never leave a draft duplicate beside the digest — cleanup is tracked, never ju
 Output (繁中):
 「digest 已儲存至 .claude/learn/digests/{$DIGEST_SLUG}.md」
 「想讓我帶你讀懂這份筆記：/teach-me .claude/learn/digests/{$DIGEST_SLUG}.md」
+Then each 「此處採預設」 of the run and each line of the gap list, one line each, with how to change it.

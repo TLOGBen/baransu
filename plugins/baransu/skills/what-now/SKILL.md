@@ -1,6 +1,6 @@
 ---
 name: what-now
-description: "Catches the user up on what changed in this conversation since their last message, in plain words and small visuals — or, with --video, a short silent video of slides — then lists every call waiting on them with enough to decide it from the reply alone. Trigger On '/what-now', '現在呢', '我回來了', '進度到哪', '剛剛發生什麼', 'catch me up'. Not for restating the last message (/huh) or the user's goal (/sayagain)."
+description: "When you're back after a while and want to know what changed and what's waiting for you to decide, use this."
 argument-hint: "[--video]"
 disable-model-invocation: true
 ---

@@ -60,10 +60,6 @@ Every run: the step guide (SKILL.md), the critique loop and scorecards, the paus
 - `critique-record-it` — Record it — § Record it
 - `critique-stalled-row-moves` — A stalled row moves on — § A stalled row moves on
 
-### `references/loop-pauses.md`
-
-- `loop-pauses` — loop-pauses — /draw PAUSE classification — § loop-pauses — /draw PAUSE classification
-
 ### `references/seed-hunt.md`
 
 - `seed-hunt` — Seed hunt — three first versions, one refined — § Seed hunt — three first versions, one refined

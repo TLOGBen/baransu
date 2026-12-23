@@ -1,0 +1,111 @@
+{
+  "id": "CO-2",
+  "promise": "a run check that names a command starts only after that command, and says nothing after any other",
+  "session": "replay-co2",
+  "trusted": true,
+  "steps": [
+    {
+      "rollout": {
+        "type": "turn_context"
+      }
+    },
+    {
+      "hook": {
+        "hook_event_name": "SessionStart",
+        "session_id": "{session}",
+        "transcript_path": "{transcript}",
+        "cwd": "{cwd}",
+        "source": "startup"
+      },
+      "expect": {
+        "decision": "context",
+        "codes": [
+          "DTO-7"
+        ],
+        "marks": []
+      }
+    },
+    {
+      "hook": {
+        "hook_event_name": "PreToolUse",
+        "session_id": "{session}",
+        "turn_id": "t1",
+        "transcript_path": "{transcript}",
+        "cwd": "{cwd}",
+        "tool_name": "Bash",
+        "tool_use_id": "call-1",
+        "tool_input": {
+          "command": "npm test"
+        }
+      },
+      "expect": {
+        "decision": "none",
+        "codes": [],
+        "marks": []
+      }
+    },
+    {
+      "hook": {
+        "hook_event_name": "PostToolUse",
+        "session_id": "{session}",
+        "turn_id": "t1",
+        "transcript_path": "{transcript}",
+        "cwd": "{cwd}",
+        "tool_name": "Bash",
+        "tool_use_id": "call-1",
+        "tool_input": {
+          "command": "npm test"
+        },
+        "tool_response": "Exit code: 0\nOutput:\n"
+      },
+      "expect": {
+        "decision": "none",
+        "codes": [],
+        "marks": []
+      }
+    },
+    {
+      "hook": {
+        "hook_event_name": "PreToolUse",
+        "session_id": "{session}",
+        "turn_id": "t1",
+        "transcript_path": "{transcript}",
+        "cwd": "{cwd}",
+        "tool_name": "Bash",
+        "tool_use_id": "call-2",
+        "tool_input": {
+          "command": "npm run build"
+        }
+      },
+      "expect": {
+        "decision": "none",
+        "codes": [],
+        "marks": []
+      }
+    },
+    {
+      "hook": {
+        "hook_event_name": "PostToolUse",
+        "session_id": "{session}",
+        "turn_id": "t1",
+        "transcript_path": "{transcript}",
+        "cwd": "{cwd}",
+        "tool_name": "Bash",
+        "tool_use_id": "call-2",
+        "tool_input": {
+          "command": "npm run build"
+        },
+        "tool_response": "Exit code: 0\nOutput:\n"
+      },
+      "expect": {
+        "decision": "context",
+        "codes": [
+          "CO-2"
+        ],
+        "marks": [
+          "⚠ command-only"
+        ]
+      }
+    }
+  ]
+}

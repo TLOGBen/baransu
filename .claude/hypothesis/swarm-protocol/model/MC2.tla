@@ -2,10 +2,9 @@
 EXTENDS Swarm, TLC
 
 StateView == <<board, attempt, awaiting, owner, report, jobsAt, wstate, asked,
-               waitFor, answered, resumed, blocks, envFixed, jobUsed>>
-WorkerSym == Permutations(Workers)
+               waitFor, answered, resumed, blocks, envFixed, jobUsed, bees>>
+AllSym == Permutations(Workers) \cup Permutations(Tasks)
 
-DepsDef  == [t \in {"t1", "t2", "t3"} |-> {}]
-PathsDef == [t \in {"t1", "t2", "t3"} |->
-               CASE t = "t1" -> {"a"} [] t = "t2" -> {"b"} [] t = "t3" -> {"c"}]
+DepsDef  == [t \in Tasks |-> {}]
+PathsDef == [t \in Tasks |-> {t}]
 =============================================================================

@@ -52,17 +52,3 @@ strict = "warn"
 on = ["pre:bash"]
 forbid = '(?i)(\bfind\s+(/|/mnt/c|/c|~|C:/?)(\s|$))|(\b(Get-ChildItem|gci|dir|ls)\b[^|\n]*-Recurse[^|\n]*\s(\x27?[A-Za-z]:\\?\x27?|~|\$HOME|\$env:USERPROFILE)(\s|$))'
 message = "找檔案用 es -n 50 -cp 65001 <名稱>（Everything）；掃整顆磁碟或家目錄又慢又會逾時"
-
-[check.heredoc-backslash-path]
-severity = "error"
-strict = "error"
-on = ["pre:bash"]
-forbid = '<<-?\s*[\x27"]?\w+[\x27"]?[\s\S]*(\\[ntr"\x27\\]|[A-Za-z]:\\[A-Za-z])'
-message = "heredoc 裡有反斜線跳脫或 Windows 路徑，多一層跳脫容易寫錯；先用 Write 把腳本或內容寫成檔案再執行，路徑用正斜線"
-
-[check.sed-inplace-backslash]
-severity = "error"
-strict = "error"
-on = ["pre:bash"]
-forbid = '\bsed\s+(?:-[A-Za-z]+\s+)*-[A-Za-z]*i[A-Za-z]*\b(?:\s+-[A-Za-z]+)*\s+([\x27"])(?:(?!\1).)*\\'
-message = "sed -i 的式子裡有反斜線，多一層跳脫常改不到或直接報錯；改用 Edit 工具，或把替換內容寫成檔案再用腳本讀"

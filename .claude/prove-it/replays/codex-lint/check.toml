@@ -1,6 +1,6 @@
 [[check]]
 id = "journeys"
-promise = "On Codex the lint hook decides each journey the same way: a remind rule reaches the session at its start, a BeanUtils patch and a delete under keep/ are refused, a check-level command is held until a later response, a TODO answer holds the turn, a println edit is told to be fixed, and a run check runs only where Codex trusts the project"
+promise = "On Codex the lint hook decides each journey the same way: a remind rule reaches the session at its start, a BeanUtils patch and a delete under keep/ are refused, a check-level command is held until a later response, a TODO answer holds the turn, a println edit is told to be fixed, and a run check runs only where Codex trusts the project; a run check that names a command starts only after that command; a check with a field the engine does not know is named as unreadable and stays off"
 source = ".claude/prove-it/features/codex-lint.md (Sub-features table: DTO-7, PE-5, RM-6, KP-8, ST-9, RN-1); fixture .claude/prove-it/fixtures/codex-lint/checks.toml"
 covers = [
   "plugins/baransu/hooks/adapters/codex/**",

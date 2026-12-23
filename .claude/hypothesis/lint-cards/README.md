@@ -77,6 +77,7 @@
 - **描述的版本**：8.65.0（commit `04974997`，涵蓋的檔案沒有未 commit 的改動；被擋下的獨立列，ToolResult 直接回空區塊，不靠改寫 output）。各檔雜湊由 `run.py sync` 記在 `record.json`。
 - **定稿雜湊（8.45.0，舊）**：view/hooks.ts `3a6d544bbeab…`、view/card.ts `31828d1835ef…`、engine.ts `4a6586c2cf41…`、CardRules.tla `b84dc49e0d00…`、CardRender.tla `2df7aa4b996c…`（只改了來源路徑的註解）、check.py `d28538e2a686…`
 - **維護紀錄**：2026-11-04 `--maintain`（8.45.0，卡片改照 11/03 的設計稿「Lint 卡片設計」）：`card.ts` 換了顏色與圖示，多了「已改」「只給你看」兩種卡片，刪除預覽改畫成分組的路徑清單；`engine.ts` 存的卡片多了 `paths`，種類多了 `edited`、`note`。模型描述的是卡片畫在哪一列、會不會漏畫或畫兩次，這些都沒變（`keepCard`、`cardFor`、ToolUse／ToolResult／ToolGroup 三個 hook 沒動），分類為「沒有影響」。重跑 `--quick` 0 unexpected（47 秒），`cards.test.ts` 24 個全過。結果：in step。同日稍晚，三個 hook 搬進 `view/hooks.ts`（判斷不變；ToolUse 多畫同一次呼叫底下各 subagent 的卡片，ToolGroup 展開時也算它們），再重跑 `--quick` 0 unexpected（47 秒），`cards.test.ts` 24 個全過。結果：in step。
+- **維護紀錄 2026-12-22** `--maintain`（8.65.0 → 8.71.0）：`engine.ts` 只改了 `correction-to-lint` 送出的兩句字（給你看的卡片一句、給模型的一句）：糾正之後，從「能不能寫成檢查」改成「下一個 agent 會不會再犯，會就改它一定會經過的最早那一點」。什麼時候送、送幾次、沒送到時怎麼還回去，都沒動；`runtime.toml` 拿掉 `heredoc-backslash-path` 和 `sed-inplace-backslash` 兩條檢查，卡片的畫法不看是哪一條檢查，`destructive-preview` 的 message 沒動。分類：沒有影響，模型檔沒有改。`run.py quick lint-cards/cards` 重跑通過。結果：in step。
 - **維護紀錄 2026-12-09** `--maintain`（8.45.0 → 8.65.0，commit `04974997`）。結果：updated。
   - 改之前照原樣跑 `python check.py`（MaxSteps 8）：0 unexpected，45 秒。這只說舊的描述自己還成立；它的 `"new"` 會把收合的組打開，程式從 8.46.0 起已經不會。
   - 逐筆看過 `8be4e929..04974997` 動到涵蓋檔案的 11 個 commit：

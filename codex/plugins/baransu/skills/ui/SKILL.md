@@ -1,6 +1,6 @@
 ---
 name: ui
-description: "Designs or restyles the web UI in the user's repo with deliberate palette, type, layout and motion, writing the UI files directly; can learn a style from a reference site or image, and builds explanatory pages that embed $baransu:draw figures. Trigger On '$baransu:ui', '美化', '調 UI', '看起來太 AI', '照這個網站的風格', 'make it look designed'. Not For: a single diagram, video or interactive figure ($baransu:draw)."
+description: "When a web page or screen looks plain or is awkward to use, or a new page has to look good, open this before you touch the files, and design it properly."
 compatibility: Designed for Claude Code; ported to Codex.
 metadata:
   version: 0.1.0-codex
@@ -16,14 +16,14 @@ All user-facing output is Traditional Chinese (繁體中文); code, identifiers 
 - **Done when**: The design plan (main story, idea, palette, type roles, layout concept with its 6 : 3 : 1 ranking, principles) was shown in the conversation before any file changed; the files are written or edited; the closing message lists every changed file with one line each.
 - **Evidence**: The plan in the transcript, the changed-file list, and a screenshot when the environment can take one (taken only as § Browser checks allows).
 - **Output**: UI source files in the user's project; optionally `.codex/design/reference-<slug>.md`; Traditional Chinese status messages.
-- **Automation**: ultracode=neutral, loop=not-drivable（when driven non-interactively — /loop, cron, Workflow — read `../_shared/loop-contract.md` first and apply its PAUSE semantics）
+- **Automation**: ultracode=neutral, loop=not-drivable（whoever is there: pick what you would recommend, say so, and go on. Which steps wait for the user is in `../_shared/loop-contract.md` §2: read it before the first step that changes anything beyond this skill's own files, and before stopping for the user; §3 too, when /loop, cron or a Workflow drives the run）
 - **Telemetry**: on invocation, append one selection record per `../_shared/selection-telemetry.md`.
 
 Approach this as the design lead at a design studio known for giving every client a distinct visual identity that is not mistaken for anyone else's. This client has already rejected proposals that felt cliché or templated, and is paying for a distinctive point of view: make deliberate, opinionated choices about palette, typography, and layout that are specific to this brief, and take aesthetic risk if justified.
 
 ## Ground your designs in the subject matter
 
-If the brief does not identify what the product or subject matter is, identify it yourself before designing, and confirm with the client. You can come up with one concrete subject, the design's audience, and the design's primary job, as a proposal. If there's any information in your memory about the client's preferences or context about what they're building, use that as a hint. The subject's industry, subject matter, materials, and vernacular are where distinctive visual choices come from — a design for a toy for girls aged 8–11 will be very aesthetically different from a dashboard for financial analysts. Build with the brief's real content and subject matter throughout.
+If the brief does not identify what the product or subject matter is, identify it yourself before designing: one concrete subject, the design's audience, and the design's primary job, stated in the plan for the client to correct while the work goes on. If there's any information in your memory about the client's preferences or context about what they're building, use that as a hint. The subject's industry, subject matter, materials, and vernacular are where distinctive visual choices come from — a design for a toy for girls aged 8–11 will be very aesthetically different from a dashboard for financial analysts. Build with the brief's real content and subject matter throughout.
 
 ## Design principles
 
@@ -134,7 +134,7 @@ When the brief points at a reference — a URL, a screenshot, a poster, an art m
 - Layout: alignment (left, centered, justified), the grid or the deliberate lack of one, how sections are separated (whitespace, rules, color fields), where the eye lands first.
 - Motion: what moves, what triggers it, how fast, and whether it answers an action or only decorates.
 
-How to look depends on what the environment gives you. When a tool driving the user's real Chrome is available, open the page, read computed styles (font-family, font-size, line-height, colors, spacing) from the real DOM and take a screenshot — measured values beat guesses. Otherwise `$baransu:draw`'s `grab.mjs` (§ Browser checks) captures the page and the fonts and colours it computes. When neither can reach the page, read the screenshot or image the user gave you and describe what you see. When there is neither, ask the user for one screenshot rather than designing from a memory of the site. None of these tools is a precondition; the reading is.
+How to look depends on what the environment gives you. When a tool driving the user's real Chrome is available, open the page, read computed styles (font-family, font-size, line-height, colors, spacing) from the real DOM and take a screenshot — measured values beat guesses. Otherwise `$baransu:draw`'s `grab.mjs` (§ Browser checks) captures the page and the fonts and colours it computes. When neither can reach the page, read the screenshot or image the user gave you and describe what you see. When there is neither, the reference was not read: say so, design from what the user said about it and never from a memory of the site, and name one screenshot as what would bring the result closer. None of these tools is a precondition; the reading is.
 
 Write the result as a short prose note at `.codex/design/reference-<slug>.md`, first line naming the source, so a later session can reuse it without re-reading the reference. `$baransu:draw` reads that note as a brand source when it skins a diagram or a component, so capture it once here and let drawing work reuse it; when a finished diagram must sit inside the user's site, `$baransu:draw` exports the SVG and this skill places it. Then design from the note the way you would from any brief: plan, review against the brief, build, critique.
 
@@ -149,7 +149,7 @@ The user usually asks `$baransu:draw` ("draw X", "show me and draw it"), not thi
 - **Input**: `<project>/.codex/draw/<slug>/docs/ui_brief.md` (who reads the page, what they must understand, the order of the ideas, the page validation widths for desktop and phone, each piece's path, form, lane-check evidence, hand-off SHA-256, required controls, point and caption, the facts the page text may use, the page file name) and the piece paths `$baransu:draw` lists.
 - **Output**: one page, `<project>/.codex/draw/<slug>/<page-name>.html`, in the same folder as the pieces. Use the name the brief gives; if it gives none or it equals a piece's file name, pick a name for the page's subject that no piece uses. Never `index.html`, and never overwrite a piece file.
 - **Pieces keep their own look** (step 4 below).
-- **No question to the user on this path.** The user is not waiting to approve a plan here: where § Ground your designs says to confirm the subject with the client, state it in the plan and continue; where anything is unclear, decide from `docs/ui_brief.md` and say what you decided in the closing message.
+- **No question to the user on this path.** Where anything is unclear, decide from `docs/ui_brief.md` and say what you decided in the closing message.
 
 1. Read the hand-off: `docs/ui_brief.md` first — what the page must explain, to whom, the page validation widths for desktop and phone, and the piece list (path, form, lane-check evidence, hand-off SHA-256 to compare after assembly, required controls, what each one shows, its size and theme behaviour). Open each piece file to see its markup, its script, its theme tokens and how it sizes itself.
 2. Design the page with the plan-review-build-critique process above; ground it in the subject the way any brief is grounded. State the plan in the conversation, then build — do not wait for a reply.

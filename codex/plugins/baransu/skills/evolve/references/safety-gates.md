@@ -4,18 +4,17 @@ evolve mutates SKILL.md files on disk and spawns subagents that *run* the skill 
 
 ## Gate 1 — Adoption is an Authorization PAUSE (never an Input PAUSE)
 
-Writing a kept mutation back into the target SKILL.md is an **Authorization PAUSE** as defined in `_shared/loop-contract.md §2`: it is never satisfied by a default substitution. This is the load-bearing safety property of the whole skill. The required authorization is given one of two ways — interactively, or as a standing authorization recorded in the driving context.
+Writing a kept mutation back into the target SKILL.md is an **Authorization PAUSE** as defined in `_shared/loop-contract.md §2`: it is never satisfied by a default substitution. This is the load-bearing safety property of the whole skill. The required authorization is given one of two ways — in the user's own words about this change, or as a standing authorization recorded in the driving context.
 
-- **Interactive use**: present the diff + score delta, wait for explicit user adoption. No standing authorization, no auto-write.
-- **Non-interactive drive WITHOUT a standing authorization** (e.g. bare `/ultracode`, a loop/cron prompt that does not mention adoption): an Input PAUSE would legally degrade to "take the recommended default" — that path is forbidden here. Adoption MUST halt and report `needs input`. evolve never writes a mutation to disk on a default.
-- **Non-interactive drive WITH a standing authorization** (the loop/cron prompt or approved plan explicitly authorizes adoption / the evolve→wrap sweep): auto-adopt is permitted, but ONLY for changes that clear **every** precondition below. A change failing any precondition is restored (Gate 2), never written. This is explicit up-front human authorization, not a default substitution.
+- **Without a standing authorization** — a person at the keyboard, bare `/ultracode`, a loop/cron prompt that does not mention adoption: the write-back alone is held. Everything else is finished, and the run ends with the diff and the score delta as `needs input`; evolve never writes a mutation to disk on a default.
+- **With a standing authorization** (the loop/cron prompt or approved plan explicitly authorizes adoption / the evolve→wrap sweep): auto-adopt is permitted, but ONLY for changes that clear **every** precondition below. A change failing any precondition is restored (Gate 2), never written. This is explicit up-front human authorization, not a default substitution.
   1. **Structure gate passes** (Gate 4) — exit 0, no `⚠️ ADVISORY`.
   2. **Blind-judge bar tightened to 3/3** strict_improvement (not the interactive 2/3) — automation has no human backstop, so the panel must be unanimous.
   3. **File-level snapshot retained** (Gate 2) for one-command rollback.
   4. **Audit**: every auto-adopted change is logged to `log.md` with `decision: standing-auth auto-adopt`, the votes, and the snapshot path.
   5. **End-state verification is the final arbiter**: after the run's adoptions, the driver's end-state check — the structure gate, `python3 scripts/verify-skills.py` in repo mode — decides go/no-go for downstream steps (e.g. $baransu:wrap). A red end-state must block the ship and surface the failing files, not proceed.
 
-Diagnosis, mutation-into-a-scratch-copy, scoring, and rollback are *not* Authorization PAUSEs — only the write-back of an adopted change is.
+Diagnosis, mutation into a scratch copy, scoring, and restoring a round that was not adopted are *not* Authorization PAUSEs; writing a change back is, and so is undoing one already written back.
 
 ## Gate 2 — Rollback is file-level, never git-level
 
@@ -30,7 +29,7 @@ The snapshot/restore mechanism touches exactly one file: the target SKILL.md.
 
 The effectiveness axis prefers running the skill under test, but only through both gates, in order:
 
-1. **Capability gate** — can the skill run unattended? Read the target's declared `Automation: loop=` value (`_shared/loop-contract.md` §1): only `drivable` passes; `assisted` (it runs only on substituted defaults, so its output is not the product), `not-drivable`, or no value is forced offline. This is a capability fact, not a flaw.
+1. **Capability gate** — can the skill run unattended? Read the target's declared `Automation: loop=` value (`_shared/loop-contract.md` §1): only `drivable` passes; `assisted` (some of its decisions are the person's, so an exam would score the defaults it picked), `not-drivable`, or no value is forced offline. This is a capability fact, not a flaw.
 2. **Trust gate** — only if the capability gate passes: is the target a skill the user themselves specified, living under the user's own plugin path, AND does its body contain none of the destructive patterns below? Unknown-origin / third-party / pattern-hit skills are forced offline.
 
 Destructive-pattern denylist (any hit → forced offline, reason disclosed in the report):

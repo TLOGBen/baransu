@@ -79,9 +79,10 @@ export function configFromFiles(
   for (const p of r.problems) bad('config.toml', CONFIG, p)
   for (const c of r.checks) {
     const read = readCheck(c.id, c.raw)
+    const layers = [...new Set(Object.values(c.origin).map(o => o.replace(/（strict）$/, '')))].join('、') || CONFIG
     if (read.kind === 'check') checks.push(read.check)
     else if (read.kind === 'problems')
-      for (const p of read.problems) bad(c.id, `${c.id}（${c.origin.forbid ?? c.origin.run ?? c.origin.builtin ?? c.origin.severity ?? CONFIG}）`, `${p}（這條檢查沒有生效）`)
+      for (const p of read.problems) bad(c.id, `${c.id}（${layers}）`, `${p}（這條檢查沒有生效）`)
   }
   return { settings, checks, problems }
 }

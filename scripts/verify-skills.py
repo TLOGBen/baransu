@@ -29,11 +29,6 @@ CONTRACT_KEYS = ("Outcome", "Done when", "Evidence", "Output")
 AUTOMATION_KEY = "Automation"
 CONTRACT_EXEMPT = ("huh", "sayagain")
 
-LOOP_VALUE_RE = re.compile(r"\*\*Automation\*\*:[^\n]*\bloop=([a-z-]+)")
-LOOP_ROW_CANON_RE = re.compile(
-    r"^\|\s*/([a-z0-9-]+)\s*\|\s*`\.\./([a-z0-9-]+)/references/loop-pauses\.md`\s*\|\s*$"
-)
-
 REF_TOKEN_RE = re.compile(r"references/[^\s`'\"()\[\]{}<>,;|，。：、」（）]+")
 REF_DEPRECATION_LINE_RE = re.compile(r"已廢除|已移除|deprecated|removed")
 
@@ -322,68 +317,6 @@ def check_agents(agents_dir: Path) -> list[str]:
                 )
     return v
 
-def check_loop_pauses(skills_root: Path) -> list[str]:
-    contract = skills_root / "_shared" / "loop-contract.md"
-    try:
-        contract_text = contract.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
-        raise Structural(f"{contract}: 無法讀取（{exc}）")
-
-    v: list[str] = []
-    registered: set[str] = set()
-    for n, line in enumerate(contract_text.splitlines(), 1):
-        if "loop-pauses.md" not in line or not line.lstrip().startswith("|"):
-            continue
-        m = LOOP_ROW_CANON_RE.match(line.strip())
-        if m is None:
-            v.append(
-                f"loop-contract.md:{n}: 註冊列格式不符 canonical "
-                f"`| /<name> | ../<name>/references/loop-pauses.md |`：{line.strip()[:80]}"
-            )
-            continue
-        row_name, path_name = m.group(1), m.group(2)
-        if row_name != path_name:
-            v.append(
-                f"loop-contract.md:{n}: 註冊列 /{row_name} 與路徑技能名 "
-                f"{path_name!r} 不一致"
-            )
-            continue
-        registered.add(row_name)
-        if not (skills_root / path_name / "references" / "loop-pauses.md").is_file():
-            v.append(
-                f"loop-contract.md:{n}: 註冊列 /{row_name} 指向不存在的檔案"
-                f"（死鏈）：{path_name}/references/loop-pauses.md"
-            )
-
-    for skill in discover_skills(skills_root):
-        skill_md = skill / "SKILL.md"
-        if not skill_md.is_file():
-            continue
-        try:
-            text = skill_md.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as exc:
-            raise Structural(f"{skill_md}: 無法讀取（{exc}）")
-        m = LOOP_VALUE_RE.search(text)
-        loop = m.group(1) if m else None
-        has_file = (skill / "references" / "loop-pauses.md").is_file()
-        required = loop in ("drivable", "assisted")
-        if required and not has_file:
-            v.append(
-                f"{skill.name}: loop={loop} 但缺 references/loop-pauses.md"
-                "（drivable/assisted 必須出貨 PAUSE 分類表）"
-            )
-        if required and skill.name not in registered:
-            v.append(
-                f"{skill.name}: loop={loop} 但 _shared/loop-contract.md §4 "
-                "無註冊列"
-            )
-        if has_file and skill.name not in registered:
-            v.append(
-                f"{skill.name}: 出貨了 references/loop-pauses.md 但未在 "
-                "_shared/loop-contract.md §4 註冊（孤兒檔）"
-            )
-    return v
-
 def check_philosophy_anchors() -> list[str]:
     readme = REPO_ROOT / "README.md"
     try:
@@ -432,17 +365,15 @@ def discover_skills(root: Path) -> list[Path]:
 
 def main(argv: list[str]) -> int:
     agents_mode = len(argv) >= 3 and argv[1] == "--agents"
-    loop_mode = len(argv) >= 3 and argv[1] == "--loop-registry"
-    flag_mode = agents_mode or loop_mode
     repo_mode = len(argv) < 2
-    skills_root = SKILLS_DIR if (repo_mode or flag_mode) else Path(argv[1]).resolve()
+    skills_root = SKILLS_DIR if (repo_mode or agents_mode) else Path(argv[1]).resolve()
 
     violations: list[str] = []
     oversize: list[tuple[str, int]] = []
     listing_total = 0
 
     try:
-        skills = [] if flag_mode else discover_skills(skills_root)
+        skills = [] if agents_mode else discover_skills(skills_root)
 
         for skill in skills:
             sv, body_count, listing_chars = check_skill(skill)
@@ -456,9 +387,6 @@ def main(argv: list[str]) -> int:
 
         if agents_mode:
             violations += check_agents(Path(argv[2]).resolve())
-
-        if loop_mode:
-            violations += check_loop_pauses(Path(argv[2]).resolve())
 
         if repo_mode:
             rv, excluded = check_residue()
@@ -484,13 +412,6 @@ def main(argv: list[str]) -> int:
                     "✅ agents frontmatter 無被靜默忽略欄位"
                     "（hooks/mcpServers/permissionMode）"
                 )
-            lv = check_loop_pauses(SKILLS_DIR)
-            violations += lv
-            if not lv:
-                print(
-                    "✅ loop-pauses 註冊表完備"
-                    "（drivable/assisted 檔案＋註冊列、無孤兒、無死鏈）"
-                )
 
     except Structural as exc:
         print(f"STRUCTURAL: {exc}", file=sys.stderr)
@@ -511,7 +432,8 @@ def main(argv: list[str]) -> int:
             print(
                 f"⚠️ listing 預算警示（不影響 exit code）：總量 {listing_total} 字元 > "
                 f"{LISTING_TOTAL_ADVISORY}（200k context 預設 1% ≈2,000 tokens；"
-                "v2.1.x settings 可調）"
+                "v2.1.x settings 可調）。超過時先截短最少用的 skill，說明只剩頭幾個字，甚至只剩名字，"
+                "agent 看不出什麼時候該用它：新 skill 發版後先用 /名稱 叫幾次，說明就會整段回來"
             )
 
     if violations:

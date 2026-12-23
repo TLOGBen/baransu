@@ -1,6 +1,6 @@
 ---
 name: think
-description: "Deliberates before building, the slow way: steps back to find what the answer depends on — widening the frame until it stops changing the decision, and naming the unknowns that would change the work — before any solution shape, teaches the expert words for it until it is said clearly, sharpens the task deeper without making it bigger, aligns on what the user actually wants, takes a stance with its bets named, and leaves a plan under .claude/think/ — never code. Use when an idea, feature, refactor or direction is undecided, or a decision needs testing. Trigger On '$baransu:think', '想一下', '怎麼設計', '值不值得', '有沒有更好的做法', '這在業界叫什麼', '看全局', '評估人天', 'grill me'. Not for debugging an error ($baransu:hunt)."
+description: "When it isn't clear yet whether to do something, whether there's a better way, how long it will take or what someone really wants, open this before you answer and think it through with the user."
 compatibility: Designed for Claude Code; ported to Codex.
 metadata:
   version: 0.1.0-codex

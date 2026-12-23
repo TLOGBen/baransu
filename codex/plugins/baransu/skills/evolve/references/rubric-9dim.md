@@ -12,7 +12,7 @@ The structure axis scores **decisions a reader gets right**, never the number of
 
 | # | Dimension | Weight | Scores high when… |
 |---|-----------|--------|-------------------|
-| 1 | **Trigger Clarity** | 8 | frontmatter `description` carries unambiguous trigger phrases AND explicit "not-for" boundaries; the skill fires on the right intents and stays silent on the wrong ones |
+| 1 | **Trigger Clarity** | 8 | frontmatter `description` says plainly when the skill is needed: an agent choosing from a long list opens it at the right moment and leaves it alone otherwise. A list of trigger words or "not for" cases earns nothing by itself |
 | 2 | **Stage Coherence** | 8 | body stages are ordered, each anchored to the previous; no orphan step, no forward reference to an undefined stage |
 | 3 | **Failure-Mode Encoding** | 8 | the failure paths that matter are handled by the definition or principle that covers their class, stated once at the boundary where the condition is decided (`if <condition> then <recovery>` where a recovery is needed); a positive definition of what the step is and does, which keeps the wrong move from arising, scores above a prohibition appended against it; a case list that grows one entry per incident, or a vague "be careful", scores low |
 | 4 | **Actionable Specificity** | 8 | directives are concrete and state the rule, not its history; each names who acts on what — a clause with an unstated subject or object is read in its cheapest form; hedge words ("consider", "as appropriate", "use judgment", "be flexible", "if needed") are absent or pinned to a decision rule; a directive that needs a paragraph to justify itself scores mid — the paragraph is a symptom |

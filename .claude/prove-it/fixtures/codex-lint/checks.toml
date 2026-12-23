@@ -64,3 +64,10 @@ on = ["pre:commit"]
 severity = "warn"
 run = ["node", "-e", "process.exit(1)"]
 message = "commit 前的 run 檢查跑了（規則代號 RN-1）"
+
+[check.command-only]
+on = ["post:bash"]
+severity = "warn"
+command = '\bnpm run build\b'
+run = ["node", "-e", "process.exit(1)"]
+message = "這條只在 build 之後跑（規則代號 CO-2）"

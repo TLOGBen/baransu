@@ -1,6 +1,6 @@
 ---
 name: draw
-description: "Draws an idea, system, dataset or story as a self-contained piece: a static diagram, an interactive architecture map, a motion video, or an interactive animated figure. Trigger On '$baransu:draw', '畫一下', '圖解', '架構圖', '做成動畫', 'visualize'. Not For: restyling an app's UI or laying out a whole page ($baransu:ui)."
+description: "When a picture would say it better than words, or the one you have looks bad, use this to draw a diagram, an animation or something to click around in."
 compatibility: Designed for Claude Code; ported to Codex.
 metadata:
   version: 0.1.0-codex
@@ -23,7 +23,7 @@ It prints every chapter the step names (`{…}` topics filled from `--value`, al
 **Principles.**
 
 - **Quick by default.** A piece is built once, directly in `<out>/`: no seeds, no blind judge, no critique loop. Every other applicable step and lane check still runs to its done-when, and the report says 「快速直出，未細修」. `--full`, or 「精修」「細修」「挑最好的」「跑三個種子」 (words about the process, never 「完整」, which usually describes the content), declares `full` on the brief's `When:` line: three seeds, a blind judge, and the scored critique loop (`references/seed-hunt.md`). Time and cost never lower quality inside the mode that runs; `--quick` is still accepted and changes nothing.
-- **No mid-run questions.** Form, approach, size, direction and whether a page is needed come from the content; an explicit user choice wins. The one stop: a real asset or fact the brief names that the user did not supply.
+- **No mid-run questions.** Form, approach, size, direction and whether a page is needed come from the content; an explicit user choice wins. A real asset or fact the brief names and nobody supplied is looked for in the repo and on the pages the user named. Still missing, its place in the piece is a plain slot that says what belongs there, never an invented logo, colour, screen or number; the rest is built around it, and the report names it with the file or line that takes it.
 - **Time-aware, never rushed.** Within the first hour, send the user a first version that opens in a browser (no waiting for a reply), then keep deepening it. A step running past twice what you expected gets one progress line — where it stands, what remains — and the build goes on: no wait, no question. A critique row with no gain over two consecutive rounds goes under 未做到的 with its last score and reason; move on.
 - **Examples are mechanics, not looks.** Templates and examples supply contracts (`seek(t)`, the scrubber, render hooks, `L`, the kit); look and interaction come from the references and the brief. Read an example's source for the API you need; anything built from one goes only into `<out>/scratch/`.
 - **Chromium only through `launchChromium()`** (`scripts/motion/browser.mjs`) or a vendored seeded launcher; never an unseeded `chromium.launch()` or another browser tool: on Windows ten fresh profiles lock the user's account. The user's own Chrome through Claude in Chrome is fine.
@@ -35,8 +35,7 @@ It prints every chapter the step names (`{…}` topics filled from `--value`, al
 - **Done when**: the 開工狀態行 was sent and the build started in the same turn; a first version reached the user within the first hour; every applicable done-when holds; `ledger-check.py` exits 0; lane checks pass; under `--full`, `docs/scorecard.md` rows ≥ 8 or stalled and named under 未做到的 (≥ 3 rounds for film and component, no round cap); the completion report is written from the evidence.
 - **Evidence**: `docs/lookups.log`, `ledger-check.py` output, lane-check output, `docs/review_log.md`, `docs/scorecard.md`, captures.
 - **Output**: `<out>/` with pieces, sources, `docs/`, captures; Traditional Chinese messages.
-- **Automation**: ultracode=neutral, loop=assisted（when driven non-interactively — /loop, cron, Workflow — read `../_shared/loop-contract.md` first and apply its PAUSE semantics）
-  In the same non-interactive pass, read `references/loop-pauses.md` for this skill's own PAUSE classification.
+- **Automation**: ultracode=neutral, loop=assisted（whoever is there: pick what you would recommend, say so, and go on. Which steps wait for the user is in `../_shared/loop-contract.md` §2: read it before the first step that changes anything beyond this skill's own files, and before stopping for the user; §3 too, when /loop, cron or a Workflow drives the run）
 - **Telemetry**: on invocation, append one selection record per `../_shared/selection-telemetry.md`.
 
 ## Self-contained by design
@@ -62,7 +61,7 @@ Steps 0–2 and 4 run for every request; step 3 runs the form's lane and the app
 | watch it: a reel, demo, logo sting, kinetic type, explainer film, hand-drawn short, loop | **film** — `out/<slug>.mp4` and sibling formats |
 | play with it: scrub, drag, press, see how it works | **component** — one interactive figure per file, no page frame |
 
-The flags map onto these choices and follow `../_shared/auto-flags.md`: `--lane` is the form chosen here; unnamed, `--format` follows where a film will be watched — 16:9 on a wide screen (a slide, a site hero, a talk), 1:1 in a square feed, otherwise the pipeline's default 9:16 — and `--dark` turns on when the piece will sit on a dark surface (a dark deck, a dark site, a dark reference). Pick by the verb, the one the user will *use*. Delivery: **one piece**, **several pieces**, or **a page** when the request needs reading too (explain X, 說明頁, 教學): keep the chosen form (diagram, map, film or component), add `needs-page` on `When:`, and hand the checked pieces to $baransu:ui in the same turn. Form chooses the lane and its checks; delivery chooses whether to assemble a page. A map still runs `finalize` before hand-off. Non-interactive runs deliver the pieces and brief only (`references/loop-pauses.md`).
+The flags map onto these choices and follow `../_shared/auto-flags.md`: `--lane` is the form chosen here; unnamed, `--format` follows where a film will be watched — 16:9 on a wide screen (a slide, a site hero, a talk), 1:1 in a square feed, otherwise the pipeline's default 9:16 — and `--dark` turns on when the piece will sit on a dark surface (a dark deck, a dark site, a dark reference). Pick by the verb, the one the user will *use*. Delivery: **one piece**, **several pieces**, or **a page** when the request needs reading too (explain X, 說明頁, 教學): keep the chosen form (diagram, map, film or component), add `needs-page` on `When:`, and hand the checked pieces to $baransu:ui in the same turn. Form chooses the lane and its checks; delivery chooses whether to assemble a page. A map still runs `finalize` before hand-off.
 
 | Before | Do → Done |
 |---|---|
@@ -107,7 +106,7 @@ Run § Lane for the form; add § Mechanism figures for a mechanism and § Lane: 
 | Before | Do → Done |
 |---|---|
 | `lookup.py --step critique-loop --value form=<form> --value approach=<approach>` *(`--full`)* | rounds: machine checks, captures, shared + form + approach rows, the three worst fixed → `docs/scorecard.md`, `docs/review_log.md` |
-| `lookup.py --step assemble-page` *(needs-page)* | `docs/ui_brief.md`; read `../ui/SKILL.md` and follow $baransu:ui in the current session (interactive runs only; otherwise `references/loop-pauses.md`); `verify-page.mjs`, `perf-check.mjs` on its page → `<page-name>.html` |
+| `lookup.py --step assemble-page` *(needs-page)* | `docs/ui_brief.md`; read `../ui/SKILL.md` and follow $baransu:ui in the same turn; `verify-page.mjs`, `perf-check.mjs` on its page → `<page-name>.html` |
 | `lookup.py --step ledger-check` | `python3 "<skill>/scripts/ledger-check.py" "<out>"` → exit 0 |
 | `lookup.py --step deliver-report` | the completion report from the evidence |
 
@@ -235,7 +234,7 @@ Rules: `references/lanes/map.md`.
 
 | 🛑 Never | Instead |
 |---|---|
-| 🛑 Inventing data, names, UI or assets | the user's input; stop on a missing real asset |
+| 🛑 Inventing data, names, UI or assets | the user's input; a labelled slot for what nobody supplied |
 | 🛑 Asking to choose form, approach, size or a page; waiting after a status or progress line | decide, say it, build |
 | 🛑 A page frame or paragraphs built by $baransu:draw | checked pieces, then $baransu:ui |
 | 🛑 A step before its step command; a check or round cut to save time | `lookup.py --step`, then do |
@@ -253,11 +252,11 @@ Rules: `references/lanes/map.md`.
 查詢紀錄：docs/lookups.log（{N} 個步驟）；ledger-check.py → {result}
 評分：{each applicable row}（{N} 輪，docs/review_log.md）｜快速直出，未細修（預設；要完整流程請加 --full）
 未做到的：{rule not met, last score and why — a stalled row, a missing asset, an impossible environment — or 無}
-提問：本輪未向使用者提問｜停下來等使用者提供：{the real asset or fact}
+提問：本輪未向使用者提問｜等你補上：{the real asset or fact}，放到 {the file or line that takes it}
 下一步可以更好：{one line}
 ```
 
-Add per form: an import's fidelity ledger; a map's finalize summary; a film's siblings, poster, 「素材清單」, 「待人工確認」, 「重渲指令」 (the exact `render.mjs full …` line); a page's checks; 「此處採預設」 under a non-interactive driver.
+Add per form: an import's fidelity ledger; a map's finalize summary; a film's siblings, poster, 「素材清單」, 「待人工確認」, 「重渲指令」 (the exact `render.mjs full …` line); a page's checks; every 「此處採預設」.
 
 ## Not for
 

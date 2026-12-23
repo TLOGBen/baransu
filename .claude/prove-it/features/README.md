@@ -8,3 +8,4 @@ not by the model saying it complied.
 | Feature | File |
 |---|---|
 | Lint on Codex: gates around acts, the turn's end, the session's context, skills, subagents, compaction, files changed outside | [codex-lint.md](codex-lint.md) |
+| The list lint shows before a delete or a move: replayed against real bash and PowerShell, no host needed | [replays/delete-list](../replays/delete-list/check.toml) |

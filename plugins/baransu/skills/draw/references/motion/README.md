@@ -22,7 +22,7 @@ The order is the one an animation studio runs: setting and design → storyboard
 
 | Phase | Guide | What it settles | Gate |
 |---|---|---|---|
-| 1 Design (設計) | `1-design.md` | what the film is for, what must be real, the look and sound, numbers instead of adjectives, the route and formats | `docs/brief.md` + `docs/style_guide.md`; every real asset present or the film stops |
+| 1 Design (設計) | `1-design.md` | what the film is for, what must be real, the look and sound, numbers instead of adjectives, the route and formats | `docs/brief.md` + `docs/style_guide.md`; every real asset present, or its slot labelled |
 | 2 Draft (草稿) | `2-draft.md` | the direction funnel wide → 3 → 1 (art concept, theme, story idea, with style frames); every shot's 6 : 3 : 1 hierarchy and the colour script; the story with timed reads and events; the cinematography plan (shot size, angle, lens feel, moves and their durations, holds, screen direction); a transition for every seam; the pacing curve and timing sheet; draft key cards | the checklist passes; a keys-only animatic with temp sound reads as a story |
 | 3 Keys (關鍵幀／首尾幀) | `3-keys.md` | the first and last frames as a pair, then every key finalised on its key card (read, composition, framing, subject state, type, look, motion in / out, sound, formats, checks) and written as data | every key card complete; every key passes the critique card as a still |
 | 4 Shoot (攝影) | `4-shoot.md` | each interval designed, the in-betweens computed from the keys, the camera moving between approved framings, dailies | keys re-render settled; every gated score ≥ 8, with every round logged (no round cap) |
@@ -71,7 +71,7 @@ The order is the one an animation studio runs: setting and design → storyboard
 ## Rules that hold in every phase
 
 - Every frame is a pure function of `t`. No timers, no CSS transitions, no unseeded randomness, fonts awaited.
-- Facts about the subject are fixed: a real asset or fact the brief names and the user did not supply is the one reason to stop and ask. Choices about the picture are decided and written down, never asked.
+- Facts about the subject are fixed: a real asset or fact the brief names and nobody supplied gets a labelled slot, never an invention. Choices about the picture are decided and written down, never asked.
 - Full quality is the default: every phase, every gate, every review round; nothing is cut to save time unless the user asked for something quick.
 - One read at a time, one hero move per shot, one accent.
 - Stills before motion; motion before the full render; the encoded file before delivery.

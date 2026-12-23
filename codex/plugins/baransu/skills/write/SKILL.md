@@ -1,6 +1,6 @@
 ---
 name: write
-description: "Refines text, writes a piece from a prompt, or proofreads a document into an error-report page, in Chinese or English. Trigger On '$baransu:write', '潤稿', '寫一篇', '改寫這段', '校對', 'proofread'. Not for digesting sources into notes ($baransu:learn)."
+description: "When something has to be written for people to read, or a text is clumsy, has typos or sounds like AI, open this before you touch it, and get it right."
 compatibility: Designed for Claude Code; ported to Codex.
 metadata:
   version: 0.1.0-codex
@@ -15,10 +15,10 @@ metadata:
 ## Outcome Contract
 
 - **Outcome**: Per the language prefix (zh/en) or auto-detection, complete one rule-driven refine (Refine), generation (Generate), or document proofread (Proofread), with rule application traceable rule by rule (Refine/Generate) or finding by finding (Proofread).
-- **Done when**: Refine output contains Before/After plus per-rule 修正說明 (or Generate output carries a format/tone note), and no floor-rule violations remain (zh 5/7/8 禁對仗句/禁排比/禁名詞化; en 5/7 plus the en 8 em-dash ban); or Proofread has written `錯字修改.html` containing the six-column findings table and reported the file path plus a finding count.
+- **Done when**: Refine output contains Before/After plus per-rule 修正說明, or for a long text the applied fragments with their rules and the numbered rest (or Generate output carries a format/tone note), and no floor-rule violations remain (zh 5/7/8 禁對仗句/禁排比/禁名詞化; en 5/7 plus the en 8 em-dash ban); or Proofread has written `錯字修改.html` containing the six-column findings table and reported the file path plus a finding count.
 - **Evidence**: The structure of the output body — Refine's Before / After / 修正說明 three sections with rule tags (or the format/tone note attached to the Generate piece), each item cross-checkable against the embedded rule sets; for Proofread, every table row's 錯誤類型 maps to one of the three fixed labels (錯別字／用語不妥／語句不通順) and carries a 建議修正 plus 修改原因.
 - **Output**: The revised or generated piece output in the conversation, or — for Proofread — a self-contained `錯字修改.html` file carrying its own inline styling (it reads no design-system file from the project); operational notifications are Traditional Chinese, content language follows the prefix or detection result.
-- **Automation**: ultracode=neutral, loop=drivable（when driven non-interactively — /loop, cron, Workflow — read `../_shared/loop-contract.md` first and apply its PAUSE semantics）
+- **Automation**: ultracode=neutral, loop=drivable（whoever is there: pick what you would recommend, say so, and go on. Which steps wait for the user is in `../_shared/loop-contract.md` §2: read it before the first step that changes anything beyond this skill's own files, and before stopping for the user; §3 too, when /loop, cron or a Workflow drives the run）
 
 ## User-facing language
 
@@ -31,9 +31,8 @@ This exception is intentional. The skill's purpose is language-targeted copywrit
 
 ## Constraints
 
-- Single-pass only. No iterative refinement loop inside the skill. If the user wants a different result, they re-invoke. (The change-points selection reply in long-form Refine is part of the same pass — a pick step, not a refinement loop.)
-- Content output language follows the prefix (or auto-detection). Operational notifications are always Traditional Chinese.
-- Refine mode never silently applies rules to incompatible-language content. Report the mismatch; do not guess.
+- Single-pass only. No iterative refinement loop inside the skill. If the user wants a different result, they re-invoke. (Applying more of a long-form Refine's listed change points when the user names them is part of the same pass, not a refinement loop.)
+- Content output language follows the prefix (or auto-detection); in Refine and Proofread a text already in the other language keeps its own (Prefix–content mismatch, below). Operational notifications are always Traditional Chinese.
 - Generate mode vague-topic fallback is always short prose. Do not ask the user to clarify before outputting — produce something and let the user re-invoke with a more specific prompt if needed.
 - Proofread mode reports, never rewrites: it emits the findings table, not a corrected document. It never fabricates a page number — unknown page → 「—」. It never routes through $baransu:draw (a findings table is analysis output, not a visual); it renders the HTML directly with its own self-contained styling and reads no design-system file from the project. Precision over recall: an empty table is correct when the document is clean.
 
@@ -112,11 +111,11 @@ Rules interact with voice in two semantic classes:
 - **Must-not-override floor**: the anti-AI 味 floor, qualified per language — zh rules 5, 7, 8 (禁對仗句 / 禁排比 / 禁名詞化); en rules 5 and 7 (No binary opposition / No nominalization chains), plus en rule 8's em-dash ban, which is unconditional by its own text (en has no parallelism rule). Voice cue never overrides these — they continue to apply at every match regardless of voice.
 - **Voice-overridable rules**: rules explicitly marked as soft. Currently only zh rule 10 (the 「——」 soft rule) belongs to this class. When the active voice preset's source style legitimately uses the flagged construction (e.g., a preset whose author employs 「——」 as a rhythmic pause), the preset overrides the soft rule for those instances; without such a preset, the soft rule applies normally. A rule joins this class only by being explicitly labeled voice-overridable in its own text — unlabeled rules are never overridable.
 
-**Prefix–content mismatch (Refine and Proofread modes)**: if the user's prefix language does not match the actual language of the input text (e.g., `en` prefix with a Chinese-language body, or `zh` prefix with an English-only body), the selected rule set cannot be meaningfully applied. In this case respond:
+**Prefix–content mismatch (Refine and Proofread modes)**: when the prefix names one language and the text is in the other (e.g., `en` with a Chinese body), the text decides: its own language's rule set and scan lens apply, the result stays in that language, and the first line says so:
 
-> 「前綴語言與內容語言不一致，規則集無法套用。請重新呼叫並指定正確前綴，或移除前綴改用自動偵測。」
+> 「前綴寫的是 en，內容是中文，照中文的規則處理；要的是翻成英文，說一聲。」
 
-Do not apply the rule set to incompatible content. Proofread mode follows the same mismatch rule as Refine (its scan lens is language-specific). Generate mode is **not** affected by mismatch — the prefix determines the language of the generated piece, not the language of the request prompt itself.
+Generate mode is **not** affected by mismatch — the prefix determines the language of the generated piece, not the language of the request prompt itself.
 
 ---
 
@@ -165,10 +164,16 @@ Additionally, read context cues (salutation style, register of existing vocabula
 
 The floor rules (zh 5/7/8 禁對仗句/禁排比/禁名詞化; en 5/7 plus the en 8 em-dash ban) are exempt from suppression and apply to every match regardless of input length.
 
-**Long-form output: change-points list**: when the Refine output would be roughly 300 lines or longer, do not emit the whole-block Before/After rewrite. A whole rewrite at that size cannot be reviewed as a diff, and re-emitting the full text silently overwrites hand-tuned wording the rules never touched. Instead, emit a change-points list and let the user pick which changes to apply:
+**Long-form output: apply the floor, list the rest**: when the Refine output would be roughly 300 lines or longer, do not emit the whole-block Before/After rewrite. A whole rewrite at that size cannot be reviewed as a diff, and re-emitting the full text silently overwrites hand-tuned wording the rules never touched. Instead, apply the change points whose 理由 cites a floor rule, each fragment under its 位置 header so it can be spliced in, and list the others by number for the user to ask for:
 
 ```
-**變更點清單：**
+**已套用：**
+
+位置：[第 N 段／約第 X–Y 行]
+[修改後的段落]
+理由：[規則標記＋一句說明]
+
+**其他變更點（未套用）：**
 
 1. 位置：[第 N 段／約第 X–Y 行]
    原文：[原句逐字引用]
@@ -177,16 +182,14 @@ The floor rules (zh 5/7/8 禁對仗句/禁排比/禁名詞化; en 5/7 plus the e
 
 2. …
 
-請回覆要套用的編號（例：「1 3」），或「全部」。
+此處採預設：套用建議子集（floor 規則相關變更點）。要再套用其他項，回覆編號（例：「1 3」）或「全部」。
 ```
 
-Under a non-interactive driver (`/loop`, cron, Workflow), this selection is an Input PAUSE — see `references/loop-pauses.md` for the classified default.
+Untouched text is not re-emitted. Numbers the user sends later are applied the same way, ignoring any that are not on the list. When the request already says 「全部」 — `$baransu:learn` asks this way — or the user replies with it, emit the full revised text as a `**After:**` block followed by `**修正說明：**` (the standard Refine output shape, minus `**Before:**`, which is what $baransu:learn Stage 5 extracts from).
 
-A **valid selection** is one or more listed change-point numbers, or the exact string 「全部」; anything else (out-of-range-only, other non-numeric text, empty) is invalid. After a valid reply, apply only the chosen change points. **Applied-output format**: for 「全部」, emit the full revised text as a `**After:**` block followed by `**修正說明：**` (the standard Refine output shape, minus `**Before:**` — this is the shape downstream consumers such as $baransu:learn Stage 5 extract from); for a partial selection, emit each applied fragment under its 位置 header copied verbatim from the change-points list, so a consumer can splice deterministically, and do not re-emit untouched text. If the reply is invalid, re-display the numbered change-points list once with the operational notification 「選擇編號無效，請回覆清單內的編號（例：『1 3』）或『全部』」 and apply nothing until a valid selection is received; ignore out-of-range numbers within an otherwise-valid reply rather than aborting. If the second reply is also invalid, end the pass applying nothing and report 「未套用任何變更點；請重新呼叫」. This re-display is a within-same-pass clarification of the selection step, not a new iteration. This selection step is part of the same Refine pass, not an iterative refinement loop.
+**Boundary between the two long-form mechanisms**: the input thresholds above (≥ 5 paragraphs OR ≥ 800 characters zh / ≥ 500 words en) govern **per-rule suppression** — how many instances each rule may touch. The ~300-line threshold governs **output form** — whole-block Before/After versus applied fragments and a numbered list, measured on the would-be output. They are independent and can co-occur: a 6-paragraph, 80-line text gets per-rule suppression with the inline Before/After format; a 350-line text gets per-rule suppression and the long-form format.
 
-**Boundary between the two long-form mechanisms**: the input thresholds above (≥ 5 paragraphs OR ≥ 800 characters zh / ≥ 500 words en) govern **per-rule suppression** — how many instances each rule may touch. The ~300-line threshold governs **output form** — whole-block Before/After versus change-points list, measured on the would-be output. They are independent and can co-occur: a 6-paragraph, 80-line text gets per-rule suppression with the inline Before/After format; a 350-line text gets per-rule suppression and the change-points format.
-
-**Output format** (outputs below the ~300-line threshold; longer outputs use the change-points list above):
+**Output format** (outputs below the ~300-line threshold; longer outputs use the long form above):
 
 ```
 **Before:**

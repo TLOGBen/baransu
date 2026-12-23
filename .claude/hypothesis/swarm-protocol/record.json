@@ -1,20 +1,20 @@
 {
  "protocol": {
   "admitted": {
-   "head": "04974997011a143032d4b96ef7274f5969a0128e",
+   "head": "d81dcc73c797e87807692c3b9f2984657ce2e6ea",
    "identical": true,
    "runs": 3,
-   "seconds": 126,
-   "when": "2026-12-09T09:30:30+00:00"
+   "seconds": 139,
+   "when": "2026-12-22T08:19:58+00:00"
   },
   "synced": {
    "files": {
-    "plugins/baransu/skills/_shared/nest.md": "126b2c9bd625a7fdb8c761976cf96d70b52bc66bfc0f9e4b691628b1b4510900",
-    "plugins/baransu/skills/_shared/scripts/nest/nest.mjs": "af779f4b758a8aa185e3829d275c31e0c91b3efd4cddcff4af2acb1b3f32faf0",
-    "plugins/baransu/skills/swarm/SKILL.md": "84ff618813e84a58e71f2a9abd7e3eb431b2ec8b2af74c77a3f4adb38465a60d"
+    "plugins/baransu/skills/_shared/nest.md": "0a6e0fc8e5bb91d3c2afdcfde8f211ded44574ee438d9eecd1f1bca581cb675c",
+    "plugins/baransu/skills/_shared/scripts/nest/nest.mjs": "1f82aca1a633131580b3ccd7a76bf022f73305353e6316db2adcd6c5c58dd44e",
+    "plugins/baransu/skills/swarm/SKILL.md": "c1c5c0950857658b1717f10ae7ecf947ed3f5e2e021995d1926397c3c7d783e4"
    },
-   "head": "188eab58244e33665b9f13405cd2c220396a2d32",
-   "when": "2026-12-13T00:55:33+00:00"
+   "head": "d81dcc73c797e87807692c3b9f2984657ce2e6ea",
+   "when": "2026-12-23T05:11:44+00:00"
   }
  }
 }

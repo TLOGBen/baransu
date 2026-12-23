@@ -11,7 +11,7 @@ Every run writes its working artifacts under `.codex/evolve/<slug>/`, where `<sl
 | `exam/` | Present when the exam ran (`exam.md`): `template.md` and its hash, `versions/<round>/` read-only copies, the raw outputs per prompt and run, `round-<N>.md` exam sheets, `contaminated/` (reference only, never scored). Answer keys and `case-terms.txt` sit beside it and never leave the scorer and the panel. |
 | `results.tsv` | 9 score columns (`d1`…`d9`) plus `round` and `words` (body word count), one row per round. The score trajectory. Rows carry the round's **diagnostician** scores — the only absolute per-dimension scores produced each round (judges return deltas only); `report.md` labels the trajectory `source: diagnostician (non-blind)`. |
 | `convergence.svg` | Score-over-rounds curve. Effective-baseline line steps up only on keeps; restored rounds show as dips that do not lower the baseline. |
-| `held-out.md` | Held-out comparison: pre-evolution vs post-evolution score on the held-out prompt set, plus the **evidence-strength** label (see below). |
+| `held-out.md` | Present when the benchmark has a held-out set. Held-out comparison: pre-evolution vs post-evolution score on the held-out prompt set, plus the **evidence-strength** label (see below). |
 | `report.md` | Run summary: start/end score and word count, change-kind tally (replace / delete / add / refused), dimensions improved, convergence reason, **effectiveness_mode** (`real-exec` \| `offline-同源` \| `no-benchmark` — one value per run; Gate 3 decides once per run, so this is an enum, not a ratio) plus the Gate 3 reason, and per-axis evidence source. |
 | `card.html` | Result card. Copy drafted through `$baransu:write`, then rendered **only through the `$baransu:draw` page lane** — never hand-assembled, never reaching into `draw`'s `references/` internals; copy the `$baransu:draw` output HTML to `.codex/evolve/<slug>/card.html` (`$baransu:draw` emits HTML, not PNG). Omitted on zero-adoption runs via SKILL.md Stage 7's lighter exit (noted in `report.md`). See §Human-readable delivery. |
 | `snapshot/<round>.md` | File-level snapshots (see `safety-gates.md` Gate 2). |
@@ -32,7 +32,7 @@ The `test-prompts` set is split into **train** (drives mutation/scoring during t
 - **Baseline (not an independence layer)**: held-out is scored by fresh judges that did not serve in the train loop. Since judges are single-use, this is definitionally true of every run — it changes the prompts but not the ruler (same rubric, same judge type), so it defends only against *prompt* overfitting.
 - **Independence layers** (user-selectable, each changes the ruler): a **different rubric dimension weighting**, or **human ground-truth** sampling where the user fixes what "pass" means. Only a ruler change defends against *rubric* overfitting.
 
-The held-out **pass criteria** are confirmed by the user, not auto-generated, to avoid the same-model question-the-questions-and-score-them backdoor. (Non-interactive default per `loop-pauses.md`: benchmark-supplied criteria, baseline path, label capped at 題目泛化證據.)
+The held-out **pass criteria** come from the benchmark or from the user, never from evolve, to avoid the same-model question-the-questions-and-score-them backdoor. Until the user has set their own, the run uses the benchmark's on the baseline path, and the label is capped at 題目泛化證據.
 
 ### Evidence-strength field (required)
 
@@ -54,5 +54,5 @@ Never label a same-ruler held-out result as 硬證據.
 - each falsified direction: the clause, the rounds or runs it was tried in, the cost it added, the result it bought, and the checkpoint the run returned to
 - the `decisions.tsv` reconciliation result, with each mismatch
 - `results.tsv` score source label (`source: diagnostician (non-blind)`)
-- held-out evidence-strength (硬證據 / 題目泛化證據), and 未通過 held-out prominently when the converged version regressed on the held-out set (SKILL.md Stage 7 regression branch)
+- held-out evidence-strength (硬證據 / 題目泛化證據), or that there was no held-out set; and 未通過 held-out prominently when the converged version regressed on the held-out set (SKILL.md Stage 7 regression branch)
 - any untrusted real-exec runs flagged (with memory-rotation advisory)

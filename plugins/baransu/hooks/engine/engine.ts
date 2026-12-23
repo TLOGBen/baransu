@@ -4,6 +4,7 @@ import { commitLook, gitFacts, runMoment, worktreeCleanup, type Look } from './m
 import type { Engine, Lint, Ports } from './ports'
 import { runsAt } from './scope/evaluate'
 import type { Occurrence, RedoKind } from './scope/types'
+import { readActs } from './reading'
 import { commitDirs, deletedPaths, destructivePreview, gitWrites, isGitWrite, pushRefs, removedWorktrees, writesFiles, type PreviewLine } from './shell'
 import { cardOf, CORRECTION, hanShare, MOMENT, render, restateNote, skillCard, slipHead, summarize } from './text'
 import { settle, STOP_HOLDS, type AfterKey, type Settled, type TimingKey } from './timing'
@@ -636,8 +637,8 @@ async function submitAfterTake<H, R>(
     if (lang && lang.severity !== 'info') notes.push(...taken.slips.map(t => restateNote(lang, S().userLanguage, t)))
     const fix = find(config, 'correction-to-lint')
     if (fix && CORRECTION.test(e.typed)) {
-      await post(h, ports, memory, cardOf('你的訊息', [{ id: fix.id, severity: 'note', quiet: true, text: '這像是在糾正，修完後會評估能不能寫成 lint' }]))
-      if (fix.severity !== 'info') notes.push(`baransu lint（${fix.id}）：使用者在糾正你。先照他說的修好，再判斷這個錯能不能寫成檢查：能，就交給 /baransu:lint 新增（附上這次錯在哪、怎麼修、出錯的 commit）；不能，用一句話說明為什麼。${fix.message}`)
+      await post(h, ports, memory, cardOf('你的訊息', [{ id: fix.id, severity: 'note', quiet: true, text: '這像是在糾正，修完後會看下一個 agent 會不會再犯，會就把修法往前移' }]))
+      if (fix.severity !== 'info') notes.push(`baransu lint（${fix.id}）：使用者在糾正你。先照他說的修好，再問下一個 agent 從同樣的起點會不會再犯：會，就照 /baransu:left-shift 那一頁，改它一定會經過的最早那一點，結尾用一句話說改了什麼、在哪裡；只跟這次有關、或不值得改的，放過。${fix.message}`)
     }
     memory.save(h)
     const r = await proceed(notes)
@@ -812,10 +813,12 @@ async function callBefore<H>(
     if (e.kind === 'edit' && insideRepo) pre.push(...(await runMoment(look, S(), { key: 'pre:edit', file, text: e.text })))
 
     if (e.kind === 'shell') {
-      pre.push(...(await runMoment(look, S(), { key: 'pre:bash', command, deletes: deletedPaths(command, cwdNow, root), worktrees: removedWorktrees(command) })))
+      const reach = { runner: ports.runner, machine: ports.machine, h }
+      const acts = await readActs(reach, command, { path: cwdNow.replace(/\\/g, '/').replace(/(?<=[^:])\/$/, '') }, e.shell)
+      pre.push(...(await runMoment(look, S(), { key: 'pre:bash', command, deletes: deletedPaths(acts, root), worktrees: removedWorktrees(command) })))
       const dp = find(config, 'destructive-preview')
       if (dp) {
-        preview = await destructivePreview(ports.runner, h, root, command, cwdNow)
+        preview = await destructivePreview(reach, root, acts)
         if (preview.length) pre.push({ id: dp.id, severity: dp.severity === 'info' ? 'note' : dp.severity, ...(dp.severity === 'info' ? { quiet: true } : {}), text: `這個指令會動到\n${preview.map(t => `  ${t.text}`).join('\n')}${dp.message ? `\n${dp.message}` : ''}` })
       }
     }

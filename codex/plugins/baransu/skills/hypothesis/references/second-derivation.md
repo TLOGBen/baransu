@@ -21,7 +21,7 @@ You are attacking a claim, not solving the problem again. Someone else is workin
 Claim: {the claim with its quantifier}
 What good means: {the ideal from §1}
 Rules, each with its owner and location:
-{the plain rules confirmed in §2}
+{the plain rules written in §2}
 Readings still open: {the open questions, or "none"}
 Source — read only these: {paths}
 Tools here: {the interpreters, model checker and solvers §3 found, with their paths}

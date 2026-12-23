@@ -3,8 +3,8 @@
 - Empty Keyword Fail-Fast
 - Search Command
 - Output Format
-- Display to User
-- User Selection
+- Candidate Shape
+- Which One Is Read
 - No Results
 - PDF URL Available Path
 - DOI-Only Path
@@ -50,7 +50,7 @@ Fields `pdf_url` and `doi` may be `null`.
 
 ---
 
-## Display to User
+## Candidate Shape
 
 Normalize each paper entry to the shared candidate shape:
 
@@ -69,19 +69,11 @@ Normalize each paper entry to the shared candidate shape:
 }
 ```
 
-Then present candidates via AskUserQuestion per `references/acquisition/candidate-selection.md` — capacity, escape, multi-round, and termination semantics are defined there. This lane uses the spec as-is.
-
-`title` populates the AskUserQuestion `label`; `description` populates the option `description`; `url` is the value carried forward.
-
 ---
 
-## User Selection
+## Which One Is Read
 
-User selection happens via AskUserQuestion (single-pick semantics; selection terminates the round sequence). The selected paper proceeds through the Acquire → Convert → Organize pipeline (Organize runs in save mode only; peek mode ends at Peek finish); if the user picks the escape option (`「以上都不選」`), terminate with no material output.
-
-For `N = 10` candidates from `search-papers.py` (default), the round mapping in `references/acquisition/candidate-selection.md` truncates to the first 7 by `search-papers.py`'s native ranking and presents 3 rounds (2 + 2 + 3 result slots, plus escape per round and `「下一批」` on non-final rounds).
-
-Single-pick replaces the prior multi-select (`1 3 5`) workflow; multi-paper sessions are achieved by re-invoking `/read --topic "keyword"` after each paper finishes.
+Per `references/acquisition/candidate-selection.md`: the first by `search-papers.py`'s own ranking; the rest are listed. The picked paper goes through the Acquire → Convert → Organize pipeline (Organize runs in save mode only; peek mode ends at Peek finish).
 
 ---
 

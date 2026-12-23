@@ -414,7 +414,7 @@ Claude defaults to a recognisable vocabulary: delve, crucial, pivotal, intricate
 
 **8. Hollow tails, closers, and signposts — End on the fact**
 
-Claude defaults to three moves that add no information: a participle tail that comments on the sentence ("…, highlighting the team's commitment to quality"), a generic closer ("The future looks bright.", "Exciting times ahead."), and a signpost announcing that the next sentence matters ("Here's the thing:", "The key insight is", "It's worth noting that"). An adverb propping up a weak verb belongs here too: "significantly improves" hides the number. Cut the tail and the closer, state the point without the signpost, and give the number when the text or the user supplies one; otherwise ask for it rather than invent it.
+Claude defaults to three moves that add no information: a participle tail that comments on the sentence ("…, highlighting the team's commitment to quality"), a generic closer ("The future looks bright.", "Exciting times ahead."), and a signpost announcing that the next sentence matters ("Here's the thing:", "The key insight is", "It's worth noting that"). An adverb propping up a weak verb belongs here too: "significantly improves" hides the number. Cut the tail and the closer, state the point without the signpost, and give the number when the text or the user supplies one; otherwise name it as missing rather than invent it.
 
 | Before (default) | After (correction) |
 |---|---|

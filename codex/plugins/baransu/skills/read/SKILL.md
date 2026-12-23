@@ -1,6 +1,6 @@
 ---
 name: read
-description: "Reads a web page, file, or search result into the conversation as clean Markdown; keeps an offline copy under .claude/read/ only when asked to save or another skill will read it. Trigger On '$baransu:read', '抓網頁', '看一下這篇', '轉成 markdown', '存下來'. Not for digesting into notes ($baransu:learn)."
+description: "When there's a link, a web page, a PDF or another file to read or to keep, open this before you fetch it, and bring it in as clean text."
 compatibility: Designed for Claude Code; ported to Codex.
 metadata:
   version: 0.1.0-codex
@@ -16,8 +16,7 @@ This skill reads any content source into clean Markdown via Acquire → Convert.
 - **Done when**: Peek mode — the converted Markdown has been read into the conversation, the run's scratch directory is deleted, and no path under `.codex/read/` was created, modified, or deleted. Save mode — `.codex/read/material/{final-slug}/index.md` exists with full frontmatter, downloaded images sit in `material/{final-slug}/assets/`, and `.codex/read/index.md` carries a matching row.
 - **Evidence**: Peek mode — the 繁中 peek report (title, source, character count). Save mode — the 繁中 completion report listing the saved path, image success/failure counts, and the markitdown version used.
 - **Output**: Peek mode — nothing on disk. Save mode — `material/{final-slug}/index.md` (+ `assets/`), an updated `.codex/read/index.md` row, and the immutable original under `raw/{slug}/`.
-- **Automation**: ultracode=neutral, loop=drivable（when driven non-interactively — /loop, cron, Workflow — read `../_shared/loop-contract.md` first and apply its PAUSE semantics）
-  In the same non-interactive pass, read `references/loop-pauses.md` for this skill's own PAUSE classification.
+- **Automation**: ultracode=neutral, loop=drivable（whoever is there: pick what you would recommend, say so, and go on. Which steps wait for the user is in `../_shared/loop-contract.md` §2: read it before the first step that changes anything beyond this skill's own files, and before stopping for the user; §3 too, when /loop, cron or a Workflow drives the run）
 
 ## Mode — peek (default) or save
 
@@ -84,7 +83,7 @@ Chrome being unavailable is NOT an early exit for the run as a whole — only th
 
 ## Stage 1 — Input Detection & Acquire Routing
 
-**Forward-reference map** — the lanes below jump to two routing targets: URL routing → §9 (defined below in this stage); candidate presentation → `references/acquisition/candidate-selection.md` (read it before the first user-question round).
+**Forward-reference map** — the lanes below jump to two routing targets: URL routing → §9 (defined below in this stage); which search result is read → `references/acquisition/candidate-selection.md`.
 
 Parse the argument(s) passed to `$baransu:read`. `--use-proxy` and `--save` are modifier flags, not input modes: strip both from the argument list before routing; record `$USE_PROXY=true` when `--use-proxy` is present (default `false`) — `--save` was already consumed by the Mode section. An input with no mode flag that is neither a URL nor a path picks its mode per `../_shared/auto-flags.md`: papers asked for（論文、paper）→ `--topic`; a tool, library or repo → `--gh`; what people are saying about it → `--x`, or `--web` when Chrome is not connected, said in the announcement; anything else → `--web`. `--chrome` turns on when the user points at the page open in their browser（「我開著的這頁」「瀏覽器上這個」）, since it reads the active tab; `--clipboard` when the user points at what they copied（剪貼簿、我剛複製的）. Route as follows (check in order):
 
@@ -92,25 +91,25 @@ Parse the argument(s) passed to `$baransu:read`. `--use-proxy` and `--save` are 
 
 Read `references/acquisition/academic-search.md`.
 
-Display paper list and wait for user selection. After selection, continue with the selected paper's PDF URL or DOI URL as described in that reference. PDF/DOI handoff uses `references/acquisition/web-static.md` (PDF URL Routing / Proxy Cascade sections).
+Pick a paper per `references/acquisition/candidate-selection.md` and continue with its PDF URL or DOI URL as `academic-search.md` describes. PDF/DOI handoff uses `references/acquisition/web-static.md` (PDF URL Routing / Proxy Cascade sections).
 
 ### 2. `--web "keyword"`
 
 Read `references/acquisition/web-search.md`.
 
-Use the search the web tool to fetch candidate URLs, present them as numbered options (1-3 questions, 2-3 options each) and stop for the user's reply (per `references/acquisition/candidate-selection.md`), then route the selected URL through `$baransu:read`'s existing URL routing (§9).
+Search the web for candidate URLs, pick one per `references/acquisition/candidate-selection.md`, and route it through `$baransu:read`'s existing URL routing (§9).
 
 ### 3. `--gh "keyword"`
 
 Read `references/acquisition/gh-search.md`.
 
-Run `gh search repos` to fetch candidate repos, present them as numbered options (1-3 questions, 2-3 options each) and stop for the user's reply, then route the selected GitHub URL through web-static.md GitHub section.
+Run `gh search repos` to fetch candidate repos, pick one per `references/acquisition/candidate-selection.md`, and route its GitHub URL through web-static.md GitHub section.
 
 ### 4. `--x "keyword"`
 
 Probe Chrome now if not yet probed (lazy check, Stage 0 §4). If `$CHROME_AVAILABLE=false`: output 「Chrome 未連線，--x 模式無法使用」 and stop.
 
-Otherwise: Read `references/acquisition/x-search.md` and `references/acquisition/web-dynamic.md` (the lane follows web-dynamic's Chrome MCP Path Steps 1–4 for Chrome MCP navigation). The lane runs schema-level health check, extracts tweet URLs via regex, presents them as numbered options (1-3 questions, 2-3 options each) and stops for the user's reply, then routes the selected tweet URL through existing URL routing.
+Otherwise: Read `references/acquisition/x-search.md` and `references/acquisition/web-dynamic.md` (the lane follows web-dynamic's Chrome MCP Path Steps 1–4 for Chrome MCP navigation). The lane runs schema-level health check, extracts tweet URLs via regex, picks one per `references/acquisition/candidate-selection.md`, and routes it through existing URL routing.
 
 ### 5. `--chrome`
 
@@ -219,7 +218,7 @@ Stage 3 is save-only. In peek mode, after Stage 2:
 要存成離線檔請加 --save
 ```
 
-`{N}` is the converted Markdown's character count. The report never quotes the converted body.
+`{N}` is the converted Markdown's character count. The report never quotes the converted body. A keyword search then lists the results it did not read (`references/acquisition/candidate-selection.md`), here and after a save report alike.
 
 A conversion that failed in Stage 2 §2 skips §1, §2 and §4: after §3 it reports exactly `{slug}: markitdown 轉換失敗（未存檔）` and nothing else for that item. A glob of 10+ items reports once instead: `已讀取 {N} 筆（未存檔），失敗 {M} 筆；要存成離線檔請加 --save`.
 

@@ -1,148 +1,53 @@
-# loop-contract — skill behavior under non-interactive drivers
+# loop-contract — whose call it is, and what waits
 
-> **Self-declaration**: this is a baransu plugin-level convention, **not an
-> official standard**（本慣例非官方標準）. Official Claude Code documentation
-> does not cover headless / cron driving scenarios (checked 2026-06-10).
+> **Self-declaration**: this is a baransu plugin-level convention, **not an official standard**（本慣例非官方標準）.
 
 ## Contents
 
 - Scope
 - 1. Automation field vocabulary
 - 2. PAUSE semantics
-  - Interactive-capability detection primitive
 - 3. Three hard stops — responsibility boundary
-- 4. PAUSE classification registry
 
 ## Scope
 
-Applies whenever a baransu skill is driven by a non-interactive context:
-`/loop`, `/goal`-style external verifiers, cron, Workflow orchestration,
-being **hosted as a subagent** (the `AskUserQuestion` tool is simply absent
-from the runtime tool list, so there is no way to ask a human anything), or
-any automation harness. Human-present sessions follow platform defaults —
-including a nested session where the `AskUserQuestion` tool *is* present in
-the tool list; presence of that tool, not nesting depth, is what marks a run
-as interactive.
+Every run of a baransu skill, whoever is there: typed in a chat, driven by `/loop`, cron or a Workflow, or hosted as a subagent. Look first at which of two things the person is doing.
+
+- **They handed over the ship.** They have gone ashore and read the log when they have time. Lying still until they are back stops everything on board; a wrong stretch that can be sailed back costs that stretch. So the skill settles how to do it, says which way it took, and sails on, and only the steps §2 holds wait.
+- **They came to look at the sea together** — `$baransu:think`, `$baransu:teach-me`, settling a word in `$baransu:domain-modeling`. They stand on the lighthouse, see the ring its light reaches, and asked the skill up to see further. A skill that sails out alone, looks at everything and reports from the harbour leaves them with the old ring, however good its report. So what it sees, they see, and the next ring grows from what they say to it; where to go, and why, is theirs, and §2's defaults have nothing to say about it. When a driver runs it and nobody can answer, it shows the same view, reports the open question as `needs input`, and answers it for nobody.
 
 ---
 
 ## 1. Automation field vocabulary
 
-Every skill's Outcome Contract carries
-`- **Automation**: ultracode={value}, loop={value}`; per-skill assignments are
-pinned by `tests/skills/test-automation-annotation.sh`.
+Every skill's Outcome Contract carries `- **Automation**: ultracode={value}, loop={value}`. `scripts/verify-skills.py` checks that the field is there.
 
-`ultracode=` — how the skill's internal fan-out relates to a Workflow-capable
-(ultracode) session:
+`ultracode=` — how the skill's internal fan-out relates to a Workflow-capable (ultracode) session:
 
 - **overlap** — own multi-agent dispatch rides Workflow primitives (ships `references/orchestration-interface.md`).
 - **assist** — no adapter; specific stages may be accelerated by Workflow fan-out.
 - **neutral** — orthogonal; no special handling exists or is needed.
 
-`loop=` — whether a non-interactive driver may iterate the skill:
+`loop=` — what a driver gets from running the skill again and again:
 
-- **drivable** — safe to re-invoke under §2/§3 obligations.
-- **assisted** — drivable only with §4 defaults substituted and annotated.
-- **not-drivable** — the interactive dialogue IS the product.
-
-Across all grades, human-present and non-ultracode runs keep current-path
-semantics unchanged.
+- **drivable** — safe to re-invoke under §3's obligations.
+- **assisted** — the same, and some of its decisions are the person's: each run takes §2's defaults and says which.
+- **not-drivable** — it answers one person's question or serves one piece of work; a loop has nothing to repeat.
 
 ## 2. PAUSE semantics
 
-Two PAUSE classes (defined here, self-contained — the plugin ships with no
-external rule dependency):
+A PAUSE is a point where work the person handed over meets a decision that is theirs. The step where it comes up says what the run does there, and no list repeats it; this section says which decisions wait, and what a run does where the step says nothing. There are two classes.
 
-- **Input PAUSE** — a preference or confirmation checkpoint (typically an
-  AskUserQuestion). Platform modes or `--auto`-style flags may skip it by
-  taking the recommended default.
-- **Authorization PAUSE** — a hard stop requiring explicit human authorization
-  (acceptance gates, publishing actions, self-modifying write-backs). Not
-  satisfiable by a default substitution. The required authorization may be given
-  two ways: interactively at the stop, or as a **standing authorization**
-  recorded up-front in the driving context (the loop/cron prompt or an approved
-  plan that explicitly authorizes the action) — but only where the skill's own
-  `references/loop-pauses.md` marks that PAUSE as standing-authorizable, and only
-  with every safety precondition that table names applied.
+- **Input PAUSE** — a preference, a confirmation, which of two readings they meant. A wrong pick loses only the work that rested on it. Take the step's default, or, where it names none, the answer you would recommend, and start with the work that holds whichever way the answer goes. Say it where you take it and again in the closing report: 「此處採預設：{選了什麼}」, what else it could have been, and how to change it. A guess about what the person meant is called a guess, never reported as their words.
+- **Authorization PAUSE** — a step that cannot be undone, sends something out (a push, a message, a deploy), spends money, touches what is someone else's, loosens a check (whether making a wrong one exact is loosening is `$baransu:left-shift`'s to judge), or writes a permission or a preference into the person's own instruction files (a fact, or a way round a pit, goes in under `$baransu:left-shift`). No default satisfies it, and neither does `--auto`, a driver's flag, or having nobody to ask: "cannot ask" is not "may assume". Hold that one step, finish everything that does not rest on it, and report it as `needs input`: what the step does, your pick, and its risk. Only the person's own words that name the step authorize it — said in this conversation, or written up front into the driving context (the loop or cron prompt, an approved plan) as a **standing authorization**. The standing kind counts only where the skill's own step says it does, with every precondition named there met, and is recorded in the run's audit trail.
 
-Platforms map PAUSE *cost* to their own models (free UX stop on Claude Code
-vs billed request on Copilot / Claude.ai); that axis stays platform-owned.
-This contract adds an orthogonal axis — the *driving context*. When a
-non-interactive driver is detected, the skill behaves as follows regardless
-of platform:
-
-- **Input PAUSE** — take the recommended default and continue. This trigger
-  fires in two shapes that are treated identically: (a) the `AskUserQuestion`
-  tool is present but unanswerable (no human to answer, or a platform mode /
-  `--auto`-style flag skips it), and (b) the `AskUserQuestion`
-  tool is absent from the tool list entirely (the skill is hosted as a
-  subagent). An
-  absent tool is exactly as non-interactive as an unanswered one — both take
-  the recommended default. The final report must annotate every substituted
-  decision as 「此處採預設：{假設}」. A skill's `references/loop-pauses.md`
-  table may bind a specific Input row to a stop-and-report default — report
-  `no progress: {reason}` and end the run — when no recommended default can
-  exist for that point (the answer requires information only a human holds);
-  the per-skill table is the authority for that point's non-interactive
-  behavior.
-- **Authorization PAUSE** — if the driving context carries a **standing
-  authorization** for this action (per the skill's `references/loop-pauses.md`),
-  proceed under that authorization, applying every safety precondition the table
-  names (e.g. structure gate, blind-judge bar, file-level snapshot, audit log),
-  and record the standing-authorized decision in the run's audit trail.
-  Otherwise it is an unconditional hard stop: report `needs input` to the driver;
-  never substitute a default. Tool absence does not weaken this: a missing
-  `AskUserQuestion` tool (subagent hosting) never downgrades an Authorization
-  PAUSE to a default substitution. It remains a hard stop reported to the
-  upper layer, satisfiable only by a standing authorization where the skill's
-  `references/loop-pauses.md` permits it. "Cannot ask" is not "may assume" —
-  only Input PAUSE takes a default under tool absence; Authorization PAUSE
-  does not.
-
-**Override precedence (explicit)**:
-
-> Driving context overrides the platform default. An Authorization PAUSE is never satisfied by a default substitution — only by explicit human authorization, given interactively at the stop or as a standing authorization recorded in the driving context where the skill's loop-pauses table permits it.
-
-An Authorization PAUSE is never satisfied by `--auto`, driver flags, or platform
-mode alone — those are default substitutions, not authorization. A standing
-authorization is explicit human authorization given up-front (not a default), so
-it is the one sanctioned way a non-interactive run may proceed past such a PAUSE.
-
-### Interactive-capability detection primitive
-
-The detection primitive is a **tool-list inspection**: at the start of a run
-the skill inspects its own available tool list and checks whether
-`AskUserQuestion` is present. Present means the interaction axis is live and
-platform defaults govern PAUSE cost; absent means every Input PAUSE takes its
-recommended default (annotated) and every Authorization PAUSE hard-stops per
-the rules above.
-
-The tool-list check covers the hosted-as-subagent case (tool hard-absent).
-It does not — and cannot — detect `/loop`, cron, or Workflow driving, where
-the tool is present: those are **declared by the driving context itself** (the
-loop/cron prompt, Workflow script, or a system reminder stating non-interactive
-drive), not detected. The two signals are independent, and either one alone
-marks the run non-interactive.
-
-This detection must be a direct tool-list check, **not** an attempt-and-catch.
-Tool absence means the tool does not exist in this runtime — there is no call
-to attempt and no error to catch, so invoking a missing tool "to see if it
-fails" is forbidden and would simply be a no-op or an undefined reference, not
-a signal. Inspect the tool list directly.
-
-The detection gates the **interaction axis only** (Input and Authorization
-PAUSE). It does **not** gate worker fan-out: subagent dispatch relies on the
-Task/Agent tool, which is always present, so fan-out stays unconditionally
-allowed whether or not `AskUserQuestion` is in the tool list. A skill hosted
-as a subagent still fans out its own worker layer exactly as it would when
-driven interactively — only its PAUSE handling degrades, never its dispatch.
+The person's word comes before the default: someone who asks to be asked first is asked first. An answer that arrives later replaces the pick, and only what rested on it is redone. Reaching the end of what was asked is not a PAUSE. Neither class limits a skill's own fan-out to subagents.
 
 ---
 
 ## 3. Three hard stops — responsibility boundary
 
-Loop control belongs to the driver; reentrancy and reporting belong to the
-skill. Three driver-owned hard stops, explicitly:
+Loop control belongs to the driver; reentrancy and reporting belong to the skill. Three driver-owned hard stops, explicitly:
 
 | # | Hard stop | Owner | Mechanism |
 |---|-----------|-------|-----------|
@@ -150,50 +55,9 @@ skill. Three driver-owned hard stops, explicitly:
 | 2 | No-progress detection | Driver | Workflow script compares consecutive outputs |
 | 3 | Budget cap | Driver (harness) | harness budget mechanism |
 
-Skill-side obligations (all mandatory):
+What a skill owes a driver (all mandatory):
 
-1. **Re-entrant** — re-invocation must resume or redo safely; repetition never
-   corrupts state.
-2. **State on disk** — persist working artifacts under `.codex/<skill>/` so
-   the driver and the next invocation can observe progress.
-3. **Explicit no-progress reporting** — when the skill detects it cannot
-   advance, report `no progress: {reason}` instead of silently retrying.
-4. **Machine-checkable outcome signal** — every loop-driven run's final
-   message must end with the single line
-   `LOOP_OUTCOME: ok | blocked | no progress: {reason}`.
-   Drivers grep this line for go/no-go instead of trusting the process exit
-   code (a mid-run kill can still return rc=0 — documented false green,
-   2026-06-29). `blocked` covers §2 `needs input` hard stops; `no progress`
-   carries the same reason as obligation 3 — one literal, space form, in both
-   the in-report phrase and this terminal token. No line means the run did
-   not complete.
-
----
-
-## 4. PAUSE classification registry
-
-Each loop-classified skill owns its PAUSE classification table in its own
-`references/loop-pauses.md`, enumerated from that skill's live SKILL.md and
-re-verified when that SKILL.md changes. A skill absent from this registry has
-no PAUSE checkpoints beyond the shared semantics — its `loop=` value in the
-Outcome Contract still applies.
-
-| Skill | PAUSE classification |
-|---|---|
-| $baransu:review | `../review/references/loop-pauses.md` |
-| $baransu:hunt | `../hunt/references/loop-pauses.md` |
-| $baransu:learn | `../learn/references/loop-pauses.md` |
-| $baransu:wrap | `../wrap/references/loop-pauses.md` |
-| $baransu:evolve | `../evolve/references/loop-pauses.md` |
-| $baransu:think | `../think/references/loop-pauses.md` |
-| $baransu:write | `../write/references/loop-pauses.md` |
-| $baransu:read | `../read/references/loop-pauses.md` |
-| $baransu:draw | `../draw/references/loop-pauses.md` |
-| $baransu:health | `../health/references/loop-pauses.md` |
-| $baransu:codex-skill-transfer | `../codex-skill-transfer/references/loop-pauses.md` |
-| $baransu:why | `../why/references/loop-pauses.md` |
-| $baransu:how | `../how/references/loop-pauses.md` |
-| $baransu:draft | `../draft/references/loop-pauses.md` |
-| $baransu:prove-it | `../prove-it/references/loop-pauses.md` |
-| $baransu:hypothesis | `../hypothesis/references/loop-pauses.md` |
-| $baransu:swarm | `../swarm/references/loop-pauses.md` |
+1. **Re-entrant** — re-invocation must resume or redo safely; repetition never corrupts state.
+2. **State on disk** — persist working artifacts under `.codex/<skill>/` so the driver and the next invocation can observe progress.
+3. **Explicit no-progress reporting** — when the skill detects it cannot advance, report `no progress: {reason}` instead of silently retrying.
+4. **Machine-checkable outcome signal** — every loop-driven run's final message must end with the single line `LOOP_OUTCOME: ok | blocked | no progress: {reason}`. Drivers grep this line for go/no-go instead of trusting the process exit code (a mid-run kill can still return rc=0 — documented false green, 2026-06-29). `blocked` means a step is held as §2's `needs input`; `no progress` carries the same reason as obligation 3 — one literal, space form, in both the in-report phrase and this terminal token. No line means the run did not complete.

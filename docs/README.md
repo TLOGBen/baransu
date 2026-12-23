@@ -18,7 +18,7 @@ baransu 是一個簡單的練習：把「該輕的任務走輕量路徑、該重
 
 ## Skill 參考
 
-25 個 skill 分成五個家族。每頁列出每個 skill 的用途、觸發語、參數、產出位置與不適用的情況。
+26 個 skill 分成五個家族。每頁列出每個 skill 的用途、可以怎麼說、參數、產出位置與不適用的情況。
 
 參數（flag）是捷徑，不是唯一的入口：每個 flag 旁邊都寫了「什麼情況會自動開」，沒打 flag 時 skill 會自己判斷，開的那一刻說一次「自動開啟 --x：理由」。你打了就一定開，你說不要就一定不開。會把資料送出這台機器的 flag（`/read` 的 `--use-proxy`）只在它的安全條件內自動開，而且送出前先說：只限這次自己從公開搜尋找到的網址，你貼的網址不會自動送。規則寫在 `plugins/baransu/skills/_shared/auto-flags.md`。
 
@@ -44,6 +44,7 @@ baransu 是一個簡單的練習：把「該輕的任務走輕量路徑、該重
 | | [`/swarm`](skills/ops.md#swarm) | 很多蜜蜂、一隻蜂后：工作記在一個 SQLite 巢裡，Claude、Codex、Gemini 的蜜蜂無頭啟動，有空位就派，驗收由巢自己跑 |
 | | [`/health`](skills/ops.md#health) | 體檢專案的 agent 配置與 AI 可維護性 |
 | | [`/lint`](skills/ops.md#lint) | 抓到一次的錯寫成檢查，mod 在改檔、commit、收尾時自動跑 |
+| | [`/left-shift`](skills/ops.md#left-shift) | 解完問題，找出該改哪一步，讓下一個 agent 第一次就做對 |
 | | [`/evolve`](skills/ops.md#evolve) | 用減法棘輪一輪輪磨好一份 SKILL.md |
 | | [`/codex-skill-transfer`](skills/ops.md#codex-skill-transfer) | Claude／Codex 雙版本的對照與對齊檢查 |
 

@@ -68,15 +68,15 @@ node <this folder>/scripts/statechart/statechart.ts FILE.lean THEOREM [--view VI
 
 The comparison reads what the two charts draw: states, starts, arrows and their conditions, and the marks. It does not replay one model's bug on the other; the table says, per rule, whether each side holds or breaks it.
 
-## From an agreed chart to a spec
+## From a chart to a spec
 
-When the behaviour is not built yet — a `/draft` sketch, a flow still being designed — agree the chart with the person first, then let the program write the model:
+When the behaviour is not built yet — a `/draft` sketch, a flow still being designed — show the person the chart first and go on with it as drawn; the program writes the model from it, and writes it again when they correct the chart:
 
 `node <this folder>/scripts/statechart-tools/chart-to-spec.mjs CHART.mmd --module NAME [--rules RULES.txt] [--dir DIR] --out NEW_DIR`
 
 - The chart is a Mermaid `stateDiagram-v2` with ASCII state ids and the person's words as labels (`s1: 購物車`, or `state "購物車" as cart`). It is flat, or one top group split by `--` into named regions; each region becomes one variable. Each step label is one action, and it moves every region whose current state has a step with that label. Write a step's condition on other regions at its label's end in brackets, in the words the program draws (`同步完成 [when 線上]`). The chart holds no `%%` lines; the program refuses one.
 - The rules file holds the rules and the conditions, one per line. A rule is `never NAME: A & B -- the person's sentence`, A and B being states of different regions; NAME is an ASCII identifier. A condition is `when FROM --> TO: ID, ID` (or `when FROM --> TO: not ID, ID`), naming the one step it guards. A state with no step out is an intended end and gets a `Done` step; a stop anywhere else is reported as a deadlock — a design bug.
-- The first run writes `NAMERules.tla` (the rules, in a module of their own), `NAME.tla` (the model, which extends it), `NAME.cfg` and `NAME.view.mjs` — ASCII identifiers in the spec, the person's words only in the view, each rule's sentence in its `rules` — checks them, and compares the chart the spec draws with the agreed chart: a fresh skeleton prints `same`. A broken rule there is a bug in the agreed design; take it to the people who agreed the chart.
+- The first run writes `NAMERules.tla` (the rules, in a module of their own), `NAME.tla` (the model, which extends it), `NAME.cfg` and `NAME.view.mjs` — ASCII identifiers in the spec, the person's words only in the view, each rule's sentence in its `rules` — checks them, and compares the chart the spec draws with the agreed chart: a fresh skeleton prints `same`. A broken rule there is a bug in the agreed design; show it to the people who agreed the chart, with the fix you recommend.
 - Later, add the real code's guards and variables to `NAME.tla`, and run the same command with a new `--out`: an existing `NAME.tla` is kept, and every place the code departs from the chart is printed — a state the spec never reaches, a step only one side has, a condition that differs. For each, ask whether the code or the chart is wrong.
 - Exit 0 is no broken rule and no difference, 1 a broken rule or a difference, 2 a run that did not finish.
 

@@ -3,6 +3,7 @@ EXTENDS SwarmRules
 
 CONSTANT LateTasks
 CONSTANT Variant
+CONSTANT Lingers
 V(name) == Variant = name
 
 VARIABLES
@@ -13,12 +14,15 @@ VARIABLES
     jobUsed,
     compacted
 
-vars == <<board, attempt, awaiting, owner, report, jobsAt, wstate, asked, waitFor, who,
+vars == <<board, attempt, awaiting, owner, report, jobsAt, wstate, asked, waitFor, who, bees,
           answered, resumed, blocks, envFixed, jobUsed, compacted>>
 
 Free(w) == /\ wstate[w] \in {"idle", "ended"}
            /\ \A u \in Tasks : owner[u] = w => board[u] # "running"
            /\ V("seatHeld") => \A u \in Tasks : owner[u] = w => board[u] # "blocked"
+Born(t) == bees' = [bees EXCEPT ![t] = [alive |-> @.alive + 1, listed |-> @.listed + 1]]
+Gone(t) == bees' = [bees EXCEPT ![t] = [alive |-> @.alive - 1, listed |-> @.listed - 1]]
+NoneListed(t) == V("noLeavingCheck") \/ \A u \in Tasks : Touch(t, u) => bees[u].listed = 0
 PathsFree(t) == V("noPathCheck") \/ \A u \in Tasks : Held(u) => PathsOf[t] \cap PathsOf[u] = {}
 
 Init ==
@@ -33,6 +37,7 @@ Init ==
     /\ asked = [t \in Tasks |-> FALSE]
     /\ waitFor = [t \in Tasks |-> None]
     /\ who = "none"
+    /\ bees = [t \in Tasks |-> [alive |-> 0, listed |-> 0]]
     /\ answered = [t \in Tasks |-> FALSE]
     /\ resumed = [t \in Tasks |-> {}]
     /\ blocks = [t \in Tasks |-> 0]
@@ -46,6 +51,8 @@ FailAttempt(t) ==
     /\ awaiting' = [awaiting EXCEPT ![t] = "none"]
 
 ResumeWorker(t) ==
+    /\ NoneListed(t)
+    /\ Born(t)
     /\ wstate' = [wstate EXCEPT ![owner[t]] = "working"]
     /\ report' = [report EXCEPT ![t] = "none"]
 
@@ -54,7 +61,7 @@ AddTask(t) ==
     /\ board' = [board EXCEPT ![t] = IF Deps[t] = {} THEN "ready" ELSE "waiting"]
     /\ who' = "lead"
     /\ UNCHANGED <<waitFor, attempt, awaiting, owner, report, jobsAt, wstate, asked,
-                   answered, resumed, blocks, envFixed, jobUsed, compacted>>
+                   answered, resumed, blocks, envFixed, jobUsed, compacted, bees>>
 
 Promote(t) ==
     /\ board[t] = "waiting"
@@ -62,7 +69,7 @@ Promote(t) ==
     /\ board' = [board EXCEPT ![t] = "ready"]
     /\ who' = "lead"
     /\ UNCHANGED <<waitFor, attempt, awaiting, owner, report, jobsAt, wstate, asked,
-                   answered, resumed, blocks, envFixed, jobUsed, compacted>>
+                   answered, resumed, blocks, envFixed, jobUsed, compacted, bees>>
 
 Cascade(t) ==
     /\ ~V("noCascade")
@@ -71,7 +78,7 @@ Cascade(t) ==
     /\ board' = [board EXCEPT ![t] = "gap"]
     /\ who' = "lead"
     /\ UNCHANGED <<waitFor, attempt, awaiting, owner, report, jobsAt, wstate, asked,
-                   answered, resumed, blocks, envFixed, jobUsed, compacted>>
+                   answered, resumed, blocks, envFixed, jobUsed, compacted, bees>>
 
 Start(t, w) ==
     /\ board[t] = "ready"
@@ -79,6 +86,8 @@ Start(t, w) ==
     /\ Free(w)
     /\ V("waves") => \A x \in Workers : Free(x)
     /\ PathsFree(t)
+    /\ NoneListed(t)
+    /\ Born(t)
     /\ board' = [board EXCEPT ![t] = "running"]
     /\ attempt' = [attempt EXCEPT ![t] = @ + 1]
     /\ owner' = [owner EXCEPT ![t] = w]
@@ -101,7 +110,7 @@ MarkPathWait(t) ==
     /\ waitFor' = [waitFor EXCEPT ![t] = Holder(t)]
     /\ who' = "lead"
     /\ UNCHANGED <<board, attempt, awaiting, owner, report, jobsAt, wstate, asked,
-                   answered, resumed, blocks, envFixed, jobUsed, compacted>>
+                   answered, resumed, blocks, envFixed, jobUsed, compacted, bees>>
 
 Take(t) ==
     /\ board[t] = "running"
@@ -110,25 +119,25 @@ Take(t) ==
     /\ who' = "lead"
     /\ CASE report[t] \in {"ev", "noev"} ->
               /\ board' = [board EXCEPT ![t] = "reported"]
-              /\ UNCHANGED <<waitFor, attempt, awaiting, owner, report, wstate, resumed, blocks, envFixed>>
+              /\ UNCHANGED <<waitFor, attempt, awaiting, owner, report, wstate, resumed, blocks, envFixed, bees>>
          [] report[t] \in {"blockedLead", "blockedUser"} /\ (blocks[t] = 0 \/ V("unboundedBlocks")) ->
               /\ board' = [board EXCEPT ![t] = "blocked"]
               /\ awaiting' = [awaiting EXCEPT ![t] =
                                 IF report[t] = "blockedUser" /\ ~V("wrongAwait") THEN "user" ELSE "lead"]
               /\ blocks' = [blocks EXCEPT ![t] = 1]
               /\ owner' = IF V("seatHeld") THEN owner ELSE [owner EXCEPT ![t] = None]
-              /\ UNCHANGED <<waitFor, attempt, report, wstate, resumed, envFixed>>
+              /\ UNCHANGED <<waitFor, attempt, report, wstate, resumed, envFixed, bees>>
          [] report[t] \in {"blockedLead", "blockedUser"} /\ blocks[t] > 0 /\ ~V("unboundedBlocks") ->
               /\ FailAttempt(t)
-              /\ UNCHANGED <<waitFor, attempt, report, wstate, resumed, blocks, envFixed>>
+              /\ UNCHANGED <<waitFor, attempt, report, wstate, resumed, blocks, envFixed, bees>>
          [] report[t] = "envFail" /\ ~envFixed[t] ->
               /\ board' = [board EXCEPT ![t] = "blocked"]
               /\ awaiting' = [awaiting EXCEPT ![t] = "lead"]
               /\ owner' = [owner EXCEPT ![t] = None]
-              /\ UNCHANGED <<waitFor, attempt, report, wstate, resumed, blocks, envFixed>>
+              /\ UNCHANGED <<waitFor, attempt, report, wstate, resumed, blocks, envFixed, bees>>
          [] report[t] = "envFail" /\ envFixed[t] ->
               /\ FailAttempt(t)
-              /\ UNCHANGED <<waitFor, attempt, report, wstate, resumed, blocks, envFixed>>
+              /\ UNCHANGED <<waitFor, attempt, report, wstate, resumed, blocks, envFixed, bees>>
          [] report[t] = "partial" ->
               /\ resumed' = [resumed EXCEPT ![t] = @ \cup {"carry"}]
               /\ ResumeWorker(t)
@@ -139,7 +148,7 @@ Take(t) ==
               /\ UNCHANGED <<waitFor, board, attempt, awaiting, owner, blocks, envFixed>>
          [] report[t] = "none" /\ "recall" \in resumed[t] ->
               /\ FailAttempt(t)
-              /\ UNCHANGED <<waitFor, attempt, report, wstate, resumed, blocks, envFixed>>
+              /\ UNCHANGED <<waitFor, attempt, report, wstate, resumed, blocks, envFixed, bees>>
     /\ UNCHANGED <<waitFor, jobsAt, asked, answered, jobUsed, compacted>>
 
 Verify(t) ==
@@ -149,7 +158,7 @@ Verify(t) ==
     /\ owner' = [owner EXCEPT ![t] = None]
     /\ who' = "lead"
     /\ UNCHANGED <<waitFor, attempt, awaiting, report, jobsAt, wstate, asked,
-                   answered, resumed, blocks, envFixed, jobUsed, compacted>>
+                   answered, resumed, blocks, envFixed, jobUsed, compacted, bees>>
 
 Retry(t) ==
     /\ board[t] = "reported"
@@ -157,10 +166,12 @@ Retry(t) ==
     /\ FailAttempt(t)
     /\ who' = "lead"
     /\ UNCHANGED <<waitFor, attempt, report, jobsAt, wstate, asked,
-                   answered, resumed, blocks, envFixed, jobUsed, compacted>>
+                   answered, resumed, blocks, envFixed, jobUsed, compacted, bees>>
 
 ResumeOn(t, w) ==
     /\ Free(w)
+    /\ NoneListed(t)
+    /\ Born(t)
     /\ owner' = [owner EXCEPT ![t] = w]
     /\ wstate' = [wstate EXCEPT ![w] = "working"]
     /\ jobUsed' = [jobUsed EXCEPT ![w] = FALSE]
@@ -184,7 +195,7 @@ Ask(t) ==
     /\ asked' = [asked EXCEPT ![t] = TRUE]
     /\ who' = "lead"
     /\ UNCHANGED <<waitFor, board, attempt, awaiting, owner, report, jobsAt, wstate,
-                   answered, resumed, blocks, envFixed, jobUsed, compacted>>
+                   answered, resumed, blocks, envFixed, jobUsed, compacted, bees>>
 
 ResumeAfterUser(t, w) ==
     /\ board[t] = "blocked"
@@ -206,7 +217,7 @@ Compact ==
                  THEN [t \in Tasks |-> IF board[t] = "running" THEN "none" ELSE report[t]]
                  ELSE report
     /\ UNCHANGED <<waitFor, board, attempt, awaiting, owner, jobsAt, wstate, asked,
-                   answered, resumed, blocks, envFixed, jobUsed>>
+                   answered, resumed, blocks, envFixed, jobUsed, bees>>
 
 TaskOf(w) == CHOOSE t \in Tasks : owner[t] = w /\ board[t] = "running"
 Busy(w) == \E t \in Tasks : owner[t] = w /\ board[t] = "running"
@@ -218,14 +229,14 @@ StartJob(w) ==
     /\ jobUsed' = [jobUsed EXCEPT ![w] = TRUE]
     /\ who' = "worker"
     /\ UNCHANGED <<waitFor, board, attempt, awaiting, owner, report, jobsAt, asked,
-                   answered, resumed, blocks, envFixed, compacted>>
+                   answered, resumed, blocks, envFixed, compacted, bees>>
 
 JobDone(w) ==
     /\ wstate[w] = "jobs"
     /\ wstate' = [wstate EXCEPT ![w] = "working"]
     /\ who' = "worker"
     /\ UNCHANGED <<waitFor, board, attempt, awaiting, owner, report, jobsAt, asked,
-                   answered, resumed, blocks, envFixed, jobUsed, compacted>>
+                   answered, resumed, blocks, envFixed, jobUsed, compacted, bees>>
 
 Report(w, r) ==
     /\ wstate[w] = "working" \/ (V("reportDuringJob") /\ wstate[w] = "jobs")
@@ -233,7 +244,8 @@ Report(w, r) ==
     /\ r = "partial" => ("carry" \notin resumed[TaskOf(w)] \/ V("unboundedCarry"))
     /\ report' = [report EXCEPT ![TaskOf(w)] = r]
     /\ jobsAt' = [jobsAt EXCEPT ![TaskOf(w)] = (wstate[w] = "jobs")]
-    /\ wstate' = [wstate EXCEPT ![w] = "ended"]
+    /\ wstate' = [wstate EXCEPT ![w] = IF Lingers THEN "leaving" ELSE "ended"]
+    /\ IF Lingers THEN UNCHANGED bees ELSE Gone(TaskOf(w))
     /\ who' = "worker"
     /\ board' = IF V("workerWrites") /\ r \in {"ev", "noev"}
                 THEN [board EXCEPT ![TaskOf(w)] = "reported"] ELSE board
@@ -244,7 +256,55 @@ Vanish(w) ==
     /\ wstate[w] \in {"working", "jobs"}
     /\ Busy(w)
     /\ wstate' = [wstate EXCEPT ![w] = "ended"]
+    /\ Gone(TaskOf(w))
     /\ who' = "host"
+    /\ UNCHANGED <<waitFor, board, attempt, awaiting, owner, report, jobsAt, asked,
+                   answered, resumed, blocks, envFixed, jobUsed, compacted>>
+
+Attached(t) == /\ board[t] = "running"
+               /\ owner[t] # None
+               /\ wstate[owner[t]] \in {"working", "jobs", "leaving"}
+
+Leave(t) ==
+    /\ \/ /\ Attached(t)
+          /\ wstate[owner[t]] = "leaving"
+          /\ wstate' = [wstate EXCEPT ![owner[t]] = "ended"]
+       \/ /\ ~Attached(t)
+          /\ bees[t].alive > 0
+          /\ UNCHANGED wstate
+    /\ Gone(t)
+    /\ who' = "host"
+    /\ UNCHANGED <<waitFor, board, attempt, awaiting, owner, report, jobsAt, asked,
+                   answered, resumed, blocks, envFixed, jobUsed, compacted>>
+
+AcceptLeaving(t) ==
+    /\ Attached(t)
+    /\ wstate[owner[t]] = "leaving"
+    /\ report[t] = "ev"
+    /\ board' = [board EXCEPT ![t] = "verified"]
+    /\ wstate' = [wstate EXCEPT ![owner[t]] = "ended"]
+    /\ owner' = [owner EXCEPT ![t] = None]
+    /\ who' = "lead"
+    /\ UNCHANGED <<waitFor, attempt, awaiting, report, jobsAt, asked,
+                   answered, resumed, blocks, envFixed, jobUsed, compacted, bees>>
+
+FailNow(t) ==
+    /\ Attached(t)
+    /\ FailAttempt(t)
+    /\ wstate' = [wstate EXCEPT ![owner[t]] = "ended"]
+    /\ bees' = [bees EXCEPT ![t] = [alive |-> IF V("failLeavesBee") THEN @.alive ELSE @.alive - 1,
+                                    listed |-> @.listed - 1]]
+    /\ who' = "lead"
+    /\ UNCHANGED <<waitFor, attempt, report, jobsAt, asked,
+                   answered, resumed, blocks, envFixed, jobUsed, compacted>>
+
+Misjudge(w) ==
+    /\ V("falseEnd")
+    /\ wstate[w] \in {"working", "jobs"}
+    /\ Busy(w)
+    /\ wstate' = [wstate EXCEPT ![w] = "ended"]
+    /\ bees' = [bees EXCEPT ![TaskOf(w)].listed = @ - 1]
+    /\ who' = "lead"
     /\ UNCHANGED <<waitFor, board, attempt, awaiting, owner, report, jobsAt, asked,
                    answered, resumed, blocks, envFixed, jobUsed, compacted>>
 
@@ -254,7 +314,7 @@ Answer(t) ==
     /\ answered' = [answered EXCEPT ![t] = TRUE]
     /\ who' = "user"
     /\ UNCHANGED <<waitFor, board, attempt, awaiting, owner, report, jobsAt, wstate, asked,
-                   resumed, blocks, envFixed, jobUsed, compacted>>
+                   resumed, blocks, envFixed, jobUsed, compacted, bees>>
 
 Reports == {"ev", "noev", "partial", "blockedLead", "blockedUser", "envFail"}
 
@@ -263,8 +323,10 @@ LeadStep(t) == \/ AddTask(t) \/ Promote(t) \/ Cascade(t) \/ Take(t) \/ Verify(t)
                \/ \E w \in Workers : AnswerLead(t, w) \/ ResumeAfterUser(t, w)
                \/ \E w \in Workers : Start(t, w)
 WorkerStep(w) == \/ StartJob(w) \/ JobDone(w) \/ Vanish(w) \/ \E r \in Reports : Report(w, r)
+QueenMay(t) == AcceptLeaving(t) \/ FailNow(t)
 
-SysNext == (\E t \in Tasks : LeadStep(t)) \/ (\E w \in Workers : WorkerStep(w))
+SysNext == \/ \E t \in Tasks : LeadStep(t) \/ Leave(t)
+           \/ \E w \in Workers : WorkerStep(w) \/ Misjudge(w)
 
 Done == Finished /\ UNCHANGED vars
 
@@ -273,11 +335,11 @@ QueenWait ==
     /\ ~(\E t \in Tasks : ENABLED LeadStep(t))
     /\ who' = "wait"
     /\ UNCHANGED <<board, attempt, awaiting, owner, report, jobsAt, wstate, asked, waitFor,
-                   answered, resumed, blocks, envFixed, jobUsed, compacted>>
+                   answered, resumed, blocks, envFixed, jobUsed, compacted, bees>>
 
-Next == SysNext \/ Compact \/ (\E t \in Tasks : Answer(t)) \/ QueenWait \/ Done
+Next == SysNext \/ Compact \/ (\E t \in Tasks : Answer(t) \/ QueenMay(t)) \/ QueenWait \/ Done
 
-Fair == /\ \A t \in Tasks : WF_vars(LeadStep(t))
+Fair == /\ \A t \in Tasks : WF_vars(LeadStep(t)) /\ WF_vars(Leave(t))
         /\ \A w \in Workers : WF_vars(WorkerStep(w))
 
 Spec       == Init /\ [][Next]_vars /\ Fair

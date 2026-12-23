@@ -36,6 +36,11 @@ Ready: `codex exec … 'ok'` prints `hook: SessionStart Completed`.
 - `make parity-check` passes (the installed `lint.mjs` is this version's).
 - `cmp $P/mkt/plugins/lintpilot/hooks/lint.mjs ~/.codex/plugins/cache/lintpilotmkt/lintpilot/local/hooks/lint.mjs`.
 - No other test plugin installed: `ls ~/.codex/plugins/cache | grep -i lint` shows only `lintpilotmkt`.
+- Whether the person's own Codex runs lint is a separate question, which no drive below answers:
+  `python .claude/lint/scripts/codex-hooks.py` prints nothing when Codex knows every hook the installed
+  `hooks.json` registers, has each switched on and approved, and ran SessionStart and UserPromptSubmit without an
+  error; else what is wrong. It starts Codex, which may update the plugin as any start does, in a conversation that
+  reaches no model.
 
 ## Drive
 
@@ -43,7 +48,8 @@ One session per scenario, in the scratch project:
 
 `codex exec --dangerously-bypass-hook-trust -s workspace-write -C "$(cygpath -w $P/proj)" '<prompt>'`
 
-- `--dangerously-bypass-hook-trust` skips Codex's hook review for this run only (it writes nothing to config).
+- `--dangerously-bypass-hook-trust` skips Codex's hook review for this run only (it writes nothing to config). A drive
+  that passes with it says nothing about a normal run, where every update of the plugin ends the person's approval.
 - Resume a session: `codex exec … resume <session-id> '<prompt>'`; the id is in the first lines of the output and in
   the newest `~/.codex/sessions/YYYY/MM/DD/*.jsonl`.
 - Force a compaction: add `-c model_auto_compact_token_limit=12000` to a resumed session.

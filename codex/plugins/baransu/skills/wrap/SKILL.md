@@ -1,6 +1,6 @@
 ---
 name: wrap
-description: "Wraps up a session: archives baransu working directories, commits under the repo's own identity and message style, pushes, merges one-way into named targets (`$baransu:wrap uat main`), and removes the worktree. Trigger On '$baransu:wrap', '收工', '上傳收尾', '結束這輪'."
+description: "When this round is done and it's time to stop or send it off, use this to put the files away, commit, push, merge and clean up."
 compatibility: Designed for Claude Code; ported to Codex.
 metadata:
   version: 0.1.0-codex
@@ -10,7 +10,7 @@ metadata:
 
 All user-visible output is in **Traditional Chinese (繁體中文)**.
 
-No user confirmation required. The steps below run automatically.
+The steps below run without asking. What is pushed cannot be taken back, so a conflict or an identity this page stops on is held, never guessed, and reported as `needs input`.
 
 ---
 
@@ -20,8 +20,7 @@ No user confirmation required. The steps below run automatically.
 - **Done when**: Archivable items are moved into the main working tree's ignored `.codex/archived/`, no archive path is tracked, `git status --porcelain` is empty after the commit, and the work is on origin (the current branch pushed and, for each named target, the branch merged into it and that target pushed); when run inside a worktree whose work is confirmed on origin, the worktree is removed and its branch deleted.
 - **Evidence**: The archive ignore/untracked checks, the session end output reporting the archived item count, the commit identity, the commit message (or 「跳過」), the upstream integration line (「拉入 N 個 commit」, 「無需整合」, or 「新分支，略過」), the push target and each target merge result, and the worktree cleanup status.
 - **Output**: Local-only archived directories under the main working tree's `.codex/archived/`, a pushed git commit when non-archive changes exist, and the 繁中 session end report.
-- **Automation**: ultracode=neutral, loop=assisted（when driven non-interactively — /loop, cron, Workflow — read `../_shared/loop-contract.md` first and apply its PAUSE semantics）
-  In the same non-interactive pass, read `references/loop-pauses.md` for this skill's own PAUSE classification.
+- **Automation**: ultracode=neutral, loop=assisted（whoever is there: pick what you would recommend, say so, and go on. Which steps wait for the user is in `../_shared/loop-contract.md` §2: read it before the first step that changes anything beyond this skill's own files, and before stopping for the user; §3 too, when /loop, cron or a Workflow drives the run）
 
 ## Invariants
 
@@ -54,7 +53,7 @@ Check three inputs: whether the workspace dirs hold archivable items, whether th
 
 ```bash
 ARCHIVE_DIRS="tmp think draft hunt-report evolve review write swarm prove-it/records"
-ARCHIVE_ITEMS=$(python3 -c "import sys, pathlib; print(next((str(p) for d in sys.argv[1].split() if pathlib.Path('.codex', d).is_dir() for p in pathlib.Path('.codex', d).iterdir()), ''))" "$ARCHIVE_DIRS")
+ARCHIVE_ITEMS=$(python3 -c "import sys, pathlib; dirs = [pathlib.Path('.claude' if d == 'swarm' else '.codex', d) for d in sys.argv[1].split()]; print(next((str(p) for d in dirs if d.is_dir() for p in d.iterdir()), ''))" "$ARCHIVE_DIRS")
 GIT_DIRTY=$(git status --porcelain 2>/dev/null | head -1)
 UNLANDED=$(git rev-list HEAD --not --remotes 2>/dev/null | head -1)
 ```
@@ -73,7 +72,7 @@ Any output there makes `UNLANDED` non-empty: HEAD is not yet in that target, so 
 Decision:
 
 - If `ARCHIVE_ITEMS` is empty AND `GIT_DIRTY` is empty AND `UNLANDED` is empty → output 「沒有可歸檔的工作檔案，git 也乾淨，也沒有待落地的 commit，結束。」 and stop. Do not proceed.
-- Otherwise → continue (Step 2 / Step 3 each have their own empty-input fallback; Step 4 lands work unconditionally so unpushed commits from earlier sessions still go out).
+- Otherwise → continue (Step 2 / Step 3 each have their own empty-input fallback; Step 4 also lands commits an earlier session left unpushed).
 
 ---
 
@@ -107,9 +106,9 @@ Before moving any item, enforce the local-only boundary:
 
 **Never archived**: the `read`, `learn`, `draw`, `design`, `hypothesis`, `lint` and `verify` dirs, the prove-it recipe, feature map and replays (`prove-it/recipe.md`, `prove-it/features/`, `prove-it/replays/`), and a legacy 8.15.0 `prove-it/formal/` are kept products and stay in place. The hypothesis areas, the prove-it recipe, features and replays, and `.claude/verify/run.py` are tracked in the project's git, so Step 3 commits a change to them like any other change; `.claude/verify/results/` holds this machine's stamps and is never committed (`../_shared/regression.md`). Claude Code infrastructure (`worktrees/`, `projects/`, `jobs/`, `plugins/`, `settings*.json`, …) is never touched — the allowlist is explicit precisely so infra is never swept up.
 
-Close each nest before it is moved: for every `.codex/swarm/{slug}/nest.db` and `.codex/review/{slug}/nest.db`, run `node ../_shared/scripts/nest/nest.mjs close <that folder>` (the path is beside this skill). It stops any bee still running, which would otherwise hold the file and keep working after the session ends, and leaves the nest as the one file. If it fails, say so in the session end output and leave that nest where it is.
+Close each nest before it is moved, unless its `show` still lists something waiting on the user: for every `.claude/swarm/{slug}/nest.db` and `.codex/review/{slug}/nest.db`, run `node ../_shared/scripts/nest/nest.mjs close <that folder>` (the path is beside this skill). It stops any bee still running, which would otherwise hold the file and keep working after the session ends, and leaves the nest as the one file. A nest that waits on the user, or that `close` fails on, stays where it is and is named in the session end output.
 
-For each dir in the allowlist, for each item directly inside the source directory `.codex/{dir}` of the tree $baransu:wrap runs in:
+For each dir in the allowlist, for each item directly inside its source directory in the tree $baransu:wrap runs in — `.codex/{dir}`, except `swarm`, which is `.claude/swarm`, where a bee of any harness can write its nest:
 - Destination: `$ARCHIVE_ROOT/{item_name}`
 - If destination already exists: rename it to `$ARCHIVE_ROOT/{item_name}-{unix_timestamp}` first
 - Move item to destination
@@ -226,12 +225,14 @@ If commit fails for another reason → output 「Commit 失敗：{error}」 and 
 
 ## Step 4 — Push, then land on each target
 
+The user calling $baransu:wrap is the authorization for every push below. A run they did not call themselves — a driver's, another skill's — pushes only when the loop prompt or an approved plan names the push; otherwise it commits, holds the push, and reports `needs input`.
+
 ```bash
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
 MAIN_REPO=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 ```
 
-### Mode A — push the current branch (always runs)
+### Mode A — push the current branch (with or without targets)
 
 ```bash
 git push origin "$BRANCH" || git push -u origin "$BRANCH"

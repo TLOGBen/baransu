@@ -17,7 +17,7 @@ def parse_frontmatter(text: str) -> dict:
             fm[key.strip()] = val
     return fm
 
-DEFAULT_DIRS = [".claude/hunt-report", ".claude/archived"]
+DEFAULT_DIRS = [".codex/hunt-report", ".codex/archived"]
 
 def load_cases(report_dirs: list[Path]) -> list[tuple[Path, dict]]:
     cases = []
@@ -59,7 +59,7 @@ def print_catalog(cases: list[tuple[Path, dict]]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Search the hunt-report catalog")
-    parser.add_argument("--dir",     default=None, help="search only this directory (default: .claude/hunt-report/ + .claude/archived/)")
+    parser.add_argument("--dir",     default=None, help="search only this directory (default: .codex/hunt-report/ + .codex/archived/)")
     parser.add_argument("--status",  help="filter by status (scoping|confirmed|fixed|handoff; legacy: investigating|root_caused|closed)")
     parser.add_argument("--keyword", help="search keyword across target and root_cause (case-insensitive)")
     parser.add_argument("--id",      help="exact hunt_id lookup")

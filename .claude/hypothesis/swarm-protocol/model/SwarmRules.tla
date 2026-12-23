@@ -13,7 +13,8 @@ VARIABLES
     wstate,
     asked,
     waitFor,
-    who
+    who,
+    bees
 
 States   == {"absent", "waiting", "ready", "running", "blocked", "reported", "verified", "gap"}
 Terminal(t) == board[t] \in {"verified", "gap"}
@@ -32,6 +33,9 @@ UserChain(t, depth) ==
        /\ waitFor[t] # None
        /\ UserChain(waitFor[t], depth - 1)
 AwaitsUser(t) == UserChain(t, Cardinality(Tasks))
+
+Touch(t, u) == t = u \/ PathsOf[t] \cap PathsOf[u] # {}
+NoneAlive(t) == \A u \in Tasks : Touch(t, u) => bees[u].alive = 0
 
 R1 == \A t \in Tasks : board[t] = "verified" => report[t] = "ev"
 
@@ -73,9 +77,14 @@ SeatFree(w) == /\ wstate[w] \in {"idle", "ended"}
 Startable(t) == /\ board[t] = "ready"
                 /\ attempt[t] < MaxAttempt
                 /\ \A u \in Tasks : Held(u) => PathsOf[t] \cap PathsOf[u] = {}
+                /\ NoneAlive(t)
 R12 == [][who' = "wait" => ~(\E w \in Workers, t \in Tasks : SeatFree(w) /\ Startable(t))]_<<who>>
 
 R11 == \A t \in Tasks : attempt[t] <= MaxAttempt
+
+R13 == /\ \A t \in Tasks : bees[t].alive <= 1
+       /\ \A t, u \in Tasks :
+            (t # u /\ Touch(t, u)) => ~(bees[t].alive > 0 /\ bees[u].alive > 0)
 
 TypeOK ==
     /\ board \in [Tasks -> States]
@@ -84,7 +93,8 @@ TypeOK ==
     /\ owner \in [Tasks -> Workers \cup {None}]
     /\ report \in [Tasks -> {"none", "ev", "noev", "partial", "blockedLead", "blockedUser", "envFail"}]
     /\ jobsAt \in [Tasks -> BOOLEAN]
-    /\ wstate \in [Workers -> {"idle", "working", "jobs", "ended"}]
+    /\ wstate \in [Workers -> {"idle", "working", "jobs", "leaving", "ended"}]
+    /\ bees \in [Tasks -> [alive : 0..2, listed : 0..2]]
     /\ asked \in [Tasks -> BOOLEAN]
     /\ waitFor \in [Tasks -> Tasks \cup {None}]
     /\ who \in {"lead", "worker", "user", "host", "wait", "none"}

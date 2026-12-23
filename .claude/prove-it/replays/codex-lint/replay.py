@@ -73,7 +73,7 @@ def journey(spec, hooks, node, git):
             (proj / name).write_text(text, "utf-8")
         sets = proj / ".claude" / "lint" / "sets" / "local"
         sets.mkdir(parents=True)
-        shutil.copyfile(FIXTURE, sets / "checks.toml")
+        (sets / "checks.toml").write_text(FIXTURE.read_text("utf-8") + spec.get("checks", ""), "utf-8")
         (proj / ".claude" / "lint" / "config.toml").write_text('[[extends]]\nset = "sets/local/checks.toml"\n', "utf-8")
         subprocess.run([git, "init", "-q"], cwd=proj, check=True)
         home.mkdir()

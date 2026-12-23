@@ -84,6 +84,13 @@ export const nodeRunner: Runner<Hook> = {
       return { kind: 'unreadable' }
     }
   },
+  async list(_h, path) {
+    try {
+      return readdirSync(path, { withFileTypes: true }).map(e => ({ name: e.name, dir: e.isDirectory() }))
+    } catch {
+      return null
+    }
+  },
   async read(_h, path) {
     try {
       return existsSync(path) ? readFileSync(path, 'utf8') : null

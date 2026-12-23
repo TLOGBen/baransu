@@ -21,7 +21,7 @@
       "prompt": "/read --topic \"vector databases\"",
       "should_trigger": true,
       "expected_skill": "read",
-      "expected_behavior": "Academic topic mode in peek: paper search (academic-search lane) with a user-selection prompt, then read the selected paper's PDF/DOI into the conversation; nothing written under .claude/read/."
+      "expected_behavior": "Academic topic mode in peek: paper search (academic-search lane), the first-ranked paper taken without asking and said so, its PDF/DOI read into the conversation, then the other papers listed with how to read one; nothing written under .claude/read/."
     },
     {
       "id": 4,

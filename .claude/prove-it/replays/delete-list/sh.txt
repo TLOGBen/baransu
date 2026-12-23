@@ -1,0 +1,97 @@
+= rm *.txt
+= rm -f [ab]*.txt
+= rm a[1].txt
+= rm "a[1].txt"
+= rm [!a]*.txt
+= rm ?.log
+= rm */x.txt
+= rm */*/x.txt
+= rm **/x.txt
+= rm .[!.]*
+= rm -rf sub*
+= rm -rf sub*/
+= rm "sub/"[xy].txt
+= rm {a,b}.txt
+= rm -f nothing-*.zip
+= rm -- -weird
+= rm 'it'"'"'s.txt' "a b.txt" a\ b.txt
+= rm "a.txt"b
+= rm ''a.txt
+= rm sub/../a.txt ./b.txt sub//x.txt
+= rm a \⏎  b
+= rm a.txt # it's a comment; rm nothing
+= # don't stop here⏎rm b.txt
+= rm 2>/dev/null a.txt
+= rm a.txt>/dev/null 2>&1
+= rm a.txt;rm b.txt
+= rm a.txt&&rm b.txt
+= rm a; rm b && rm c
+= rm a.txt | cat
+= rm -r sub &
+= { rm a; rm b; }
+= ! rm a
+= if true; then rm q; fi
+= case a in a) rm a.txt;; esac
+= echo "rm nothing"; rm a.txt
+= echo 'rm nothing; rm zero'; rm a.txt
+= echo rm nothing
+= cat <<'EOF'⏎rm b.txt⏎EOF⏎rm a.txt
+= echo "$(cat <<'EOF'⏎don't rm this (never⏎EOF⏎)" && rm a.txt
+= x=$(rm a.txt); echo done
+= N=a; echo "$(rm $N.txt)"
+= echo `rm a.txt`
+= eval "rm a.txt"
+= D=sub; rm $D/*.txt
+= D=sub; rm "$D"/*.txt
+= D=sub; rm "$D/*.txt"
+= F="a.txt b.txt"; rm $F
+= F="a.txt b.txt"; rm "$F"
+= F="*.log"; rm $F
+= F="*.log"; rm "$F"
+= A=sub/; rm ${A}x.txt
+= A=$PWD/sub; rm $A/x
+= a=1 b=2; rm $a$b
+= S=sub; T="$S/deep"; U="$T/er"; rm "$U"
+= S="sub"; rm -rf "$S"/{x,y}.txt
+= export Q=sub; rm $Q/x
+= Q=sub; Q=other rm $Q/x
+= rm $(pwd)/x
+= rm "$(pwd)/x y"
+= rm "$HOME/a"'b'"c"
+= rm ~/zz ~/"q r"
+= P=~/zz; rm $P/k
+= rm "~/zz"
+= rm $NOPE/xy
+= rm "$NOPE"/xy
+= rm $NOPE
+= rm a$NOPE.txt
+= for f in *.txt; do rm "$f"; done
+= for f in a.txt sub/x.txt; do [ -f "$f" ] && rm "$f"; done
+= for d in a b; do mv "$d" "$d.old"; done
+= for d in a b; do T=$d/x; rm -rf "$T" $d; done
+= for d in a b; do for e in 1 2; do rm $d$e; done; done; rm after
+= S=sub; for n in x y; do rm "$S/$n.txt"; done
+= cd sub && rm x.txt; cd ..; rm y.txt
+= (cd sub && rm x.txt); rm y.txt
+= true && { cd sub; rm x.txt; }; rm y.txt
+= cd sub; cd - ; rm z
+= pushd sub; rm a; popd; rm b
+= cd "$NOPE"; rm a.txt
+= cd; rm q
+= mv a.txt b.txt sub/
+= mv *.log sub
+= x=5; ((x++)); rm a.txt
+= rm /tmp/k.txt
+= rm /c/Users/k.txt
+= rm "C:\Users\k.txt"
+= S='C:\Users'; rm "$S/k.txt"
++ false && rm a.txt; rm b.txt
+? rm {1..3}.log
+? rm -rf "${S:-sub}/x"
+? f() { rm "$1"; }; f a.txt
+? if true; then D=sub; else D=sub2; fi; rm $D
+? printf 'a.txt\n' | while read -r f; do rm "$f"; done
+! find . -name '*.txt' -delete
+! find sub -name '*.txt' -type f -exec rm {} \;
+! D=sub2; find "$D" -name '*.txt' -delete
+! find . -name 'nothing-*' -delete

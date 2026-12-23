@@ -1,6 +1,6 @@
 ---
 name: codex-skill-transfer
-description: "Ports or audits the Codex copy of a Claude Code skill, plugin or marketplace against both platforms' current official docs and the Codex source, reporting every gap with its source; edits only when asked. Trigger On '轉成 codex 版', '給 codex 用', '檢查 codex 版', 'port to codex'. Not for porting Codex to Claude."
+description: "When a skill or plugin made for Claude Code has to work on Codex too, open this before you answer or touch anything, and check it against how Codex really does things."
 license: Apache-2.0
 compatibility: Needs network access to the official Claude Code and OpenAI docs and to raw.githubusercontent.com for the Codex source.
 metadata:
@@ -18,8 +18,7 @@ Platform facts come from the vendors' current sources, read during this run. Thi
 - **Done when**: every component kind present in the source has been looked up at its source for this run's versions, each finding names file + rule + source + fix, the repo's parity check (if any) has been run, and (edit mode) the Codex copy re-checks clean.
 - **Evidence**: the recorded versions (`claude --version`, the Codex release tag), the URL or `path@tag` behind each rule, and the parity-check output.
 - **Output**: The 繁中 parity report (Step 5), plus the edited Codex copy when the user asked for edits.
-- **Automation**: ultracode=assist, loop=assisted（when driven non-interactively — /loop, cron, Workflow — read `../_shared/loop-contract.md` first and apply its PAUSE semantics）
-  In the same non-interactive pass, read `references/loop-pauses.md` for this skill's own PAUSE classification.
+- **Automation**: ultracode=assist, loop=assisted（whoever is there: pick what you would recommend, say so, and go on. Which steps wait for the user is in `../_shared/loop-contract.md` §2: read it before the first step that changes anything beyond this skill's own files, and before stopping for the user; §3 too, when /loop, cron or a Workflow drives the run）
 
 ## Modes
 
@@ -33,7 +32,7 @@ Each copy is authoritative for its own platform. Never regenerate a hand-maintai
 
 ## Step 1 — List the component kinds the source actually has
 
-Read the Claude source and list only what is present: SKILL.md frontmatter keys; body tokens (tool names such as `AskUserQuestion` or `Agent`/`Task`, `$ARGUMENTS` and other placeholders, bang-injection, `${CLAUDE_*}` variables, `/plugin:skill` mentions, `.claude/` paths); folders (`scripts/`, `references/`, `assets/`, `evals/`, any other the body uses); dispatched agents (`agents/*.md`); hooks — a `hooks/hooks.json` holding `{"modules": [...]}` is a **mod**, not lifecycle hooks; MCP; `userConfig`; monitors; LSP; output styles; manifest and marketplace fields. Only these kinds get looked up.
+Read the Claude source and list only what is present: SKILL.md frontmatter keys; body tokens (tool names such as `AskUserQuestion` or `Agent`/`Task`, `$ARGUMENTS` and other placeholders, bang-injection, `${CLAUDE_*}` variables, `/plugin:skill` mentions, `.claude/` paths); folders (`scripts/`, `references/`, `assets/`, `evals/`, any other the body uses); dispatched agents (`agents/*.md`); hooks — a `hooks/hooks.json` holding `{"modules": [...]}` is a **mod**, not lifecycle hooks; MCP; `userConfig`; monitors; LSP; output styles; manifest and marketplace fields. Only these kinds get looked up. A source that is no skill, plugin, skills batch or marketplace is audited as the nearest of them, and the report opens with the shape you took and what did not fit.
 
 ## Step 2 — Look each kind up at its source
 
@@ -51,11 +50,13 @@ Record the versions first: `claude --version`, and the latest Codex release tag 
 | Config | — | `https://learn.chatgpt.com/docs/config-file/config-reference.md` | — |
 | Import, as a comparison point | — | `https://learn.chatgpt.com/docs/import.md` | — |
 
-Raw source: `https://raw.githubusercontent.com/openai/codex/<tag>/<path>`. A moved page is found again through `https://code.claude.com/docs/llms.txt` or `https://learn.chatgpt.com/docs/llms.txt`. When the Codex docs say nothing about a key, token, parameter default, or folder, read the source file before concluding anything — "the docs don't mention it" is not "Codex supports it", and parameter defaults (for example how much parent history a spawned agent inherits) live only in the source.
+Raw source: `https://raw.githubusercontent.com/openai/codex/<tag>/<path>`. A moved page is found again through `https://code.claude.com/docs/llms.txt` or `https://learn.chatgpt.com/docs/llms.txt`. When the Codex docs say nothing about a key, token, parameter default, or folder, read the source file before concluding anything — "the docs don't mention it" is not "Codex supports it", and parameter defaults (for example how much parent history a spawned agent inherits) live only in the source. A page that cannot be fetched leaves its items under 待查 with the URL that failed; the gap is never filled from memory.
 
 ## Step 3 — Read the repo's own mirror conventions
 
 Repo conventions — namespace prefix, output-directory names, where shared files and agent definitions live, Codex-only files, version fields, whether files must pair one-to-one — come from the repo (`AGENTS.md`, `docs/development.md`, or the existing pairs), not from this skill. Follow them; do not restructure a copy the repo pairs file by file (no copying shared files into a skill, no moving agent definitions). If the repo writes none down, infer them from an existing pair and say so in the report.
+
+What the repo leaves open and its author owns — where bundled agents live, the manifest format, the marketplace layout, leaving out a Claude-only component, the Codex path of a `context: fork` skill — goes under 待查 in an audit, with the options, their sources and the one you would pick. A port takes that one, and the report names it with what it was picked over.
 
 ## Step 4 — Port (only when asked)
 

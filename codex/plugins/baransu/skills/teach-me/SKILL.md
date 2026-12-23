@@ -1,6 +1,6 @@
 ---
 name: teach-me
-description: "Teaches a body of work until the person actually understands it — code, a change, a subsystem, or a $baransu:learn note — drawing on $baransu:how and $baransu:why or the note, one plain step at a time, in conversation. Trigger On '$baransu:teach-me', '教我', '讓我真的懂', '解釋給我聽', 'teach me', 'help me understand'. Not for restating your last message ($baransu:huh) or writing a study note ($baransu:learn)."
+description: "When someone doesn't understand something and wants to really get it, open this before you start explaining, and take them through it one small step at a time."
 compatibility: Designed for Claude Code; ported to Codex.
 metadata:
   version: 0.1.0-codex

@@ -1,0 +1,69 @@
+= Remove-Item a.txt, b.txt
+= Remove-Item a.txt,b.txt -Force
+= Remove-Item 'a.txt','b.txt'
+= Remove-Item -Path @('a.txt','b.txt') -Force
+= Remove-Item -Recurse -Force sub
+= Remove-Item -ErrorAction Stop a.txt
+= Remove-Item sub/x.txt -ea 0
+= Remove-Item a.txt -Confirm:$false
+= Remove-Item -Path "a.txt" `⏎  -Force
+= rm a.txt -r -fo
+= del a.txt
+= ri a.txt
+= Remove-Item *.TXT
+= Remove-Item A.TXT
+= Remove-Item .*
+= Remove-Item * -Recurse
+= Remove-Item sub\*
+= Remove-Item .\sub\*.txt
+= Remove-Item */x.txt
+= Remove-Item sub\..\a.txt
+= Remove-Item 'a[1].txt'
+= Remove-Item -LiteralPath 'a[1].txt'
+= Remove-Item "a b.txt"
+= Remove-Item a` b.txt
+= Remove-Item 'it''s.txt'
+= Remove-Item "it's.txt"
+= $d = 'sub'; Remove-Item "$d\x.txt"
+= $d = 'sub'; Remove-Item $d\x.txt
+= $a = 'sub'; $b = "$a\x.txt"; Remove-Item $b
+= $d = "$PWD\sub"; Remove-Item $d -Recurse -Force
+= Remove-Item "$env:HERE\a.txt"
+= Remove-Item "${env:HERE}\a.txt"
+= $f = 'a.txt','b.txt'; Remove-Item $f
+= $f = @('a.txt', 'b.txt'); $f | Remove-Item
+= 'a.txt','b.txt' | ForEach-Object { Remove-Item $_ }
+= 'a','b' | % { Remove-Item "$_.txt" }
+= foreach ($f in 'a.txt','b.txt') { Remove-Item $f }
+= $names = 'a','b'; foreach ($n in $names) { Remove-Item "$n.txt" }
+= if (Test-Path a.txt) { Remove-Item a.txt }
+= cd sub; Remove-Item x.txt
+= Set-Location sub; Remove-Item x.txt; Set-Location ..; Remove-Item a.txt
+= Push-Location sub; Remove-Item x.txt; Pop-Location; Remove-Item a.txt
+= Remove-Item "a.txt" # comment; Remove-Item b.txt
+= "Remove-Item b.txt"; Remove-Item a.txt
+= Write-Output "Remove-Item b.txt"
+= $t = @"⏎Remove-Item b.txt⏎"@⏎Remove-Item a.txt
+= $t = @'⏎don't Remove-Item (never⏎'@; Remove-Item a.txt
+= Remove-Item a.txt *>$null
+= Remove-Item a.txt | Out-Null
+= Remove-Item a.txt && Remove-Item b.txt
+= $x = Remove-Item a.txt
+= [void](Remove-Item a.txt)
+= (Remove-Item a.txt)
+= & Remove-Item a.txt
+= Move-Item a.txt,b.txt sub
+= Move-Item *.log sub
+= Move-Item -Path a.txt -Destination sub
+= mv a.txt c.txt
+= Rename-Item a.txt c.txt
++ if (Test-Path a.txt) { Remove-Item a.txt } else { Remove-Item b.txt }
++ Remove-Item nope.txt || Remove-Item b.txt
+? $d = 'sub'; Remove-Item (Join-Path $d 'x.txt')
+? $d = Join-Path $PWD 'sub'; Remove-Item $d -Recurse -Force
+? foreach ($n in 1..2) { Remove-Item "$n.log" }
+? Get-ChildItem *.txt | Remove-Item
+? Get-ChildItem -Filter *.log | ForEach-Object { Remove-Item $_.FullName }
+? Remove-Item (Get-ChildItem *.log)
+? Remove-Item * -Exclude a.txt
+? $p = "a.txt"; if ($true) { $p = "b.txt" }; Remove-Item $p

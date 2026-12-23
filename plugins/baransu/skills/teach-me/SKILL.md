@@ -1,6 +1,6 @@
 ---
 name: teach-me
-description: "Teaches a body of work until the person actually understands it — code, a change, a subsystem, or a /learn note — drawing on /how and /why or the note, one plain step at a time, in conversation. Trigger On '/teach-me', '教我', '讓我真的懂', '解釋給我聽', 'teach me', 'help me understand'. Not for restating your last message (/huh) or writing a study note (/learn)."
+description: "When someone doesn't understand something and wants to really get it, open this before you start explaining, and take them through it one small step at a time."
 argument-hint: "<code | change | subsystem | .claude/learn note | topic>"
 user-invocable: true
 ---

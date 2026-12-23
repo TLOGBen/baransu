@@ -1,6 +1,6 @@
 ---
 name: show-me
-description: "Shows the current topic as the smallest visual that makes its point: pseudocode, a call tree, a file tree, a diff, a Mermaid diagram, or one focused HTML page. Trigger On '$baransu:show-me', '畫給我看', '用圖說', '給我看差異', 'show me'. Not for teaching a whole subject ($baransu:teach-me) or a finished standalone figure or video ($baransu:draw)."
+description: "When you'd rather see what's being talked about than read it, use this to draw the smallest picture that does it."
 metadata:
   version: 1.0.0
 compatibility: Designed for Claude Code; ported to Codex.

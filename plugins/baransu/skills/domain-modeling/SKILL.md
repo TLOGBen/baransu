@@ -1,6 +1,6 @@
 ---
 name: domain-modeling
-description: "Builds and sharpens a project's domain model while the user designs: challenges and settles terms in CONTEXT.md and records decisions as ADRs under docs/adr/. Trigger On '/domain-modeling', '詞彙表', '名詞定義', '統一用詞', '記一筆 ADR', 'glossary'. Not for choosing which way to build (/think)."
+description: "When people have different names for one thing, mean different things by one word or just made a decision that's hard to undo, open this before you answer, settle it and write it into the project."
 ---
 
 # domain-modeling — keep the project's words and decisions on disk

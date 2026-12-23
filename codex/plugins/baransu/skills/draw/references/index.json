@@ -633,19 +633,6 @@
    "heading": "A stalled row moves on"
   },
   {
-   "id": "loop-pauses",
-   "title": "loop-pauses — $baransu:draw PAUSE classification",
-   "area": "shared",
-   "keywords": [
-    "loop-pauses",
-    "draw",
-    "pause",
-    "classification"
-   ],
-   "file": "references/loop-pauses.md",
-   "heading": "loop-pauses — $baransu:draw PAUSE classification"
-  },
-  {
    "id": "lane-diagram",
    "title": "Diagram lane — the route through the vendored diagram system",
    "area": "diagram",

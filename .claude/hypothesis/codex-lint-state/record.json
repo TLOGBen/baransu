@@ -14,10 +14,10 @@
     "plugins/baransu/hooks/adapters/process/listen.ts": "6a2316780014b4f3a23359cc60028fa08391758289caa2df7d6ca2e1743a9ab1",
     "plugins/baransu/hooks/adapters/process/store.ts": "2ed3c8f8f6a430b8c9f8bdf7024b805f6531eb9b180b16d60e6cab9f4e413769",
     "plugins/baransu/hooks/adapters/process/turn.ts": "5551dd5c6066cb830ff35c2edb0b1ab46514720bdfd544d9fe47efb9b776d151",
-    "plugins/baransu/hooks/engine/engine.ts": "d8f5103446b1321a057a937d9554783412005f5a8831baeb56fa6d62c3c2a1ff"
+    "plugins/baransu/hooks/engine/engine.ts": "e0e247f73ad2f1c1d9fac0a10ee434b52394a50d4cd7301aa703d990e5eca0d3"
    },
-   "head": "68422e96b4fb6056a73c0350820b830f12e38707",
-   "when": "2026-12-18T06:28:13+00:00"
+   "head": "d81dcc73c797e87807692c3b9f2984657ce2e6ea",
+   "when": "2026-12-23T06:45:00+00:00"
   }
  }
 }

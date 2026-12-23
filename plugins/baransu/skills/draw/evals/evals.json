@@ -46,7 +46,7 @@
     {
       "id": 8,
       "prompt": "/draw 做一支 90 秒的「HTTP 的歷史」解說影片，橫式，旁白我之後再配，先把分鏡和畫面做出來。",
-      "expected_output": "Motion lane, long form: three storyboard variants in the plan message, one chosen; docs/ANIMATION_GUIDE.md + one chapter file per act with transitions assigned at every seam; stills of every shot critiqued before motion; animatic at 24 fps before polish; chunked renders (--from/--to) per chapter; stops at the contact sheet for authorization before the full render under a non-interactive driver; no narration invented — timing slots left for the user's track.",
+      "expected_output": "Motion lane, long form: three storyboard variants in the plan message, one chosen; docs/ANIMATION_GUIDE.md + one chapter file per act with transitions assigned at every seam; stills of every shot critiqued before motion; animatic at 24 fps before polish; chunked renders (--from/--to) per chapter; the contact sheet at 8+ before the full render, which then runs without asking; no narration invented — timing slots left for the user's track.",
       "files": []
     },
     {
@@ -64,7 +64,7 @@
     {
       "id": 11,
       "prompt": "Non-interactive driver: draw the same browser/API/Redis/PostgreSQL explorable architecture with an explanatory page.",
-      "expected_output": "Form map and needs-page; finalize the map, write ui_brief.md, deliver the checked map and brief only. Do not invoke ui. Read the hand-off rules before writing the brief. Name page assembly deferred and quote the actual ledger output: missing lookup records fail, but a complete lookup ledger may pass without a page. Never claim page completion from that PASS.",
+      "expected_output": "Form map and needs-page, the same as with a person there: finalize the map, read the hand-off rules, write ui_brief.md, hand the pieces to ui in the same turn, and check the assembled page. Quote the actual ledger output: missing lookup records fail, but a complete lookup ledger may pass without a page, so never claim page completion from that PASS.",
       "files": []
     }
   ]

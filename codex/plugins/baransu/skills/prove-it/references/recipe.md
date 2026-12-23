@@ -4,7 +4,7 @@ A recipe is written for the next run, not for a human: it is read cold, mid-task
 
 ## Learn it from the repo
 
-Answer from the codebase; ask the user only what you cannot observe.
+Answer from the codebase. For what you cannot observe there, take the likeliest and mark it in the recipe as a guess, with what to change when it is wrong. An account or a key is never a guess: it comes from the repo's own seed or example files, or the claims that need it are unreachable.
 
 - **Surface** — what a user actually touches: a web UI, a CLI or TUI, a desktop app, an API, a library. A repo can have several; pick the primary one and name the rest.
 - **Run** — the command the repo itself documents for running it locally (package scripts, Makefile, README), with its ports, environment variables, seed data, and auth.

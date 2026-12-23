@@ -2,7 +2,7 @@
 EXTENDS Swarm, TLC
 
 StateView == <<board, attempt, awaiting, owner, report, jobsAt, wstate, asked,
-               waitFor, answered, resumed, blocks, envFixed, jobUsed>>
+               waitFor, answered, resumed, blocks, envFixed, jobUsed, bees>>
 WorkerSym == Permutations(Workers)
 
 DepsDef  == [t \in {"t1", "t2", "t3"} |-> IF t = "t3" THEN {"t1"} ELSE {}]

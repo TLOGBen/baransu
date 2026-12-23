@@ -23,7 +23,7 @@ CLAUDE.md checks:
 - A "Verification" section with per-task done-conditions is expected only when Step 0's verifier-coverage class names an important outcome the instructions leave uncheckable; a "Compact Instructions" section only when failure evidence shows compaction or context pressure.
 - Language- or path-specific rules that exist belong in rules/ (or a skill), routed to the paths they govern, not in root CLAUDE.md — a non-obvious constraint the active agent should reach only when relevant. An absent rules/ is informational.
 
-Skill checks: skill count is informational. If skills exist, descriptions should be concise, triggerable, include `Use when`, include `Not for`, and avoid overlapping triggers. Low-frequency skills may use `disable-model-invocation: true`, but plugin skills should not rely on it until upstream invocation bugs are fixed.
+Skill checks: skill count is informational. If skills exist, each description should say plainly when the skill is needed, so that an agent choosing from the whole list opens the right one; two descriptions that claim the same moment are a finding. Low-frequency skills may use `disable-model-invocation: true`, but plugin skills should not rely on it until upstream invocation bugs are fixed.
 
 MEMORY.md checks: absence is informational. When Step 0's non-obvious-constraints class names a decision (model, contract, tradeoff) with no durable home, flag [~] naming the decision; when `.claude/projects/.../memory/MEMORY.md` exists, CLAUDE.md should point to it for architecture decisions.
 

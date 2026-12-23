@@ -9,7 +9,7 @@ if [ "${BARANSU_HEALTH_DEEP:-0}" = "1" ]; then
   MODE="deep"
 fi
 case "$MODE" in
-  summary|deep|signals) ;;
+  summary|deep) ;;
   *) MODE="summary" ;;
 esac
 native_path() {
@@ -299,14 +299,6 @@ list_conversation_files() {
   return 0
 }
 
-count_unreadable_rollouts() {
-  local dirs
-  command -v zstd >/dev/null 2>&1 && { echo 0; return 0; }
-  dirs=$(codex_rollout_dirs)
-  [ -n "$dirs" ] || { echo 0; return 0; }
-  printf '%s\n' "$dirs" | while IFS= read -r d; do find "$d" -type f -name 'rollout-*.jsonl.zst' 2>/dev/null || true; done | wc -l | tr -d ' '
-}
-
 print_conversation_file_listing() {
   local out
   out=$(list_conversation_files | head -10 | while IFS= read -r f; do ls -lh "$f" 2>/dev/null || true; done)
@@ -318,7 +310,7 @@ print_conversation_file_listing() {
 }
 
 previous_conversation_files() {
-  list_conversation_files | tail -n +2 | head -"${BARANSU_SIGNAL_FILES:-2}"
+  list_conversation_files | tail -n +2 | head -2
 }
 
 JQ_CODEX_NORMALISE='
@@ -487,13 +479,6 @@ EOF
 PROJECT_FILES=$(count_project_files)
 CONTRIBUTORS=$(count_contributors)
 CI_WORKFLOWS=$(count_ci_workflows)
-
-if [ "$MODE" = "signals" ]; then
-  echo "=== conversation signals ==="
-  echo "codex_rollouts_skipped_compressed: $(count_unreadable_rollouts)"
-  print_conversation_signals
-  exit 0
-fi
 
 echo "[1/12] Project metrics..."
 echo "=== PROJECT METRICS ==="

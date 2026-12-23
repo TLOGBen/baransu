@@ -6,7 +6,7 @@
 
 <p align="center"><b>バランス。動手前先想，做完後驗證。</b></p>
 
-<p align="center">25 個 skill · Claude Code 與 Codex · v8.57.1</p>
+<p align="center">26 個 skill · Claude Code 與 Codex · v8.71.0</p>
 
 Codex skill 圖示放在各 skill 的 `assets/`，由 `agents/openai.yaml` 引用。7.3.3 修正圖示路徑，既有安裝需更新 plugin。
 
@@ -50,7 +50,7 @@ Codex skill 圖示放在各 skill 的 `assets/`，由 `agents/openai.yaml` 引�
 <p><i>換一雙乾淨的眼睛看，拿證據說話；乾淨的結果也是有效的結果。</i></p>
 <b><code>/baransu:review</code></b>：乾淨 context 的 reviewer 只讀不跑，找出每一個跟改動對不上的地方；判「成立」也要附原文，拿不準的列「不確定」，判定照規則算，不改目標<br>
 <b><code>/baransu:prove-it</code></b>：照使用者的方式實際跑一次，證明說有問題的真的有問題、說完成的真的完成，留下 review 讀得到的執行紀錄<br>
-<b><code>/baransu:hypothesis</code></b>：寫下假說，證明一件難測的事在所有順序、所有輸入下都成立，或重構前後行為一樣、答案已經是最好；先寫下「好」是什麼和要守的規則請你確認，再從上下兩邊逼近：最好可能到哪、已經做到哪、還差多少，定稿後驗證並交出你能自己核對的證書；發現的問題交給 /prove-it 在真 app 重播、/hunt 追原因、紅綠燈修程式；紀錄就是一份 README，寫明涵蓋哪些程式、描述哪個版本，程式改過就重跑或 --maintain<br>
+<b><code>/baransu:hypothesis</code></b>：寫下假說，證明一件難測的事在所有順序、所有輸入下都成立，或重構前後行為一樣、答案已經是最好；先寫下「好」是什麼和要守的規則給你看，不等回覆就往下做，再從上下兩邊逼近：最好可能到哪、已經做到哪、還差多少，定稿後驗證並交出你能自己核對的證書；發現的問題交給 /prove-it 在真 app 重播、/hunt 追原因、紅綠燈修程式；紀錄就是一份 README，寫明涵蓋哪些程式、描述哪個版本，程式改過就重跑或 --maintain<br>
 <b><code>/baransu:hunt</code></b>：從症狀追到根因，指到 file:line 才動手修
 </td>
 </tr>
@@ -87,6 +87,7 @@ Codex skill 圖示放在各 skill 的 `assets/`，由 `agents/openai.yaml` 引�
 <b><code>/baransu:wrap</code></b>：歸檔工作檔、commit、push、清理 worktree<br>
 <b><code>/baransu:swarm</code></b>：很多蜜蜂、一隻蜂后：工作記在一個 SQLite 巢裡，三家模型的蜜蜂無頭啟動，有空位就派、太大就拆，驗收由巢自己跑<br>
 <b><code>/baransu:health</code></b>：體檢專案的 agent 配置與 AI 可維護性，依證據與風險、不依 repo 大小；同一個錯一直被糾正時，找出那類錯、在 repo 裡用結構或檢查擋掉，並在過去出錯那一版證明擋得住<br>
+<b><code>/baransu:left-shift</code></b>：解完問題，把修法移到下一個 agent 一定會經過的最早那一步，讓它第一次就做對<br>
 <b><code>/baransu:evolve</code></b>：對固定標準一輪輪磨 SKILL.md，把肇事條文重寫成正面定義而非加規則，找回不輸、花費不增才保留<br>
 <b><code>/baransu:codex-skill-transfer</code></b>：Claude／Codex 雙版本的移植對照與對齊檢查
 </td>

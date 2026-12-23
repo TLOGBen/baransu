@@ -25,7 +25,7 @@ gh search repos --limit 7 --sort stars \
 
 Single quotes in Bash suppress all expansion (`$VAR`, `$(…)`, backticks, history) — the keyword is passed as a single literal argv element to `gh`.
 
-- `--limit 7` matches the `references/acquisition/candidate-selection.md` result-slot ceiling (2 + 2 + 3 = 7 across 3 rounds).
+- `--limit 7` is as many as `references/acquisition/candidate-selection.md` uses: one is read, the rest are listed.
 - `--sort stars` is the v1 default; ranking is provided by GitHub, not re-ranked locally ("搬運不審判").
 - `--` terminates option parsing so a keyword starting with `-` is treated literally.
 - Unicode and emoji pass through as UTF-8 bytes; no special handling required beyond Step 1.
@@ -54,11 +54,9 @@ In-memory only; not persisted.
 
 ---
 
-## Display to User
+## Which One Is Read
 
-See `references/acquisition/candidate-selection.md` for capacity, escape, multi-round, termination. This lane uses the spec as-is.
-
-`title` populates `label`; `description` populates AskUserQuestion option `description`; `url` is the value carried forward.
+Per `references/acquisition/candidate-selection.md`: the first by GitHub's own order; the rest are listed.
 
 ---
 
@@ -69,9 +67,7 @@ See `references/acquisition/candidate-selection.md` for capacity, escape, multi-
 | Empty keyword (`/read --gh ""`) | Output 「請提供關鍵字」 and stop. Do not invoke `gh`. |
 | `gh` CLI not installed (PATH lookup fails) | Output 「gh CLI 未安裝，請執行 `brew install gh` 或 `apt install gh`」 and stop. Do not fall back to GitHub REST API. |
 | `gh search repos` exits non-zero with auth/rate-limit signal (`HTTP 403`, `rate limit`, `authentication`) | Output 「GitHub API rate limit 或認證失敗：{stderr 內容}，請設定 GH_TOKEN 或稍後再試」 and stop. Wording must be distinguishable from the 0-repos message below. |
-| `gh search repos` returns empty array `[]` | Output 「GitHub 搜尋無 repo 結果」 and stop. Do not invoke AskUserQuestion. |
-| 1 ≤ N ≤ 7 results | Apply the `candidate-selection.md` round mapping. |
-| N ≥ 8 (will not occur with `--limit 7`, but defensively) | Truncate to first 7 by GitHub's native sort order. |
+| `gh search repos` returns empty array `[]` | Output 「GitHub 搜尋無 repo 結果」 and stop. Fetch nothing. |
 
 Do not fall back to other lanes. Do not silent-retry.
 
@@ -79,7 +75,7 @@ Do not fall back to other lanes. Do not silent-retry.
 
 ## Handoff
 
-When the user selects one repo, hand its `url` back to `/read`'s existing URL routing. The `github.com` host check in `SKILL.md` Stage 1 §9 routes to `web-static.md` GitHub section.
+Hand the picked repo's `url` to `/read`'s existing URL routing. The `github.com` host check in `SKILL.md` Stage 1 §9 routes to `web-static.md` GitHub section.
 
 The existing `raw/{slug}/index.{ext}` → markitdown → `material/{slug}/index.md` chain is unchanged.
 
@@ -88,5 +84,3 @@ The `material/{slug}/index.md` frontmatter must include:
 ```yaml
 acquire_via: "search:gh"
 ```
-
-If the user picks escape, terminate without writing anything.

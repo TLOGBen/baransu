@@ -1,0 +1,16 @@
+[[check]]
+id = "says-what"
+promise = "Before a command that deletes or moves files runs, the list lint shows names exactly what the shell would touch; what only running can tell is said to be unknown, never left out and never guessed"
+source = "The owner, 2026-11-02: 讓模型知道他的動作會動到哪些東西; CHANGELOG.md 8.71.0"
+covers = [
+  "plugins/baransu/hooks/engine/reading.ts",
+  "plugins/baransu/hooks/engine/shell.ts",
+]
+tier = "quick"
+cmd = ["python", "replay.py"]
+needs = ["node", "git"]
+timeout = 120
+[check.admission]
+fault = "reading.ts, in a scratch copy: closing() no longer skips a heredoc body, so an apostrophe in a commit message swallows the delete after it"
+red = "red sh 'echo \"$(cat <<\\'EOF\\'\\ndon\\'t rm this (never\\nEOF\\n)\" && rm a.txt': the shell touches ['a.txt'], the list says []"
+runs = 5

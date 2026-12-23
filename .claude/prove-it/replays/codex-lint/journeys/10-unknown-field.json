@@ -1,0 +1,89 @@
+{
+  "id": "UF-3",
+  "promise": "a check with a field the engine does not know is named as unreadable and stays off, instead of running after every command",
+  "session": "replay-uf3",
+  "trusted": true,
+  "checks": "\n[check.newer-field]\non = [\"post:bash\"]\nseverity = \"warn\"\nonly_after = '\\bnpm publish\\b'\nrun = [\"node\", \"-e\", \"process.exit(1)\"]\nmessage = \"這條只該在 publish 之後跑（規則代號 UF-3）\"\n",
+  "steps": [
+    {
+      "rollout": {
+        "type": "turn_context"
+      }
+    },
+    {
+      "hook": {
+        "hook_event_name": "SessionStart",
+        "session_id": "{session}",
+        "transcript_path": "{transcript}",
+        "cwd": "{cwd}",
+        "source": "startup"
+      },
+      "expect": {
+        "decision": "context",
+        "codes": [
+          "DTO-7"
+        ],
+        "marks": []
+      }
+    },
+    {
+      "hook": {
+        "hook_event_name": "UserPromptSubmit",
+        "session_id": "{session}",
+        "turn_id": "t1",
+        "transcript_path": "{transcript}",
+        "cwd": "{cwd}",
+        "prompt": "$baransu:review"
+      },
+      "expect": {
+        "decision": "context",
+        "codes": [
+          "RV-3"
+        ],
+        "marks": [
+          "⚠ before-review",
+          "⚠ newer-field"
+        ]
+      }
+    },
+    {
+      "hook": {
+        "hook_event_name": "PreToolUse",
+        "session_id": "{session}",
+        "turn_id": "t1",
+        "transcript_path": "{transcript}",
+        "cwd": "{cwd}",
+        "tool_name": "Bash",
+        "tool_use_id": "call-1",
+        "tool_input": {
+          "command": "npm test"
+        }
+      },
+      "expect": {
+        "decision": "none",
+        "codes": [],
+        "marks": []
+      }
+    },
+    {
+      "hook": {
+        "hook_event_name": "PostToolUse",
+        "session_id": "{session}",
+        "turn_id": "t1",
+        "transcript_path": "{transcript}",
+        "cwd": "{cwd}",
+        "tool_name": "Bash",
+        "tool_use_id": "call-1",
+        "tool_input": {
+          "command": "npm test"
+        },
+        "tool_response": "Exit code: 0\nOutput:\n"
+      },
+      "expect": {
+        "decision": "none",
+        "codes": [],
+        "marks": []
+      }
+    }
+  ]
+}

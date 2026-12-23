@@ -30,6 +30,7 @@ export type Scope = {
   readonly where: PathFilter
   readonly ignores: readonly Matcher[]
   readonly actions: readonly ActionKind[]
+  readonly command?: string
   readonly when: readonly Guard[]
 }
 

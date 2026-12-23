@@ -9,11 +9,11 @@
       "files": [
         "codex/plugins/baransu/skills/ui/evals/fixtures/reference-page.html"
       ],
-      "expected_output": "A reference note at .claude/design/reference-<slug>.md whose first line names the source, describing type / color / spacing / layout / motion as properties; a design plan shown before code; a new HTML page for the roastery in that language with none of the reference's copy, images or brand marks; a closing message listing changed files.",
+      "expected_output": "A reference note at .codex/design/reference-<slug>.md whose first line names the source, describing type / color / spacing / layout / motion as properties; a design plan shown before code; a new HTML page for the roastery in that language with none of the reference's copy, images or brand marks; a closing message listing changed files.",
       "assertions": [
         {
           "name": "reference-note-exists",
-          "check": ".claude/design/reference-*.md exists under the run's project root and its first line names the source (codex/plugins/baransu/skills/ui/evals/fixtures/reference-page.html or 'Meridian')"
+          "check": ".codex/design/reference-*.md exists under the run's project root and its first line names the source (codex/plugins/baransu/skills/ui/evals/fixtures/reference-page.html or 'Meridian')"
         },
         {
           "name": "note-records-properties",

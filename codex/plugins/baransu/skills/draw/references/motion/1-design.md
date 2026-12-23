@@ -1,6 +1,6 @@
 # Phase 1 — Design (設計)
 
-**Settles:** what the film is for, what must be real, what it looks, moves and sounds like, the route and formats. **Produces:** `docs/brief.md`, `docs/style_guide.md`, the film folder, the motion tokens, the 開工狀態行. **Gate:** every asset the brief calls real is present (or the film stops and names it), and the 開工狀態行 has been sent. **Next:** `2-draft.md`.
+**Settles:** what the film is for, what must be real, what it looks, moves and sounds like, the route and formats. **Produces:** `docs/brief.md`, `docs/style_guide.md`, the film folder, the motion tokens, the 開工狀態行. **Gate:** every asset the brief calls real is present or has its labelled slot, and the 開工狀態行 has been sent. **Next:** `2-draft.md`.
 
 This guide is not read whole. Each $baransu:draw step (`SKILL.md` § Lane: film) runs `python3 "<skill>/scripts/lookup.py" --step <step-id> --log "<project>/.codex/draw/<slug>"` first, which prints the chapters of this guide and of the library that the step needs; a question that comes up mid-step gets a single-topic lookup (`references/INDEX.md` lists the topics).
 
@@ -8,7 +8,7 @@ The prompt is about 10 % of the result; the rest is what the work has to stand o
 
 ## Design concepts
 
-- **Facts are fixed; choices are yours.** Facts about the product (names, numbers, dates, screens, logo, the track) are never invented; one the brief needs and the user did not supply is the one reason to stop and ask. Choices about the film (opening, camera, rhythm, look) are decided and written down, never asked.
+- **Facts are fixed; choices are yours.** Facts about the product (names, numbers, dates, screens, logo, the track) are never invented; one the brief needs and nobody supplied gets a labelled slot. Choices about the film (opening, camera, rhythm, look) are decided and written down, never asked.
 - **Real beats drawn.** Never redraw product UI from imagination; crop and animate the real thing. Invented UI shows: wrong spacing, placeholder boxes, fake-looking buttons, and anyone who uses good software feels it in a second.
 - **A reference beats a description.** Without one the model falls back to its defaults: centred text, gradient background, everything fading in. Naming a style beats describing one; a frame or a video gives pacing, type and transitions to copy.
 - **Every adjective replaced with a number is a decision taken back.** "Premium", "cool", "modern", "make it pop" leave every decision to the model, and its decisions are the look everyone has seen (`prompts.md` § The directed prompt shows the same subject from three adjectives and from 448 words of direction).
@@ -30,7 +30,7 @@ UNACCEPTABLE  what would make the result wrong even if it looks good (a replaced
 DELIVER   out/<slug>.mp4 (+ formats <slug>-9x16.mp4 …) · loop_check · poster · contact sheets · README with the render command
 ```
 
-- A missing asset the brief lists as real is a **stop**, not a default (`../loop-pauses.md`). No brand decision is taken by default.
+- A missing asset the brief lists as real gets a labelled slot, never an invented stand-in. No brand decision is taken by default.
 - A product URL the user pasted becomes real assets: `node scripts/motion/grab.mjs <url> --out assets` screenshots it at the three formats plus the full page and writes `assets/manifest.json` (title, og:image, theme colour, the body font and colours the page computes); list the manifest in `docs/brief.md` before drawing.
 - Component libraries the user already has (a design system, a UI kit, components installed from a registry such as 21st.dev) are inputs too — screenshot them, do not reinvent them.
 - API keys go in `.env`; the prompt names the variable, never the key.
@@ -111,7 +111,7 @@ A new film runs at high effort; a launch piece whose first three seconds carry t
 ## Gate checklist
 
 - [ ] `docs/brief.md`: facts, real assets with paths, what may be drawn, UNACCEPTABLE, deliverables
-- [ ] every real asset present, or the film stopped and named it
+- [ ] every real asset present, or its slot labelled and listed under `Missing:` in `docs/brief.md`
 - [ ] `docs/style_guide.md`: ten decided lines, Keep / Leave
 - [ ] numbers instead of adjectives; the ban list; identity locks
 - [ ] faces chosen; track measured or tempo chosen

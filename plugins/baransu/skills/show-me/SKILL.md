@@ -1,6 +1,6 @@
 ---
 name: show-me
-description: "Shows the current topic as the smallest visual that makes its point: pseudocode, a call tree, a file tree, a diff, a Mermaid diagram, or one focused HTML page. Trigger On '/show-me', '畫給我看', '用圖說', '給我看差異', 'show me'. Not for teaching a whole subject (/teach-me) or a finished standalone figure or video (/draw)."
+description: "When you'd rather see what's being talked about than read it, use this to draw the smallest picture that does it."
 disable-model-invocation: true
 ---
 

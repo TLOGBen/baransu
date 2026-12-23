@@ -13,7 +13,7 @@ Interactive, validated diagrams from typed JSON: `architecture`, `workflow`, `se
 node scripts/map/bin/archify.mjs finalize <type> candidate.json out.html --quality showcase --json [--repo-root <repo>]
 ```
 
-A passing receipt proves validate → deliver → strict check → real-browser check all passed. A non-zero exit is never success: read the compact stdout, repair the connected neighbourhood per `delivery-contract.md` § Failed finalize (respect its repair limit), rerun the same command.
+A passing receipt proves validate → deliver → strict check → real-browser check all passed. A non-zero exit is never success: read the compact stdout, repair the connected neighbourhood per `delivery-contract.md` § Failed finalize (`../lanes/map.md` lifts its repair limit), rerun the same command.
 
 ## When to read what
 
@@ -34,4 +34,4 @@ Read Mermaid for topology and meaning, then author fresh JSON: `flowchart`/`grap
 
 ## Everyday subjects
 
-The same ten modes cover a leave plan, an approval process, a rental back-and-forth, where money or documents go, where an application stands: use everyday `icon` values and `meta.legend` labels, and ask for missing personal facts rather than inventing dates, amounts or rules.
+The same ten modes cover a leave plan, an approval process, a rental back-and-forth, where money or documents go, where an application stands: use everyday `icon` values and `meta.legend` labels, and leave a missing personal fact as a labelled blank rather than inventing a date, an amount or a rule.

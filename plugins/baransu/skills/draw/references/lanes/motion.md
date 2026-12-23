@@ -6,7 +6,7 @@ A film is a program: `window.seek(t)` paints the exact frame for any instant; Pl
 
 | Phase | Guide | Settles | Gate |
 |---|---|---|---|
-| 1 Design (設計) | `references/motion/1-design.md` | facts vs choices and the real assets (`docs/brief.md`); the reference read into `docs/style_guide.md`; numbers instead of adjectives, the ban list, identity locks; faces; a supplied track measured; route, formats, folder; the 開工狀態行 | every real asset present or the film stops |
+| 1 Design (設計) | `references/motion/1-design.md` | facts vs choices and the real assets (`docs/brief.md`); the reference read into `docs/style_guide.md`; numbers instead of adjectives, the ban list, identity locks; faces; a supplied track measured; route, formats, folder; the 開工狀態行 | every real asset present, or its slot labelled |
 | 2 Draft (草稿) | `references/motion/2-draft.md` | the direction funnel wide → 3 → 1; every shot's 6 : 3 : 1 hierarchy; the colour script; the storyboard with timed reads; the cinematography plan; a transition per seam; the pacing curve and timing sheet; draft key cards | a keys-only animatic with temp sound reads as a story |
 | 3 Keys (關鍵幀／首尾幀) | `references/motion/3-keys.md` | the first and last frames judged as a pair; every key finished on its key card and written as `KEYS` data | every key passes the critique card as a still |
 | 4 Shoot (攝影) | `references/motion/4-shoot.md` | one shot-list line per interval; in-betweens computed from `KEYS`; the camera moving between approved framings; dailies | keys re-render settled; `hash` prints `DETERMINISTIC`; every score ≥ 8 after at least three dailies rounds |

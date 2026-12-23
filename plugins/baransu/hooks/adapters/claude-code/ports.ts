@@ -78,6 +78,13 @@ export const hostRunner: Runner<Host> = {
       return { kind: 'unreadable' }
     }
   },
+  async list(h, path) {
+    try {
+      return (await h.list(path)).map((e: any) => ({ name: String(e.name), dir: e.kind === 'dir' }))
+    } catch {
+      return null
+    }
+  },
   async read(h, path) {
     try {
       if (!(await h.exists(path))) return null

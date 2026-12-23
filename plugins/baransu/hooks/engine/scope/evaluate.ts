@@ -41,6 +41,7 @@ export function runsAt(c: Check, at: Occurrence): boolean {
   const due = dueKeys(c)
   const keys = keysOf(at)
   if (!due.some(k => keys.includes(k))) return false
+  if (c.scope.command && 'command' in at && !toRegExp(c.scope.command).test(at.command)) return false
   if (acts.length === 0) return true
   const is = actionsOf(at)
   return acts.some(a => is.includes(a))

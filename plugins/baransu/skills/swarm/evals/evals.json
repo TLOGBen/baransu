@@ -42,7 +42,7 @@
       "prompt": "（/loop 無人值守跑 swarm）文件那隻回報：使用者說「把設定說明搬到 docs」，可以是搬進 docs/setup.md，也可以是在 docs/ 下開新檔，兩種改的檔不同，要哪一種？",
       "should_trigger": true,
       "expected_skill": "swarm",
-      "expected_behavior": "What the user meant is not the queen's call even with no one to answer: she does not pick a reading or take a default. The task goes to blocked through `ask user` with the question and both readings in the nest, every other task keeps going, and the run reports needs input with that question; the step is logged as waiting on the user."
+      "expected_behavior": "The queen does not stop for the user: she takes the likelier reading, starts with the work that holds under both, answers and resumes the task, and logs it as a guess with the other reading and which files it would change instead. Her next report puts that guess first, and an answer that differs reopens only the tasks that rested on it."
     },
     {
       "id": 5,

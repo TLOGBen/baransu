@@ -16,10 +16,12 @@ export type PathProbe =
   | { kind: 'file' }
   | { kind: 'dir'; entries: number }
   | { kind: 'unreadable' }
+export type Entry = { readonly name: string; readonly dir: boolean }
 
 export interface Runner<H> {
   run(h: H, argv: readonly string[], opts: { cwd: string; timeoutMs?: number; env?: Readonly<Record<string, string>> }): Promise<RunResult>
   probe(h: H, path: string): Promise<PathProbe>
+  list(h: H, path: string): Promise<readonly Entry[] | null>
   read(h: H, path: string): Promise<string | null>
 }
 

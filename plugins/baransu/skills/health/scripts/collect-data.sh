@@ -9,7 +9,7 @@ if [ "${BARANSU_HEALTH_DEEP:-0}" = "1" ]; then
   MODE="deep"
 fi
 case "$MODE" in
-  summary|deep|signals) ;;
+  summary|deep) ;;
   *) MODE="summary" ;;
 esac
 native_path() {
@@ -283,7 +283,7 @@ print_conversation_file_listing() {
 }
 
 previous_conversation_files() {
-  list_conversation_files | tail -n +2 | head -"${BARANSU_SIGNAL_FILES:-2}"
+  list_conversation_files | tail -n +2 | head -2
 }
 
 sample_jsonl_prefix() {
@@ -443,12 +443,6 @@ EOF
 PROJECT_FILES=$(count_project_files)
 CONTRIBUTORS=$(count_contributors)
 CI_WORKFLOWS=$(count_ci_workflows)
-
-if [ "$MODE" = "signals" ]; then
-  echo "=== conversation signals ==="
-  print_conversation_signals
-  exit 0
-fi
 
 echo "[1/12] Project metrics..."
 echo "=== PROJECT METRICS ==="

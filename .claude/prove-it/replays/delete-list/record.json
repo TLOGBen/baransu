@@ -1,0 +1,19 @@
+{
+ "says-what": {
+  "admitted": {
+   "head": "d81dcc73c797e87807692c3b9f2984657ce2e6ea",
+   "identical": true,
+   "runs": 5,
+   "seconds": 17,
+   "when": "2026-12-23T06:49:31+00:00"
+  },
+  "synced": {
+   "files": {
+    "plugins/baransu/hooks/engine/reading.ts": "43a11a8d8b15328561e0a2b78bbc4698e32d2d99bd8a0ec47d79d0b00744690d",
+    "plugins/baransu/hooks/engine/shell.ts": "370f493a43c06130de6681876686a8f5b552f4a7e60ef8e5b977b0b90de03360"
+   },
+   "head": "d81dcc73c797e87807692c3b9f2984657ce2e6ea",
+   "when": "2026-12-23T06:48:19+00:00"
+  }
+ }
+}

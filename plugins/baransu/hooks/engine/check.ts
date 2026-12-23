@@ -1,5 +1,5 @@
 import { FACTS } from './scope/lens'
-import { scopeFrom, TIMING_OF } from './scope/parse'
+import { SCOPE_FIELDS, scopeFrom, TIMING_OF } from './scope/parse'
 import { INVALID, parseTiming, timingText, verdictOf, type Timing, type TimingKey } from './timing'
 import type { Builtin, Check, CheckAction, Config, RawCheck, Severity } from './types'
 
@@ -24,6 +24,11 @@ export const BUILTIN_AT: Readonly<Record<Builtin, readonly TimingKey[]>> = {
 
 const SEVERITIES: readonly Severity[] = ['error', 'check', 'retry', 'warn', 'info']
 
+const FIELDS: ReadonlySet<string> = new Set([
+  'on', 'severity', 'remind', 'forbid', 'run', 'builtin', 'message', 'changed', 'origin', 'action', 'redo', 'language', 'files',
+  ...SCOPE_FIELDS,
+])
+
 export function readCheck(id: string, raw: RawCheck, factNames: readonly string[] = Object.keys(FACTS)): CheckRead {
   const t = raw as Record<string, unknown>
   if (t.severity === 'off') return { kind: 'off' }
@@ -31,6 +36,8 @@ export function readCheck(id: string, raw: RawCheck, factNames: readonly string[
     (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : typeof v === 'string' ? [v] : [])
   const str = (v: unknown) => (typeof v === 'string' ? v : undefined)
   const problems: string[] = []
+  const unknown = Object.keys(t).filter(k => !FIELDS.has(k))
+  if (unknown.length) problems.push(`不認得的欄位「${unknown.join('、')}」：名稱打錯，或這份設定比裝著的 baransu 新，更新外掛才讀得懂`)
   const scope = scopeFrom(t, factNames)
   if (!scope.ok) problems.push(...scope.problems)
   const builtin = str(t.builtin)
@@ -62,6 +69,13 @@ export function readCheck(id: string, raw: RawCheck, factNames: readonly string[
       const said = on.find(x => x.key === k)
       problems.push(`${severity} 不能用在 ${said ? timingText(said) : k}：${WHY[k] ?? '這個時機沒有東西可以擋或重做'}`)
     }
+  }
+
+  if (scope.ok && scope.scope.command) {
+    const acts = keys.filter(k => k !== 'manual')
+    if (action.kind === 'builtin') problems.push('內建檢查自己決定看哪些指令，不讀 command：把它拿掉')
+    else if (!acts.length || !acts.every(k => /^(pre|post|around):(bash|commit|push)$/.test(k)))
+      problems.push('command 只能用在 pre／post 的 bash、commit、push 和 around 的 bash、commit，可以再加 manual：其他時機沒有指令可以比對')
   }
 
   const remind = t.remind === true || t.remind === 'true'

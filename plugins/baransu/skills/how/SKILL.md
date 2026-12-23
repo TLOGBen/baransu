@@ -1,6 +1,6 @@
 ---
 name: how
-description: "Explains how a part of the codebase works, at the level a senior engineer needs to start working in it: architecture, runtime flow, and which layer owns what. Trigger On '/how', '這怎麼運作', '帶我看這塊', '這屬於哪一層', 'how does X work', 'walk me through'. Not for why it was built this way (/why), a current failure (/hunt), a paced lesson (/teach-me), or a picture (/draw)."
+description: "When someone asks how a part of the code works or where something new belongs, or you're about to touch code you don't know, open this before you start reading."
 argument-hint: "<subsystem | file | symbol | question>"
 user-invocable: true
 ---
@@ -25,6 +25,4 @@ Present the explanation. When a subagent wrote it, light edits for clarity or co
 - **Done when**: The explanation has been presented.
 - **Evidence**: The files the explanation names.
 - **Output**: A Traditional Chinese explanation in the conversation. No file is written.
-- **Automation**: ultracode=neutral, loop=drivable（when driven non-interactively — /loop, cron, Workflow — read `../_shared/loop-contract.md` first and apply its PAUSE semantics）
-
-PAUSE classification for non-interactive drivers: `references/loop-pauses.md`.
+- **Automation**: ultracode=neutral, loop=drivable（whoever is there: pick what you would recommend, say so, and go on. Which steps wait for the user is in `../_shared/loop-contract.md` §2: read it before the first step that changes anything beyond this skill's own files, and before stopping for the user; §3 too, when /loop, cron or a Workflow drives the run）

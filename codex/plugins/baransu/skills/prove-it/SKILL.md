@@ -1,6 +1,6 @@
 ---
 name: prove-it
-description: "Proves claims by running the real app the way its user does: that a reported problem really fails, and that work said to be done really works. Leaves a record of this version a review can read, and builds the project's run recipe on first use. Trigger On '$baransu:prove-it', '證明它', '跑跑看', '實際跑一次', '真的修好了嗎', 'prove it works'. Not for reading-only review ($baransu:review) or tracing a root cause ($baransu:hunt)."
+description: "When it has to be shown that something works, is fixed or is really broken, don't take anyone's word for it: open this before you run it, and use the real app the way its user does."
 metadata:
   version: 1.0.0
 compatibility: Designed for Claude Code; ported to Codex.
@@ -22,9 +22,7 @@ All user-facing output is in Traditional Chinese; keep commands, paths, identifi
 - **Done when**: Every claim is written as one sentence a run or a hypothesis can settle; the recipe's doctor passed before the first drive; every claim has a verdict and its evidence; nothing was weakened to reach a verdict; everything the run started is torn down and the evidence is still at its named location.
 - **Evidence**: The record — commit and working-tree state, platform, every command run, and per claim the action driven, the resulting state, and the side effects captured; for an every-case claim, the hypothesis's area and the version its README names, the rerun command and its output, and each path replayed on the app.
 - **Output**: Traditional Chinese report in the conversation; the record at `.codex/prove-it/records/<short-sha>-<slug>.md` with its evidence beside it, which the project's git does not keep and `$baransu:wrap` archives; the run recipe at `.codex/prove-it/recipe.md`, its feature map under `.codex/prove-it/features/`, and the replays kept under `.codex/prove-it/replays/` (§5), all kept in the project's git. Hypotheses are `$baransu:hypothesis`'s, under `.codex/hypothesis/`; this skill reads them and never writes them.
-- **Automation**: ultracode=neutral, loop=assisted（when driven non-interactively — /loop, cron, Workflow — read `../_shared/loop-contract.md` first and apply its PAUSE semantics; anything reaching outside this machine still needs the person or a standing authorization that names it）
-
-PAUSE classification for non-interactive drivers: `references/loop-pauses.md`.
+- **Automation**: ultracode=neutral, loop=assisted（whoever is there: pick what you would recommend, say so, and go on. Which steps wait for the user is in `../_shared/loop-contract.md` §2: read it before the first step that changes anything beyond this skill's own files, and before stopping for the user; §3 too, when /loop, cron or a Workflow drives the run）
 
 ## 1. Turn each claim into one sentence a run can settle
 
@@ -33,14 +31,14 @@ Collect the claims in scope and write each as what a user would see:
 - **A problem claim** — a finding, a bug report: the trigger and the wrong result（「按下 diff 按鈕後，『已送出』掛滿 30 秒，其間其他按鈕按不動」）. A `$baransu:review` finding already carries its trigger in its chain; use it.
 - **A done claim** — a request, a commit message, a changelog line, a plan's Building section, "tests pass": the action and the right result（「按下專案按鈕會在輸入框放入 `/cmd `，不送出」）.
 - **A claim about timing or order** — a pending mark that must clear, a lock, a retry, a timeout — keeps its moments（「從送出起最多 30 秒」）, because the run has to make those moments happen.
-- **A claim about every case** — every order of steps, every input up to a size（「取消與重跑不論怎麼交錯，會簽清單都不會跟旗標不一致」）— is written with its scope; a run can only sample it, so it is also settled by a hypothesis (`..$baransu:hypothesis/SKILL.md`), read through its README. When no hypothesis covers it, invoke `$baransu:hypothesis` on the claim first.
+- **A claim about every case** — every order of steps, every input up to a size（「取消與重跑不論怎麼交錯，會簽清單都不會跟旗標不一致」）— is written with its scope; a run can only sample it, so it is also settled by a hypothesis (`../hypothesis/SKILL.md`), read through its README. When no hypothesis covers it, invoke `$baransu:hypothesis` on the claim first; a verdict that rests on rules nobody has confirmed yet carries their 未經確認.
 - **A claim about a number** — a speedup, a regression, a latency, which option is faster（「匯出在 6 萬列資料集上 p50 快 30%」）— keeps its unit, its data, and its load, and is driven as `references/benchmark.md` describes.
 
 Pin the version before anything runs: the commit, and whether the working tree differs from it. A record that cannot name its version proves nothing about any version.
 
 ## 2. Have a recipe that runs this app
 
-Use `.codex/prove-it/recipe.md`. If the repo has none, build it as `references/recipe.md` describes — launch, doctor, drive, evidence, cleanup, and a feature map, all from this repo's own commands — and prove it once on one feature before relying on it. If the repo does not build or start as it is, say so precisely and stop: a recipe written against a broken base teaches wrong steps.
+Use `.codex/prove-it/recipe.md`. If the repo has none, build it as `references/recipe.md` describes — launch, doctor, drive, evidence, cleanup, and a feature map, all from this repo's own commands — and prove it once on one feature before relying on it. If the repo does not build or start as it is, that is the finding: say so precisely, write no recipe — one written against a broken base teaches wrong steps — and go on with the claims that need no running app; with none left, a driven run ends with `no progress: the base does not build or start`.
 
 ## 3. Drive each claim
 
@@ -54,7 +52,7 @@ Run the doctor before the first drive and again after anything surprising. Look 
 - **A number claim**: answer every question in `references/benchmark.md` with evidence from runs, and record the verdict, run count, range, and limiter it names.
 - **Unreachable**: when the seed data or the environment cannot reach the claim, record the prerequisite (auth, platform, external state) and the route tried. Never weaken a drive until it passes, and never report one entry point as proved through another.
 
-Any step with an effect outside this machine — sending a message, deploying, charging, publishing, writing shared data — needs the user's yes first, a standing authorization that names it (`references/loop-pauses.md`), or a test mode whose skipping you saw.
+Any step with an effect outside this machine — sending a message, deploying, charging, publishing, writing shared data — needs the user's own words naming that effect and its target, said here or written into the loop prompt or the plan that drives the run, or a test mode whose skipping you saw in this run. Without them the step is not run: the claim is unreachable with that effect as its prerequisite, the report says `needs input`, and the other claims go on.
 
 ## 4. Record and report
 

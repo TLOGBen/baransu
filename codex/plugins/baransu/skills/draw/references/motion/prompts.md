@@ -99,8 +99,8 @@ This is a multi-session production; the final render comes last, not first.
 0:02–0:10 [act 1] … a new visual payoff every 3–5 seconds
 [END] the last frame sets up the first frame (loop)
 ## Workflow, with gates
-0. docs/brief.md + assets/manifest.json: every asset the brief names as real is present, or stop and say which is missing. No brand decision is taken by default.
-1. docs/style_guide.md + docs/shotlist.md (every shot: enter state, exit state, why it exists, frames, camera, text, SFX). Write the shot list and continue without waiting; only the asset list can stop the run. When the reference reads two ways, render the hook still both ways, choose one, and log the reason in docs/review_log.md.
+0. docs/brief.md + assets/manifest.json: every asset the brief names as real is present, or has a labelled slot and a `Missing:` line. No brand decision is taken by default.
+1. docs/style_guide.md + docs/shotlist.md (every shot: enter state, exit state, why it exists, frames, camera, text, SFX). Write the shot list and continue without waiting. When the reference reads two ways, render the hook still both ways, choose one, and log the reason in docs/review_log.md.
 2. Stills for every shot → contact sheet → critique.
 3. Animatic at 960×540 with placeholder audio; fix pacing before polish.
 4. Full animation, polish pass, sound pass, final render.

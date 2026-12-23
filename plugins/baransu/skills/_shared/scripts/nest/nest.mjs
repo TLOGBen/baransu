@@ -10,7 +10,15 @@ const MAX_ATTEMPT = 2;
 const KINDS = ["scout", "worker", "reviewer", "writer", "measurer", "lint"];
 const FIELDS = ["id", "title", "kind", "paths", "depends", "brief", "accept", "models", "allow", "limit_s", "judge"];
 const HARNESSES = ["claude", "codex", "agy"];
+const SHUT = {
+  claude: ".git .config/git .vscode .idea .husky .cargo .devcontainer .mvn .claude .gitconfig .gitmodules .bashrc .bash_profile .bash_login .bash_aliases .bash_logout .zshrc .zprofile .zshenv .zlogin .zlogout .profile .envrc .npmrc .yarnrc .yarnrc.yml .pnpmfile.cjs bunfig.toml .bunfig.toml .bazelrc .bazelversion .bazeliskrc .pre-commit-config.yaml lefthook.yml lefthook.yaml .lefthook.yml .lefthook.yaml gradle-wrapper.properties maven-wrapper.properties .devcontainer.json .ripgreprc pyrightconfig.json .mcp.json .claude.json".split(" "),
+  codex: [".git", ".codex", ".agents", ".aws"],
+  agy: [".git", ".vscode", ".env", ".npmrc"],
+};
 const VERDICTS = ["real", "not", "unsure"];
+const BEE = ["brief", "find", "question", "report", "review", "verdict", "items", "summary"];
+const BIRTH_S = 30;
+const BUSY = 5;
 const SELF = fileURLToPath(import.meta.url).replace(/\\/g, "/");
 const USAGE = `usage: node nest.mjs <command> <nest-dir> ...
  queen
@@ -34,7 +42,8 @@ const USAGE = `usage: node nest.mjs <command> <nest-dir> ...
 const argv = process.argv.slice(2);
 const asAt = argv.indexOf("--as");
 const as = asAt >= 0 ? argv.splice(asAt, 2)[1] : null;
-const [cmd, dir, ...rest] = argv;
+const [cmd, given, ...rest] = argv;
+const dir = BEE.includes(cmd) && given && !fs.existsSync(path.join(given, "nest.db")) ? process.env.BARANSU_NEST ?? given : given;
 const out = [];
 const say = (line) => out.push(line);
 const flush = () => process.stdout.write(out.splice(0).map((l) => l + "\n").join(""));
@@ -71,13 +80,13 @@ const json = (words, what) => {
   }
 };
 
-if (cmd !== "init" && !fs.existsSync(P("nest.db"))) refuse(`no nest in ${dir}: init it first`);
+if (cmd !== "init" && !fs.existsSync(P("nest.db"))) refuse(`no nest in ${dir}: ${BEE.includes(cmd) ? "that is not the path you were given. Copy the whole command again from where you were given it, path included, and run it" : "init it first"}`);
 if (cmd === "init") {
   if (fs.existsSync(P("nest.db"))) refuse(`${dir} already has a nest`);
   fs.mkdirSync(P("logs"), { recursive: true });
 }
 const db = new DatabaseSync(P("nest.db"));
-db.exec(`PRAGMA busy_timeout = 15000;${cmd === "init" ? " PRAGMA journal_mode = WAL;" : ""}`);
+db.exec(`PRAGMA busy_timeout = ${[...BEE, "keep"].includes(cmd) ? 900000 : 15000};${cmd === "init" ? " PRAGMA journal_mode = WAL;" : ""}`);
 db.exec(`
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, seq INTEGER, json TEXT);
@@ -93,17 +102,26 @@ const all = (sql, ...a) => db.prepare(sql).all(...a);
 const get = (sql, ...a) => db.prepare(sql).get(...a);
 const exec = (sql, ...a) => db.prepare(sql).run(...a);
 const meta = (k, v) => (v === undefined ? get("SELECT value FROM meta WHERE key = ?", k)?.value : exec("INSERT INTO meta VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", k, String(v)));
+const stale = [];
 const tx = (fn) => {
   db.exec("BEGIN IMMEDIATE");
+  let r;
   try {
-    const r = fn();
+    r = fn();
     db.exec("COMMIT");
-    return r;
   } catch (e) {
     db.exec("ROLLBACK");
+    stale.length = 0;
     throw e;
   }
+  for (const f of stale.splice(0)) {
+    try {
+      fs.rmSync(f, { force: true });
+    } catch {}
+  }
+  return r;
 };
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 let tasks = [];
 const load = () => (tasks = all("SELECT json FROM tasks ORDER BY seq").map((r) => JSON.parse(r.json)));
@@ -125,6 +143,16 @@ const overlap = (a, b) => {
   const x = key(a), y = key(b);
   return !x || !y || x === y || x.startsWith(y + "/") || y.startsWith(x + "/");
 };
+const shut = (harness, p) => {
+  const at = `/${key(p)}/`;
+  if (harness !== "claude") return SHUT[harness].find((n) => at.startsWith(`/${n}/`));
+  const whole = `${ROOT.replace(/\\/g, "/").toLowerCase()}${at}`.replaceAll("/.claude/worktrees/", "/");
+  return SHUT.claude.find((n) => whole.includes(`/${n}/`));
+};
+const barred = (t, harness) => {
+  const p = (harness === "codex" ? [NEST, ...t.paths] : t.paths).find((p) => shut(harness, p));
+  return p && `${harness} lets no bee write ${shut(harness, p)} (here ${clean(p)}${p === NEST ? ", this nest: start one under .claude/swarm/ instead" : ""})`;
+};
 const held = (t) => t.state === "running" || t.state === "blocked";
 const shared = (t, u) => (t.paths ?? []).find((p) => (u.paths ?? []).some((q) => overlap(p, q)));
 const holder = (t) => tasks.find((u) => u !== t && held(u) && shared(t, u));
@@ -135,6 +163,8 @@ const move = (t, to, why) => {
 };
 const seats = () => Number(meta("seats") ?? refuse("the nest has no seat count: set it with seats"));
 const running = () => tasks.filter((t) => t.state === "running");
+const bees = () => all("SELECT * FROM units WHERE died IS NULL").filter((u) => HARNESSES.includes(u.harness));
+const working = (t) => bees().find((u) => u.task === t.id || shared(t, tasks.find((x) => x.id === u.task) ?? {}));
 
 const recheck = () => {
   for (let changed = true; changed; ) {
@@ -188,7 +218,7 @@ const chain = () => {
 };
 const startable = () => {
   const len = chain();
-  return tasks.filter((t) => t.state === "ready" && t.attempt < MAX_ATTEMPT && !holder(t)).sort((a, b) => len(b) - len(a));
+  return tasks.filter((t) => t.state === "ready" && t.attempt < MAX_ATTEMPT && !holder(t) && !working(t)).sort((a, b) => len(b) - len(a));
 };
 const cell = (v, max = 70) => {
   const s = String(v ?? "").replace(/[\r\n\t]+/g, " ").replace(/\|/g, "\\|");
@@ -199,6 +229,8 @@ const note = (t) => {
   if (t.state === "waiting") return `needs ${t.depends.filter((d) => find(d).state !== "verified").join(", ")}`;
   const h = t.state === "ready" && holder(t);
   if (h) return `waits for ${h.id} (path ${shared(t, h)})`;
+  const w = t.state === "ready" && working(t);
+  if (w) return `waits for ${w.id} to end (it was on ${w.task})`;
   if (t.state === "blocked" && t.awaits) return `${t.awaits.from}: ${t.awaits.question}${t.awaits.answer ? (t.queued ? " · answered, resumes when a seat is free" : " · answered") : ""}`;
   return t.evidence ?? "";
 };
@@ -259,16 +291,24 @@ const validate = (spec, others = tasks) => {
   const allow = spec.allow ?? [];
   if (!Array.isArray(allow) || allow.some((a) => typeof a !== "string" || /["`$]/.test(a))) refuse(`${id}: allow is a list of tool rules without quotes`);
   if (!["other-model", "other-bee"].includes(spec.judge ?? "other-model")) refuse(`${id}: judge is other-model or other-bee`);
-  return {
+  const t = {
     id, title: spec.title.trim(), kind: spec.kind, judge: spec.judge ?? "other-model", brief: spec.brief ?? "", accept: spec.accept ?? "", models: models.map(triple), allow,
     limit_s: Number(spec.limit_s ?? 900), owner: null, model: null, effort: null, paths: [...new Map(given.map((p) => [key(p), clean(p)])).values()],
     depends: [...new Set(depends)], state: depends.length ? "waiting" : "ready", attempt: 0, questions: 0, env_fixed: false, respawn: false, recalled: false, answers: [], awaits: null, evidence: null,
   };
+  const why = new Set(t.models.map((m) => barred(t, m[0])));
+  if (why.size && !why.has(undefined)) {
+    const open = HARNESSES.filter((h) => !barred(t, h));
+    refuse(`${id}: ${[...why].join("; ")}. ${open.length ? `Name a model of ${open.join(" or ")}, which can; or put` : "No harness can: put"} what only this run needs in a folder outside, such as .agent-workspace/<slug>; or leave models out and dispatch the task to an agent of your own session`);
+  }
+  return t;
 };
 const enter = (t) => {
   tasks.push(t);
   const others = tasks.filter((u) => u !== t && !["verified", "gap", "split"].includes(u.state) && shared(t, u));
   say(`+ ${t.id} ${t.state} ${t.title}${others.length ? ` (shares ${shared(t, others[0])} with ${others.map((u) => u.id).join(", ")})` : ""}`);
+  for (const why of new Set(t.models.map((m) => barred(t, m[0])).filter(Boolean))) say(`${t.id}: ${why}: its models are passed over`);
+  t.models = t.models.filter((m) => !barred(t, m[0]));
 };
 const cycle = () => {
   const seen = new Map();
@@ -305,21 +345,25 @@ const askMove = (t, from, question) => {
   }
 };
 
-const alive = (pid) => {
+const lives = (u) => {
+  const f = P("logs", `${u.id}.lock`);
+  if (!u.pid || !fs.existsSync(f)) return false;
+  const lock = new DatabaseSync(f);
   try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
+    lock.exec("BEGIN IMMEDIATE; ROLLBACK;");
     return false;
+  } catch (e) {
+    if (e.errcode !== BUSY) throw e;
+    return true;
+  } finally {
+    lock.close();
   }
 };
-const kill = (pid) => {
-  if (!pid) return;
-  if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true });
-  else
-    try {
-      process.kill(-pid, "SIGKILL");
-    } catch {}
+const halt = (u) => lives(u) && fs.writeFileSync(P("logs", `${u.id}.stop`), "");
+const stop = (u) => {
+  halt(u);
+  for (let i = 0; i < 400 && lives(u); i++) pause(100);
+  return !lives(u);
 };
 const fold = (id) => {
   const parts = ["out", "err", "last"].map((x) => [x, `${NEST}/logs/${id}.${x}`]).filter(([, f]) => fs.existsSync(f));
@@ -327,18 +371,53 @@ const fold = (id) => {
   try {
     const body = parts.map(([x, f]) => [x, fs.readFileSync(f, "utf8").trim()]).filter(([, t]) => t).map(([x, t]) => `── ${x}\n${t.slice(-20000)}`).join("\n");
     exec("INSERT INTO output VALUES (?, ?) ON CONFLICT(unit) DO UPDATE SET body = excluded.body", id, body);
-    for (const [, f] of parts) fs.rmSync(f, { force: true });
+    stale.push(...["out", "err", "last", "stop", "lock"].map((x) => `${NEST}/logs/${id}.${x}`));
   } catch {}
 };
-const LEAN = '--system-prompt "You are one bee in a swarm. Run the command you are given and do exactly what its output tells you, step by step, until it tells you to stop." --disable-slash-commands --strict-mcp-config';
-const launch = (t, u, log) => {
+const end = (u, cause) => {
+  if (HARNESSES.includes(u.harness) && !stop(u)) return false;
+  u.cause = cause;
+  exec("UPDATE units SET died = ?, cause = ? WHERE id = ?", now(), cause, u.id);
+  fold(u.id);
+  return true;
+};
+const stuck = (u) => `does not stop: end process ${u.pid} and everything it started, then give this command again`;
+const stopAll = (units) => {
+  units.forEach(halt);
+  const left = units.find((u) => !stop(u));
+  if (left) refuse(`${left.id} ${stuck(left)}`);
+};
+const LEAN = ["--system-prompt", "You are one bee in a swarm. Run the command you are given and do exactly what its output tells you, step by step, until it tells you to stop.", "--disable-slash-commands", "--strict-mcp-config"];
+const launch = (t, u) => {
   const prompt = `You are bee ${u.id}. In this repository run this command and do what its output says: node --no-warnings '${SELF}' brief '${NEST}' --as ${u.id}:${u.pass}`;
   const writes = ["worker", "lint", "measurer"].includes(t.kind);
-  if (u.harness === "codex") return `codex exec -m ${u.model} -c model_reasoning_effort=${u.effort || "medium"} -s workspace-write --skip-git-repo-check --json -o "${log}.last" "${prompt}"`;
-  if (u.harness === "agy") return `agy -p "${prompt}" --model ${u.model}${u.effort ? `-${u.effort}` : ""} --settings "${NEST}/agy-settings.json" --output-format json --print-timeout ${t.limit_s}s --disable-slash-commands`;
+  if (u.harness === "codex") return ["codex", "exec", "-m", u.model, "-c", `model_reasoning_effort=${u.effort || "medium"}`, "-s", "workspace-write", "--skip-git-repo-check", "--json", "-o", `${NEST}/logs/${u.id}.last`, prompt];
+  if (u.harness === "agy") return ["agy", "-p", prompt, "--model", `${u.model}${u.effort ? `-${u.effort}` : ""}`, "--settings", `${NEST}/agy-settings.json`, "--output-format", "json", "--print-timeout", `${t.limit_s}s`, "--disable-slash-commands"];
   const tools = `Bash,Read,Grep,Glob,Write${writes ? ",Edit" : ""}`;
   const allowed = ["Bash(node:*)", "Read", "Grep", "Glob", "Write", ...(writes ? ["Edit"] : []), ...t.allow].join(",");
-  return `claude -p "${prompt}" --model ${u.model} --tools "${tools}" --allowedTools "${allowed}"${writes ? " --permission-mode acceptEdits" : ""} --output-format json ${LEAN}`;
+  return ["claude", "-p", prompt, "--model", u.model, "--tools", tools, "--allowedTools", allowed, ...(writes ? ["--permission-mode", "acceptEdits"] : []), "--output-format", "json", ...LEAN];
+};
+const clear = (pid, born) => {
+  if (process.platform !== "win32") return process.kill(-process.pid, "SIGKILL");
+  const script = [
+    `$born, $died = ${born}, ${Date.now()} | ForEach-Object { [DateTimeOffset]::FromUnixTimeMilliseconds($_).LocalDateTime }`,
+    `$all = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CreationDate`,
+    `$left = @($all | Where-Object { $_.ParentProcessId -eq ${pid} -and $_.CreationDate -ge $born -and $_.CreationDate -le $died })`,
+    `for ($i = 0; $i -lt $left.Count; $i++) { $p = $left[$i]; $left += @($all | Where-Object { $_.ParentProcessId -eq $p.ProcessId -and $_.CreationDate -ge $p.CreationDate }) }`,
+    `foreach ($p in $left) { try { $q = [Diagnostics.Process]::GetProcessById($p.ProcessId); $null = $q.Handle; if ([Math]::Abs(($q.StartTime - $p.CreationDate).TotalMilliseconds) -lt 1) { $q.Kill() } } catch {} }`,
+  ].join("; ");
+  spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { stdio: ["ignore", "ignore", "inherit"], timeout: 30000, windowsHide: true });
+};
+const hatched = [];
+const keepers = new Map();
+const hold = (id) => {
+  const argv = [process.execPath, "--no-warnings", SELF, "keep", NEST, id];
+  const e = fs.openSync(`${NEST}/logs/${id}.err`, "w");
+  const opts = { cwd: ROOT, stdio: ["ignore", "ignore", e], detached: process.platform !== "win32", windowsHide: true };
+  const keeper = process.platform === "win32" ? spawn(argv.map((a) => `"${a}"`).join(" "), { ...opts, shell: true }) : spawn(argv[0], argv.slice(1), opts);
+  keeper.unref();
+  fs.closeSync(e);
+  keepers.set(id, keeper);
 };
 const hatch = (t, source, fresh) => {
   const n = get("SELECT count(*) AS n FROM units").n + 1;
@@ -348,17 +427,8 @@ const hatch = (t, source, fresh) => {
     Object.assign(t, { attempt: t.attempt + 1, questions: 0, awaits: null, recalled: false });
   } else say(`${t.id}: ${u.id} on ${u.harness}:${u.model} carries on attempt ${t.attempt}`);
   Object.assign(t, { owner: u.id, model: u.model, effort: u.effort, respawn: false });
-  let pid = null;
-  if (HARNESSES.includes(u.harness)) {
-    const log = `${NEST}/logs/${u.id}`;
-    const o = fs.openSync(`${log}.out`, "w"), e = fs.openSync(`${log}.err`, "w");
-    const child = spawn(launch(t, u, log), { cwd: ROOT, shell: true, detached: process.platform !== "win32", stdio: ["ignore", o, e], windowsHide: true });
-    child.unref();
-    pid = child.pid ?? null;
-    fs.closeSync(o);
-    fs.closeSync(e);
-  }
-  exec("INSERT INTO units VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)", u.id, u.task, u.harness, u.model, u.effort, u.pass, pid, now(), now());
+  exec("INSERT INTO units VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, NULL, NULL)", u.id, u.task, u.harness, u.model, u.effort, u.pass, now(), now());
+  if (HARNESSES.includes(u.harness)) hatched.push(u.id);
   return u;
 };
 const triple = (m) => {
@@ -371,6 +441,7 @@ const mine = (t, u) => (t.judge === "other-bee" ? ["unit <> ?", u.id] : ["model 
 const openFinds = (t, u) => all(`SELECT * FROM finds WHERE verdict IS NULL AND ${mine(t, u)[0]} ORDER BY json_extract(cites, '$[1].file'), file, line`, mine(t, u)[1]);
 const judged = (u) => get("SELECT count(*) AS n FROM finds WHERE judge = ? AND verdict IS NOT NULL", u.id).n;
 const settle = (t, u, stops) => {
+  t.respawn = false;
   const did = worked(u);
   const k = `${u.harness}:${u.model}`;
   exec("INSERT INTO models (key) VALUES (?) ON CONFLICT(key) DO NOTHING", k);
@@ -427,18 +498,20 @@ const settle = (t, u, stops) => {
   else stops.push(`${t.id} reported and has no acceptance command: read it (read ${t.id}), then accept or fail`);
 };
 const sweep = (stops) => {
-  for (const u of all("SELECT * FROM units WHERE died IS NULL AND harness IN ('claude', 'codex', 'agy')")) {
+  const at = now();
+  for (const u of bees()) {
     const t = tasks.find((x) => x.id === u.task);
     const limit = t?.limit_s ?? 900;
-    const gone = !alive(u.pid);
-    const silent = now() - Math.max(u.born, u.seen) > limit;
-    if (!gone && !silent) continue;
-    if (!gone) kill(u.pid);
-    u.cause = gone ? "its process ended" : `silent for ${limit}s`;
-    exec("UPDATE units SET died = ?, cause = ? WHERE id = ?", now(), u.cause, u.id);
-    fold(u.id);
+    const unborn = !u.pid && at - u.born > BIRTH_S;
+    const gone = u.pid && !lives(u);
+    const silent = u.pid && at - Math.max(u.born, u.seen) > limit;
+    if (!unborn && !gone && !silent) continue;
+    if (!end(u, unborn ? "it never started" : gone ? "its process ended" : `silent for ${limit}s`)) {
+      stops.push(`${u.id} on ${u.task} is silent for ${limit}s and ${stuck(u)}`);
+      continue;
+    }
     say(`${u.id} (${u.harness}:${u.model}) gone after ${now() - u.born}s: ${u.cause}`);
-    if (t && t.state === "running" && t.owner === u.id) settle(t, u, stops);
+    if (t && t.state === "running" && t.owner === u.id && (!t.respawn || unread(t.id).length)) settle(t, u, stops);
   }
 };
 const carryOn = (t) => {
@@ -458,7 +531,7 @@ const fill = (stops) => {
     const relay = carryOn(t);
     if (relay) stops.push(`${t.id} resumed: ${relay}`);
   }
-  for (const t of tasks.filter((t) => t.state === "running" && t.respawn && t.models.length)) {
+  for (const t of tasks.filter((t) => t.state === "running" && t.respawn && t.models.length && !working(t))) {
     const s = pick(t);
     if (s) hatch(t, s, false);
     else stops.push(`${t.id} has no model left in its list`);
@@ -503,7 +576,7 @@ const showFind = (f) =>
   Object.entries(JSON.parse(f.fields ?? "{}")).map(([k, v]) => `${k}: ${v}\n`).join("") +
   `cites:\n${JSON.parse(f.cites).map((c) => `  ${c.file}:${c.line}  ${c.quote}`).join("\n")}`;
 
-if (["brief", "find", "question", "report", "review", "verdict", "items", "summary"].includes(cmd)) {
+if (BEE.includes(cmd)) {
   tx(() => {
     const { u, t } = me();
     if (cmd === "brief") {
@@ -514,10 +587,10 @@ if (["brief", "find", "question", "report", "review", "verdict", "items", "summa
       if (t.recalled) say(`\nAn earlier bee on this attempt ended without a report. Look at what it left in your paths before you redo anything.`);
       say(`\nRules`);
       say(t.paths.length ? `- You may change only these paths: ${t.paths.join(", ")}. A change you need anywhere else is a question, never a workaround.` : `- You change no file of the project.`);
-      say(`- Do not commit, push or delete anything the task did not make. A step that cannot be undone, or that a permission check holds, is a question.`);
+      say(`- Do not commit, push or delete anything the task did not make. A step that cannot be undone, reaches other people or loosens a check is a question, and so is one that a permission check holds.`);
       say(`- Write nothing under ${NEST}. Long text goes to a command on its standard input (a here-document, or a here-string piped to it), never as a file.`);
       if (process.platform === "win32") say(`- When your shell is PowerShell, start every command that pipes text to the nest with ${UTF8} — Windows PowerShell otherwise sends each non-ASCII character as "?".`);
-      say(`- One question at most, and only when you cannot go on: ${beeCmd(u, "question")} queen|user|env "<question>" — then stop. queen: a choice inside the job. user: what the person meant. env: the environment is broken.`);
+      say(`- One question at most, and only when you cannot go on: ${beeCmd(u, "question")} queen|user|env "<question>" — then stop. queen: a choice inside the job, or what the person meant. user: a step only they may allow. env: the environment is broken.`);
       if (t.kind === "scout") {
         say(`\nWhat counts${meta("standard") ? `:\n${meta("standard")}` : ": every place where what is written and what the code does differ."}`);
         say(`\nFor each one, run this with the JSON on its standard input: ${beeCmd(u, "find")}`);
@@ -595,29 +668,74 @@ if (["brief", "find", "question", "report", "review", "verdict", "items", "summa
   process.exit(0);
 }
 
+if (cmd === "keep") {
+  const [id] = rest;
+  const lock = new DatabaseSync(P("logs", `${id}.lock`));
+  lock.exec("PRAGMA busy_timeout = 5000; BEGIN EXCLUSIVE;");
+  const u = tx(() => {
+    const found = get("SELECT * FROM units WHERE id = ? AND pid IS NULL AND died IS NULL", id);
+    if (found) exec("UPDATE units SET pid = ? WHERE id = ?", process.pid, id);
+    return found;
+  });
+  if (!u) process.exit(0);
+  load();
+  const t = find(u.task);
+  db.close();
+  const [name, ...args] = launch(t, u);
+  const opts = { cwd: ROOT, env: { ...process.env, BARANSU_NEST: NEST }, stdio: ["ignore", fs.openSync(P("logs", `${id}.out`), "w"), "inherit"], windowsHide: true };
+  const tend = async (...how) => {
+    const born = Date.now();
+    const bee = spawn(...how);
+    const told = setInterval(() => fs.existsSync(P("logs", `${id}.stop`)) && bee.kill("SIGKILL"), 300);
+    const [failed, code] = await new Promise((r) => bee.on("error", (e) => bee.pid || r([e])).on("exit", (c) => r([null, c])));
+    clearInterval(told);
+    if (!failed && code !== 0) clear(bee.pid, born);
+    return failed;
+  };
+  let failed = await tend(name, args, opts);
+  if (failed?.code === "ENOENT") failed = await tend([name, ...args.map((a) => `"${a}"`)].join(" "), { ...opts, shell: true });
+  if (failed) process.stderr.write(`${failed.message}\n`);
+  lock.close();
+  process.exit(0);
+}
+
 if (cmd === "run") {
   const stops = [];
-  const step = () =>
-    tx(() => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const turn = crypto.randomBytes(4).toString("hex");
+  const other = tx(() => {
+    const was = meta("run");
+    meta("run", turn);
+    return was;
+  });
+  if (other) await wait(3000);
+  const step = () => {
+    const n = tx(() => {
+      if (meta("run") !== turn) return stops.push("another run of this nest took over, or the nest was closed");
       load();
       sweep(stops);
       if (!stops.length) fill(stops);
       save();
-      const live = get("SELECT count(*) AS n FROM units WHERE died IS NULL AND harness IN ('claude', 'codex', 'agy')").n;
-      if (!stops.length && !live) {
+      if (!stops.length && !bees().length) {
         const open = tasks.filter((t) => !["verified", "gap", "split"].includes(t.state));
         stops.push(open.length ? `nothing is running and nothing can start: ${open.map((t) => `${t.id} ${t.state}${note(t) ? ` (${note(t)})` : ""}`).join("; ")}` : "every task is verified or a gap");
       }
       return stops.length;
     });
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    for (const id of hatched.splice(0)) hold(id);
+    return n;
+  };
   while (!step()) {
     flush();
     await wait(3000);
   }
+  const unborn = () => bees().some((u) => !u.pid && keepers.get(u.id)?.exitCode === null);
+  for (let i = 0; i < BIRTH_S * 5 && unborn(); i++) await wait(200);
   tx(() => {
-    load();
     say(`\nstopped: ${stops.join("\nstopped: ")}`);
+    if (meta("run") !== turn) return;
+    meta("run", "");
+    load();
     say(`\n${status()}\n\n${boardTable()}${newRows()}`);
   });
   flush();
@@ -626,9 +744,11 @@ if (cmd === "run") {
 
 if (cmd === "close") {
   tx(() => {
-    for (const u of all("SELECT * FROM units WHERE died IS NULL")) {
-      if (HARNESSES.includes(u.harness) && alive(u.pid)) kill(u.pid);
-      exec("UPDATE units SET died = ?, cause = 'the nest was closed' WHERE id = ?", now(), u.id);
+    meta("run", "");
+    const left = all("SELECT * FROM units WHERE died IS NULL");
+    stopAll(left);
+    for (const u of left) {
+      end(u, "the nest was closed");
       say(`${u.id} (${u.harness}:${u.model}) stopped`);
     }
     for (const u of all("SELECT id FROM units")) fold(u.id);
@@ -639,9 +759,17 @@ if (cmd === "close") {
     say(status());
     say(`bee output kept for what did not verify: ${kept.map((r) => r.unit).join(", ") || "none"}`);
   });
-  db.exec("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE; VACUUM;");
+  for (let i = 0; ; i++) {
+    try {
+      db.exec("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE; VACUUM;");
+      break;
+    } catch (e) {
+      if (e.errcode !== BUSY || i === 100) throw e;
+      pause(100);
+    }
+  }
   db.close();
-  for (const name of ["logs", "agy-settings.json", "nest.db-wal", "nest.db-shm"]) fs.rmSync(P(name), { recursive: true, force: true });
+  for (const name of ["logs", "agy-settings.json", "nest.db-wal", "nest.db-shm"]) fs.rmSync(P(name), { recursive: true, force: true, maxRetries: 10 });
   say(`closed: ${NEST}/nest.db is all that is left of the run`);
   flush();
   process.exit(0);
@@ -710,6 +838,7 @@ tx(() => {
     if (t.attempt >= MAX_ATTEMPT) refuse(`${id} has used its ${MAX_ATTEMPT} attempts`);
     const h = holder(t);
     if (h) refuse(`${id}: path ${shared(t, h)} is held by ${h.id} (${h.state}); ${id} waits for ${h.id}`);
+    if (working(t)) refuse(`${id} ${note(t)}: run finds out when it has`);
     if (running().length >= seats()) refuse(`all ${seats()} seats are taken (${running().map((u) => u.id).join(", ")}): wait for a bee to end`);
     const u = hatch(t, [`host:${oneLine(bee)}`, model, effort], true);
     say(`give ${bee} this as its whole brief: In this repository run this command and do what its output says: ${beeCmd(u, "brief")}`);
@@ -747,9 +876,12 @@ tx(() => {
     const [id, ...words] = rest;
     const t = find(id);
     if (t.state !== "running") refuse(`${id} is ${t.state}: only a running task's attempt can fail`);
-    exec("UPDATE units SET died = ?, cause = 'failed by the queen' WHERE task = ? AND died IS NULL", now(), id);
+    const why = oneLine(text(words, "the reason"));
+    const left = all("SELECT * FROM units WHERE task = ? AND died IS NULL", id);
+    stopAll(left);
+    for (const u of left) end(u, "failed by the queen");
     markRead(id);
-    failAttempt(t, oneLine(text(words, "the reason")));
+    failAttempt(t, why);
   } else if (cmd === "log") {
     if (rest.length !== 5) refuse("log <dir> <phase> <decision> <why> <evidence> <result>");
     exec("INSERT INTO decisions (ts, phase, decision, why, evidence, result) VALUES (?, ?, ?, ?, ?, ?)", new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), ...rest.map(oneLine));

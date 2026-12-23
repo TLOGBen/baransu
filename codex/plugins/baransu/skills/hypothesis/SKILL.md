@@ -1,6 +1,6 @@
 ---
 name: hypothesis
-description: "Use when a part of a system, a plan, or a document must not go wrong in any order or for any input and tests cannot reach the case — a race, a retry, a multi-step state, money, a permission, an irreversible effect, a schedule or plan that must be the best possible, a result needed under a time or memory limit, two documents that must agree, or code before and after a refactor that must behave the same. Trigger On '$baransu:hypothesis', '假說', '證明所有順序都不會壞', '最壞情況', '這個模組不能出錯', '文件有沒有矛盾', '是否滿足', '最佳化', '重構前後等價', 'model-check this'. Not for finding the cause of a failure ($baransu:hunt) or replaying on the real app ($baransu:prove-it)."
+description: "When someone has to be certain, not just fairly sure, that nothing goes wrong in any order, a rewrite behaves exactly the same, two documents agree or no better plan exists, open this before you start, and check every case before you say so."
 compatibility: Designed for Claude Code; ported to Codex.
 metadata:
   version: 0.1.0-codex
@@ -20,24 +20,20 @@ The defaults this corrects: the model asks only how bad things can get and never
 
 All user-facing output is in Traditional Chinese; identifiers, paths, model code and quoted source stay as they are. A rule is 守住 or 被打破.
 
-The §2 confirmation ends the turn until the user answers; never answer it on the user's behalf.
-
 Every fresh agent this skill sends — the second derivation, its recheck after a fix, and the reader of an argument a bound rests on — is started so it does not see this conversation, and sees only its filled brief.
 
 ## Outcome Contract
 
 - **Outcome**: one claim with its ideal, its proven and best-possible bounds, the gap between them and what would close it, each bound backed by evidence a person can check without redoing the work, and each finding handed on to where it is acted on.
-- **Done when**: the ideal and the rules were written before any answer, the rules confirmed or marked 未經確認 when no one could answer; every question in the README's tables is closed — proven, refuted, or holding within a stated scope — or left open with the reason it cannot change the verdict; the judge ran before any answer code and was calibrated; the answer was frozen and §6 ran on it, the sealed second derivation opened only there — or, when one run settles the claim (§ When), that run was calibrated and shown once to say no, and nothing else of §3 to §6 was needed; the README holds the ledger, the coverage, the version and both commands; no background process of this run is left.
+- **Done when**: the ideal and the rules were written before any answer, the rules shown to the person, and marked 未經確認 until they answer; every question in the README's tables is closed — proven, refuted, or holding within a stated scope — or left open with the reason it cannot change the verdict; the judge ran before any answer code and was calibrated; the answer was frozen and §6 ran on it, the sealed second derivation opened only there — or, when one run settles the claim (§ When), that run was calibrated and shown once to say no, and nothing else of §3 to §6 was needed; the README holds the ledger, the coverage, the version and both commands; no background process of this run is left.
 - **Evidence**: each question's evidence — the judge's and `model/check.py`'s output on the frozen answer, the arguments and what their readers found, the checks that said no, the second derivation's comparison — and the hashes recorded at freezing.
 - **Output**: a Traditional Chinese report in the conversation and `.codex/hypothesis/<area>/` (README, `model/`, `variants/`, `paths/`, and `check.toml` once kept as a regression check, §10), a folder the project keeps in git — the run's scratch under `model/traces/` and `model/states/` is not (§8) — and `$baransu:wrap` never archives; no product code edited.
-- **Automation**: ultracode=neutral, loop=assisted（the one stop is §2's confirmation; without a person the run goes on with the rules as written and marks the report 未經確認 — read `../_shared/loop-contract.md` first and apply its PAUSE semantics）
+- **Automation**: ultracode=neutral, loop=assisted（whoever is there: pick what you would recommend, say so, and go on. Which steps wait for the user is in `../_shared/loop-contract.md` §2: read it before the first step that changes anything beyond this skill's own files, and before stopping for the user; §3 too, when /loop, cron or a Workflow drives the run）
 - **Telemetry**: on invocation, append one selection record per `../_shared/selection-telemetry.md`.
-
-PAUSE classification for non-interactive drivers: `references/loop-pauses.md`.
 
 ## When
 
-Only on a part that is hard and hard to test — rows H1–H8 in `references/model.md`. A claim one test case settles, a single sequential path, look and copy: not a hypothesis; say so in one line and leave it to red/green (`../_shared/tdd.md`). The work covers what the person's decision covers — the situations they will meet, confirmed at §2, not every value a type allows; when one run of the real code over all of those settles the claim, that run, calibrated and shown once that it can say no, is the whole of §3 to §6. When the request is broad, choose the claim where a break harms people most and tests reach least, and say why.
+Only on a part that is hard and hard to test — rows H1–H8 in `references/model.md`. A claim one test case settles, a single sequential path, look and copy: not a hypothesis; say so in one line and leave it to red/green (`../_shared/tdd.md`). The work covers what the person's decision covers — the situations they will meet, as written at §2, not every value a type allows; when one run of the real code over all of those settles the claim, that run, calibrated and shown once that it can say no, is the whole of §3 to §6. When the request is broad, choose the claim where a break harms people most and tests reach least, and say why.
 
 ## The ledger
 
@@ -66,7 +62,7 @@ Write what a correct answer must satisfy before solving, modelling, or explainin
 - **The document is not always the highest owner.** Ask once whether a law, a regulation, a safety rule or a contract above it constrains the same thing — a document that cites one law is a hint that others apply. List each as a rule with its source, or as a question when you cannot confirm it.
 - **Readings that change the verdict.** Wording that allows more than one meaning becomes a question naming who can answer it, in the readings table. When two readings would change the verdict, both are checked later and both verdicts reported. The answer handed over follows the reading its owner would sign — the one a higher rule requires, otherwise the document's own wording — and the answer under each other reading is delivered beside it.
 
-Write each rule in plain words — 不能發生, 終究會發生, or 做得到 — with no variable names, quoting its owner and location. Show the person once what this part does, in the smallest picture that makes it clear, then the ideal, the situations the person will meet, every rule, every question, and every part you will not model with its reason. Wait for their confirmation; this is the one stop of a first run. When no one can answer — a run nobody is watching — go on with the rules as written, check both readings of every open question, and mark the report 未經確認.
+Write each rule in plain words — 不能發生, 終究會發生, or 做得到 — with no variable names, quoting its owner and location. Show the person once what this part does, in the smallest picture that makes it clear, then the ideal, the situations the person will meet, every rule, every question, and every part you will not model with its reason. Then go on with the rules as written: check both readings of every open question, and mark the report 未經確認 until the person has answered. A correction reopens only the questions it touches.
 
 ## 3. What kind of mathematics it is, and its judge
 

@@ -1,6 +1,6 @@
 import type { ActionKind, Base, Guard, Matcher, PathFilter, RelationKind, Scope, ScopeRead } from './types'
 
-export const SCOPE_FIELDS = ['scope', 'via', 'depth', 'folder', 'file', 'ext', 'ignores', 'actions', 'when'] as const
+export const SCOPE_FIELDS = ['scope', 'via', 'depth', 'folder', 'file', 'ext', 'ignores', 'actions', 'command', 'when'] as const
 
 export const EXT_ALIASES: Readonly<Record<string, readonly string[]>> = {
   'TLA+': ['tla'],
@@ -76,6 +76,9 @@ export function scopeFrom(raw: Readonly<Record<string, unknown>>, factNames: rea
   const badActions = actions.filter(a => !ACTIONS.includes(a as ActionKind) && a !== 'push' && a !== 'redo')
   if (badActions.length) problems.push(`actions 只能是 delete、worktree-remove：「${badActions.join('、')}」`)
 
+  const command = raw.command === undefined ? undefined : typeof raw.command === 'string' ? raw.command : ''
+  if (command !== undefined && (command === '' || !compiles(command))) problems.push(`command 的正規式讀不懂：「${String(raw.command)}」`)
+
   const when: Guard[] = []
   for (const w of list(raw.when)) {
     const m = /^(!?)([A-Za-z]+)(?::(.*))?$/.exec(w.trim())
@@ -95,6 +98,7 @@ export function scopeFrom(raw: Readonly<Record<string, unknown>>, factNames: rea
       where: { folders, files, trees, exts },
       ignores,
       actions: actions as ActionKind[],
+      ...(command ? { command } : {}),
       when,
     },
   }

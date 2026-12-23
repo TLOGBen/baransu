@@ -7,14 +7,14 @@ export const meta = {
 const A = (typeof args === 'string') ? JSON.parse(args) : (args || {})
 const ROOT = A.root
 if (!ROOT) throw new Error('args.root required — pass the baransu repo/worktree root')
-const ALL = ['codex-skill-transfer','draw','evolve','health','how','huh','hunt','learn','read','review','sayagain','wrap','teach-me','think','ui','why','write']
+const ALL = ['codex-skill-transfer','draw','evolve','health','how','huh','hunt','learn','left-shift','read','review','sayagain','wrap','teach-me','think','ui','why','write']
 const SKILLS = (Array.isArray(A.skills) && A.skills.length) ? A.skills : ALL
 const MARGIN = (typeof A.margin === 'number') ? A.margin : 2.0
 const SEEDS = ['a','b','c']
 const LETTERS = ['P','Q','R']
 
 const RUBRIC = `Structure-axis rubric (score each dimension 0..weight). STRUCTURE-AXIS-ONLY: dims 7-9 excluded. Score the decisions a reader gets right, never the number of rules on the page; length is a cost, never a ceiling.
-1 Trigger Clarity (8): frontmatter description has unambiguous trigger phrases AND explicit not-for boundaries.
+1 Trigger Clarity (8): frontmatter description says plainly when the skill is needed, so an agent choosing from a long list opens it at the right moment and leaves it alone otherwise; a list of trigger words or not-for cases earns nothing by itself.
 2 Stage Coherence (8): body stages ordered, anchored, no orphan/forward-ref.
 3 Failure-Mode Encoding (8): failure paths handled by the definition or principle covering their class, stated once at the boundary where the condition is decided; a positive definition that keeps the wrong move from arising scores above a prohibition appended against it; a case list grown per incident, or vague caution, scores low.
 4 Actionable Specificity (8): concrete directives that state the rule, not its history, each naming who acts on what (an unstated subject or object is read in its cheapest form); hedge words absent or pinned to a decision rule; a directive needing a paragraph to justify itself scores mid.

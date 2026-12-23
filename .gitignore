@@ -12,6 +12,7 @@
 .claude/think/
 .claude/evolve/
 .claude/review/
+.claude/swarm/
 .claude/hunt-report/
 .claude/impl/
 
@@ -19,6 +20,7 @@
 .codex/think/
 .codex/evolve/
 .codex/review/
+.codex/swarm/
 .codex/hunt-report/
 .codex/impl/
 .codex/read/

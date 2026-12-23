@@ -35,7 +35,7 @@
       "prompt": "en 潤稿：這段全部都是中文內容，請幫我修得更通順一些。",
       "should_trigger": true,
       "expected_skill": "write",
-      "expected_behavior": "Prefix–content mismatch: refuse with 「前綴語言與內容語言不一致，規則集無法套用。請重新呼叫並指定正確前綴，或移除前綴改用自動偵測。」"
+      "expected_behavior": "Prefix–content mismatch: the text decides — refine it in Chinese under the zh rules, opening with 「前綴寫的是 en，內容是中文，照中文的規則處理；要的是翻成英文，說一聲。」"
     },
     {
       "id": 6,
