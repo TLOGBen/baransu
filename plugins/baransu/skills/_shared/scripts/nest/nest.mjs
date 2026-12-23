@@ -955,6 +955,11 @@ tx(() => {
     const [id, ...words] = rest;
     const answer = oneLine(text(words, "the answer"));
     const t = find(id);
+    const asked = t.state === "running" ? unread(id, "question")[0] : null;
+    if (asked) {
+      askMove(t, asked.who, asked.body);
+      if (t.state !== "blocked") return;
+    }
     if (t.state !== "blocked" || !t.awaits) refuse(`${id} is ${t.state}: there is no question to answer`);
     if (t.awaits.answer) refuse(`${id} is already answered: resume it`);
     t.awaits.answer = answer;

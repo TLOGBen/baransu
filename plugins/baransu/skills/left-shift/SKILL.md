@@ -17,6 +17,14 @@ What you leave is a sign at a gate. The earlier the gate, the more agents walk t
 - **Output**: One closing sentence in Traditional Chinese: what was changed and where, or what the user must decide; else nothing. For 最貴的坑是哪幾個, the script's table.
 - **Automation**: ultracode=neutral, loop=not-drivable（it runs inside the work that met the problem）
 
+## Which step was out of place?
+
+Look only at the work of the project you are in: what it was for, and the steps it took, in order. Where a step was done twice, undone, or kept the user waiting, find the step that should have come before it and came late, was missing, or was written wrong. Then say the order in which none of it would have happened. The root cause sits where that order is written: the project's skill, README, script or instructions.
+
+A step moved forward is paid by every later run. A cheap look goes first; a dear one that is seldom needed stays where it is.
+
+A skill kept in the project's own folder is the project's. A plugin, package or tool that is only installed here is not, and neither are the skills it brings, even when its repository lies on the same disk. How the project uses it may change; its source is not looked into. If it got in the way, the report gets one line for whoever works on it: what was run, what it said, what was expected. Error messages and the script's table are clues to a step out of place, not the list to work through.
+
 ## Is it worth fixing?
 
 A small change that makes the pit disappear needs no arithmetic. What cannot be reproduced becomes no rule. Otherwise weigh what the hit itself costs:
@@ -48,7 +56,7 @@ As early as possible:
 | `~/.codex/AGENTS.md` | Codex |
 | a PreToolUse hook of the user | every Claude Code agent; it sees timeout and background |
 | a Stop hook of the user | main conversations, when a turn ends |
-| a project's `.claude/lint/`, written only through `/lint` | main conversations; subagents meet its stops, not its advance notices. Baransu's preset checks are fixed in its repository, or the next sync overwrites them |
+| a project's `.claude/lint/`, written only through `/lint` | main conversations; subagents meet its stops, not its advance notices. A preset check belongs to the plugin: the next sync overwrites a change to it |
 | project memory | its main conversations |
 
 Everybody in the right column reads what you put in the left one, whatever they were sent to do. So before words go in, look for the work that lives on what they forbid: a line against stopping to ask, learned on a job that was handed over, will also silence a discussion, whose whole point is to ask. Name the situation the lesson was learned in, and say how the other work goes on: “in a discussion, say what you see, ask, and wait for the answer” keeps it alive; “a discussion is exempt” does not.

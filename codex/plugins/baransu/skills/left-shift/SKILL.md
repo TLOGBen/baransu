@@ -18,6 +18,14 @@ What you leave is a sign at a gate. The earlier the gate, the more agents walk t
 - **Output**: One closing sentence in Traditional Chinese: what was changed and where, or what the user must decide; else nothing. For 最貴的坑是哪幾個, the script's table.
 - **Automation**: ultracode=neutral, loop=not-drivable（it runs inside the work that met the problem）
 
+## Which step was out of place?
+
+Look only at the work of the project you are in: what it was for, and the steps it took, in order. Where a step was done twice, undone, or kept the user waiting, find the step that should have come before it and came late, was missing, or was written wrong. Then say the order in which none of it would have happened. The root cause sits where that order is written: the project's skill, README, script or instructions.
+
+A step moved forward is paid by every later run. A cheap look goes first; a dear one that is seldom needed stays where it is.
+
+A skill kept in the project's own folder is the project's. A plugin, package or tool that is only installed here is not, and neither are the skills it brings, even when its repository lies on the same disk. How the project uses it may change; its source is not looked into. If it got in the way, the report gets one line for whoever works on it: what was run, what it said, what was expected. Error messages and the script's table are clues to a step out of place, not the list to work through.
+
 ## Is it worth fixing?
 
 A small change that makes the pit disappear needs no arithmetic. What cannot be reproduced becomes no rule. Otherwise weigh what the hit itself costs:
@@ -49,7 +57,7 @@ As early as possible:
 | `~/.codex/AGENTS.md` | Codex |
 | a PreToolUse hook in the user's Claude Code settings | every Claude Code agent; it sees timeout and background |
 | a Stop hook in the user's Claude Code settings | main conversations, when a turn ends |
-| a project's `.claude/lint/`, written only through `$baransu:lint` | main conversations; subagents meet its stops, not its advance notices. Baransu's preset checks are fixed in its repository, or the next sync overwrites them |
+| a project's `.claude/lint/`, written only through `$baransu:lint` | main conversations; subagents meet its stops, not its advance notices. A preset check belongs to the plugin: the next sync overwrites a change to it |
 | Claude Code project memory | its main conversations |
 | a project's `AGENTS.md` | Codex agents working in its scope |
 | Codex hooks in `~/.codex/hooks.json` or under `[hooks]` in `~/.codex/config.toml` | Codex agents. Use `PreToolUse` to block a tool call or `Stop` to keep a turn from ending. Codex skips a new or changed hook until the user has reviewed and trusted it, so a stop you write here does not run yet; that step is the user's |
