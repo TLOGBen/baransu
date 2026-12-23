@@ -4,9 +4,9 @@ description: "When some mistake should be blocked automatically from now on, or 
 argument-hint: "[help | show | init | add <mistake> | <check> off|info|warn|retry|check|error | why <check> | sync] — runs every check first (not for help or show)"
 ---
 
-# lint — keep the checks that make a known mistake impossible
+# lint — the project's static checks
 
-A mistake an agent has found once should not be possible again. This skill owns the project's `.claude/lint/` folder: what each check catches, when it runs, how severe it is. It never runs the checks itself; the baransu mod does that at each moment "What the mod does" lists — calling this skill is one of them — and shows the result in the chat (see "What the mod does"). Whether a mistake is worth a check, and whether a check is the earliest place to stop it, is `../left-shift/SKILL.md`'s to say; whoever finds the mistake hands the writing to this skill, so the format has one owner.
+A lint check is static: a fixed rule that tells right from wrong by looking at a file, a command or a message. That makes it cheap and the same every time, and blind to whatever needs judgement. Many checks, such as a file's encoding, have nothing to do with a mistake made twice. This skill owns the project's `.claude/lint/` folder: what each check catches, when it runs, how severe it is. It never runs the checks itself; the baransu mod does that at each moment "What the mod does" lists — calling this skill is one of them — and shows the result in the chat (see "What the mod does"). Whether a mistake is worth a check, and whether a check is the earliest place to stop it, is `../left-shift/SKILL.md`'s to say; whoever finds the mistake hands the writing to this skill, so the format has one owner.
 
 All user-facing output is in Traditional Chinese.
 

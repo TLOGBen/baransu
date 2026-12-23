@@ -27,6 +27,7 @@ Claude's and GPT's budgets have room to spare, and GPT's is the least used, so G
 | Job | First | Claude | GPT | Gemini |
 |---|---|---|---|---|
 | Prose a person reads — reports, explanations, the Attention section, a written candidate | Gemini | `claude-opus-5-6` | `gpt-6.3-astra` | `gemini-4-neon`, effort `high` |
+| Left-shift bee — why a swarm's bees keep hitting the same thing (the nest reads this row itself) | Claude | `claude-opus-5-6` | `gpt-6.3-astra` | — |
 | Independent reader — review, verifier, decision-log reader | GPT | `claude-opus-5-6` | `gpt-6.3-astra` | — |
 | Long, hard reasoning or design — the thinking on a complex problem | Claude | `claude-opus-5-6`; `claude-fable-5-2` as the second reader of what it drew | `gpt-6.3-astra` | — |
 | Worker on a goal with acceptance — precise execution | GPT | `claude-sonnet-5-6` | `gpt-6.3-astra` | — |

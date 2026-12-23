@@ -30,7 +30,7 @@ node <_shared>/scripts/nest/nest.mjs <command> <nest> ...
 
 | Field | Holds |
 |---|---|
-| `kind` | scout, worker, reviewer, writer, measurer or lint |
+| `kind` | scout, worker, reviewer, writer, measurer, lint or left-shift; the nest adds the left-shift tasks itself |
 | `paths` | what the task owns. A file or a folder, and a folder owns everything under it; stored in one spelling — forward slashes, no `./`, `.` or `..` segments, no trailing slash, relative to the project root — and compared in that spelling and in one case. A glob and a path that leaves the project are refused |
 | `depends` | task ids already in the nest, so dependencies cannot form a cycle; `split` checks for one |
 | `brief` | what the queen tells the bee beyond what the nest prints |
@@ -63,7 +63,8 @@ A path that holds such a place only deeper down, such as `.`, is let through.
 | `decisions` | the decision log, and which rows the user has been shown |
 | `gates` | the checks run before a find or a report is taken |
 | `models` | for each harness and model, how many bees in a row ended having done nothing, and whether it is taken out |
-| `meta` | seats, goal, standard, summary, `head`, the commit the nest was laid out at, and `run`, the mark of the one `run` that may go on |
+| `bumps` | each command of a bee that was refused or failed, as the bee's own output shows it: the unit, a name for the trouble with paths and numbers taken out, the command, what came back, and the left-shift task that looked at it |
+| `meta` | seats, goal, standard, rules, watch, summary, `head`, the commit the nest was laid out at, and `run`, the mark of the one `run` that may go on |
 | `output` | each ended bee's own output, its last 20,000 characters |
 
 A bee's output can only go to a file while it runs, so `logs/<unit>.*` exists for a living bee; the moment the nest settles a bee it moves that output into `output` and deletes the files. Two of them hold no output: `logs/<unit>.lock`, which the bee's keeper holds locked while the bee lives, and `logs/<unit>.stop`, which asks the keeper to end it. `out <nest> <unit>` prints it; nothing reads it but a person looking into a bee.
@@ -93,8 +94,11 @@ Settling a bee whose task it still owns:
 | a report from a scout | verifies it when it recorded at least one find: every find was checked as it was written. With no find, `run` returns for the queen to read the report and accept or fail it |
 | a report from a reviewer | verifies it when no find it may judge — another model's, or with `judge` `other-bee` another bee's — is left unjudged; otherwise, when this bee judged at least one, another bee carries on from the nest and the attempt is not spent; a bee that judged none fails the attempt |
 | a report from a writer | verifies it: `summary` already refused a text that did not name every item |
+| a report from a left-shift bee | verifies it when it begins with the word `nothing`; otherwise stops for the queen to `read` it, put in what she takes from it, and `accept` |
 | a report from any other task | stops for the queen to `read` it, then `accept` or `fail` |
 | nothing | calls it back once: another bee carries on the same attempt. A second time fails the attempt. A reviewer that judged at least one find is carried on instead |
+
+**Looking at the road.** Before it fills the seats, `run` looks at `bumps`: when two bees have hit a trouble of the same name that no left-shift task has looked at, it adds one (`L1`, `L2`, …) on the models of the left-shift row in `models.md`, in that row's order, and that task takes the next free seat. One runs at a time, and what turns up meanwhile waits for the next. Its brief lists the troubles with samples, what those bees were told, what the tasks not yet started say, and the left-shift page. `set <nest> watch` names other models for this nest, or `off`. `set <nest> rules` replaces the text that every later bee finds among its rules. `dispatch`ed agents of the session leave no output here, so their troubles are not noted.
 
 While an acceptance command runs, the nest is locked. A bee's command waits for its turn, up to 15 minutes, and a bee waiting that way is not taken for silent; a queen's command, `show` included, gives up after 15 seconds and can be given again.
 
@@ -125,6 +129,7 @@ The task protocol is model-checked in this repo's `.claude/hypothesis/swarm-prot
 | `init` | `Init` | `seats` is the number of `Workers` |
 | `seats` | — | changes the constant `Workers` between steps; not a transition |
 | `add` | `AddTask`, then `Promote` / `Cascade` | a shared path is allowed and printed, as the model's t1 and t2 share one; it is refused when the task would start |
+| `run` (looking at the road) | `AddTask`, then `Promote` | the queen's program adds the task on her behalf; it owns no path and nothing depends on it |
 | `run` (filling), `dispatch` | `Start` | `Free(w)` is fewer `running` tasks than seats; a task not `ready`, one whose path a held task owns (`PathsFree`), and one a bee's process is still on (`NoneListed`), does not start |
 | `run` (settling) | `Take` on `ev`, `noev`, `none`, `blockedLead`, `blockedUser`, `envFail`; then `Verify`, `Retry`, `FailAttempt`, `Ask` | the acceptance command's exit is the evidence (R1); a bee that left nothing is called back once — another bee carries on the same attempt, the model's `ResumeWorker` — and a second silence fails the attempt. A reviewer that judged part and ended is `Take` on `partial`: another bee carries on, once per attempt in the model, bounded by the finds left in the program |
 | `ask queen`, `ask user`, a bee's `question` | `Take` on `blockedLead` / `blockedUser`, and `Ask` for the user; a second question in one attempt: `Take` → `FailAttempt` | `questions` is the model's `blocks` |
