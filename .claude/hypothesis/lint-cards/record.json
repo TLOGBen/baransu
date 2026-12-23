@@ -11,13 +11,13 @@
    "files": {
     "plugins/baransu/hooks/adapters/claude-code/view/card.ts": "4aef4ce3f58b9839c97a0d644e8972db809585e5efb4ec1ee8dc00acf0fa0bf8",
     "plugins/baransu/hooks/adapters/claude-code/view/hooks.ts": "0a58404677dc571a20754b7ea89e5e451f0f5dfbd9384fc0734c0c6be96a0226",
-    "plugins/baransu/hooks/engine/engine.ts": "e0e247f73ad2f1c1d9fac0a10ee434b52394a50d4cd7301aa703d990e5eca0d3",
-    "plugins/baransu/hooks/engine/text.ts": "3103bb892cca5f09fccb3d463a0988a11ac3da3ed598dab4dc6e480dd56e50d7",
+    "plugins/baransu/hooks/engine/engine.ts": "a28b5642437003a5454fc3c853e2f6def8d5fe4fcc94eef8e5cf877a85426924",
+    "plugins/baransu/hooks/engine/text.ts": "54c8d5106a9768777aa5823398f362fd7e9aa54458475c4bfc49aae78f534d56",
     "plugins/baransu/hooks/engine/timing.ts": "7e73a6cc7951442fa15a6a7de1bc070c351cf8ee01375a943d361faa61e74cbd",
     "plugins/baransu/skills/lint/preset/sets/runtime.toml": "2ce13dcc8b6aa23b987dbbee61141cad17d13056388a5c8f7e6fad96dc90b52e"
    },
-   "head": "d81dcc73c797e87807692c3b9f2984657ce2e6ea",
-   "when": "2026-12-23T06:45:00+00:00"
+   "head": "db136d3221ec442c8349572e68632f895e1a55d0",
+   "when": "2026-12-23T07:00:06+00:00"
   }
  }
 }

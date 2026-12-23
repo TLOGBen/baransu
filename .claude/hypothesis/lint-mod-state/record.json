@@ -11,13 +11,13 @@
    "files": {
     "plugins/baransu/hooks/adapters/claude-code/hooks.ts": "bc7563492c752319dd8a254a0abb22fe40b7d0180d55240f20a1b92ea8d13fd5",
     "plugins/baransu/hooks/adapters/claude-code/translate.ts": "7354ad0950da36cd9808c36293849d745b510c586ed6d8eea75e6193c71bd3df",
-    "plugins/baransu/hooks/engine/engine.ts": "e0e247f73ad2f1c1d9fac0a10ee434b52394a50d4cd7301aa703d990e5eca0d3",
+    "plugins/baransu/hooks/engine/engine.ts": "a28b5642437003a5454fc3c853e2f6def8d5fe4fcc94eef8e5cf877a85426924",
     "plugins/baransu/hooks/engine/ports.ts": "db00808bc7e16b4caa77e8ec0482d9b453e8b3bb65afc464e4a3b8339714626f",
     "plugins/baransu/hooks/main.ts": "46ac905910dfb73c2fa546def5a4942e3f239088735c2e67f0798cc0572f2c5a",
     "plugins/baransu/types/index.d.ts": "500c2a571f90caafbb829559ac1eafdaae09d6ce6a66ab64bf1ad6e3cd20aa04"
    },
-   "head": "d81dcc73c797e87807692c3b9f2984657ce2e6ea",
-   "when": "2026-12-23T06:45:01+00:00"
+   "head": "db136d3221ec442c8349572e68632f895e1a55d0",
+   "when": "2026-12-23T07:00:06+00:00"
   }
  },
  "invariants": {
@@ -32,13 +32,13 @@
    "files": {
     "plugins/baransu/hooks/adapters/claude-code/hooks.ts": "bc7563492c752319dd8a254a0abb22fe40b7d0180d55240f20a1b92ea8d13fd5",
     "plugins/baransu/hooks/adapters/claude-code/translate.ts": "7354ad0950da36cd9808c36293849d745b510c586ed6d8eea75e6193c71bd3df",
-    "plugins/baransu/hooks/engine/engine.ts": "e0e247f73ad2f1c1d9fac0a10ee434b52394a50d4cd7301aa703d990e5eca0d3",
+    "plugins/baransu/hooks/engine/engine.ts": "a28b5642437003a5454fc3c853e2f6def8d5fe4fcc94eef8e5cf877a85426924",
     "plugins/baransu/hooks/engine/ports.ts": "db00808bc7e16b4caa77e8ec0482d9b453e8b3bb65afc464e4a3b8339714626f",
     "plugins/baransu/hooks/main.ts": "46ac905910dfb73c2fa546def5a4942e3f239088735c2e67f0798cc0572f2c5a",
     "plugins/baransu/types/index.d.ts": "500c2a571f90caafbb829559ac1eafdaae09d6ce6a66ab64bf1ad6e3cd20aa04"
    },
-   "head": "d81dcc73c797e87807692c3b9f2984657ce2e6ea",
-   "when": "2026-12-23T06:45:01+00:00"
+   "head": "db136d3221ec442c8349572e68632f895e1a55d0",
+   "when": "2026-12-23T07:00:06+00:00"
   }
  }
 }

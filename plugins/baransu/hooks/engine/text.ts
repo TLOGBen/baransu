@@ -77,15 +77,26 @@ export function pathGroups(rows: readonly PathRow[]): PathGroup[] {
   })
 }
 
-export function hanShare(text: string): { han: number; letters: number } {
-  const prose = text.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ').replace(/https?:\/\/\S+/g, ' ')
-    .replace(/[A-Za-z0-9_$-]*[._/\\][A-Za-z0-9_$./\\-]+|\b[a-z]+[A-Z][A-Za-z0-9]*\b/g, ' ')
-  return { han: (prose.match(/\p{Script=Han}/gu) ?? []).length, letters: (prose.match(/\p{L}/gu) ?? []).length }
+export type Scripts = { han: number; hiragana: number; kana: number; letters: number }
+
+export function scripts(text: string): Scripts {
+  const n = (re: RegExp) => (text.match(re) ?? []).length
+  const hiragana = n(/\p{Script=Hiragana}/gu)
+  return { han: n(/\p{Script=Han}/gu), hiragana, kana: hiragana + n(/\p{Script=Katakana}/gu), letters: n(/\p{L}/gu) }
+}
+
+export function hanShare(text: string): Scripts {
+  return scripts(text.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ').replace(/https?:\/\/\S+/g, ' ')
+    .replace(/[A-Za-z0-9_$-]*[._/\\][A-Za-z0-9_$./\\-]+|\b[a-z]+[A-Z][A-Za-z0-9]*\b/g, ' '))
+}
+
+export function japanese(s: Scripts): boolean {
+  return s.letters > 0 && (s.hiragana / s.letters > 0.15 || s.kana / s.letters > 0.7)
 }
 
 export function restateNote(c: Check, userLanguage: string | undefined, text: string): string {
   const how = c.redo ?? `先照 /baransu:huh 的方式，用使用者的語言（${userLanguage}）把這段重新說一次——白話、不加術語，說的是同一件事；之後寫給使用者看的文字一律用這個語言。`
-  return `baransu lint（${c.id}，重新）：剛才給使用者的那段寫成英文了。${how}那段原文：\n"""\n${text}\n"""`
+  return `baransu lint（${c.id}，重新）：剛才給使用者的那段寫成${japanese(hanShare(text)) ? '日文' : '英文'}了。${how}那段原文：\n"""\n${text}\n"""`
 }
 
 export function slipHead(text: string): string {

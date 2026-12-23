@@ -6,7 +6,7 @@ import { runsAt } from './scope/evaluate'
 import type { Occurrence, RedoKind } from './scope/types'
 import { readActs } from './reading'
 import { commitDirs, deletedPaths, destructivePreview, gitWrites, isGitWrite, pushRefs, removedWorktrees, writesFiles, type PreviewLine } from './shell'
-import { cardOf, CORRECTION, hanShare, MOMENT, render, restateNote, skillCard, slipHead, summarize } from './text'
+import { cardOf, CORRECTION, hanShare, japanese, MOMENT, render, restateNote, scripts, skillCard, slipHead, summarize } from './text'
 import { settle, STOP_HOLDS, type AfterKey, type Settled, type TimingKey } from './timing'
 import type {
   Actor, CallStart, Card, Check, Config, DoneSkillEvent, Finding, LintState, Outcome, PendingCall, PendingCompact, PromptEvent, ReplyEvent, SkillPreface, SpokenEvent,
@@ -275,10 +275,10 @@ function bind<H>(h: H, ports: Ports<H>, memory: Memory<H>): Lint<H> {
     async replyAppended(e: ReplyEvent) {
       if (e.agent) return
       if (e.text.trim()) S().spoke = true
-      const { han, letters } = hanShare(e.text)
+      const share = hanShare(e.text)
       const lang = S().userLanguage
       const wantsChinese = !!lang && /中文|zh/i.test(lang)
-      if (wantsChinese && letters >= 40 && han / letters < 0.1) S().slips.push(e.text.trim().slice(0, 800))
+      if (wantsChinese && share.letters >= 40 && (share.han / share.letters < 0.1 || japanese(share))) S().slips.push(e.text.trim().slice(0, 800))
       const now = S().steps.main ?? 0
       const answered = e.visible.trim() ? (S().answering ?? []).filter(a => a.step < now) : []
       if (answered.length) S().answering = S().answering!.filter(a => a.step >= now)
@@ -626,10 +626,9 @@ async function submitAfterTake<H, R>(
     const lang = find(config, 'user-language')
     if (lang) await settleLanguage(h, ports, memory, lang)
     if (lang && S().languageFrom !== 'check' && S().languageFrom !== 'setting') {
-      const han = (e.typed.match(/\p{Script=Han}/gu) ?? []).length
-      const letters = (e.typed.match(/\p{L}/gu) ?? []).length
-      if (letters) {
-        S().userLanguage = han / letters > 0.2 ? '中文（照使用者用的字，繁體或簡體）' : 'English'
+      const typed = scripts(e.typed)
+      if (typed.letters) {
+        S().userLanguage = japanese(typed) ? '日本語' : typed.han / typed.letters > 0.2 ? '中文（照使用者用的字，繁體或簡體）' : 'English'
         S().languageFrom = 'guess'
       }
     }

@@ -29,7 +29,7 @@ All user-facing output is in Traditional Chinese.
   sgconfig.yml          # ast-grep config: ruleDirs: [rules]
 ```
 
-`references/format.md` is the format: the layout, the fields of a check, the built-in checks, and how the hook matches a file (the format calls it the mod). Read it before writing a check. The hook reads the folder again at every event, so a change made here is in force at the next act. `$baransu:wrap` never archives this folder: it is a kept product, like `.claude/hypothesis/`.
+`references/format.md` is the format: the layout, the fields of a check, the built-in checks, and how the hook matches a file (the format calls it the mod). Read it before writing a check. The hook reads the folder again at every event, so a change made here is in force at the next act. `$baransu:wrap` never archives this folder: it is a kept product, like `.codex/hypothesis/`.
 
 ## Uses
 
