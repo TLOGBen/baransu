@@ -589,6 +589,7 @@ if (BEE.includes(cmd)) {
       say(t.paths.length ? `- You may change only these paths: ${t.paths.join(", ")}. A change you need anywhere else is a question, never a workaround.` : `- You change no file of the project.`);
       say(`- Do not commit, push or delete anything the task did not make. A step that cannot be undone, reaches other people or loosens a check is a question, and so is one that a permission check holds.`);
       say(`- Write nothing under ${NEST}. Long text goes to a command on its standard input (a here-document, or a here-string piped to it), never as a file.`);
+      if (u.harness === "claude") say(`- Nobody is here to approve a command, so Claude Code refuses any it cannot check beforehand. You are already in the project folder: never cd. Run one plain command per call, without variables, and read files with Read, Grep and Glob. When one that only reads is refused, read the same thing the plain way and go on; any other refusal is a question. A file a rule forbids stays unread: say so in your report.`);
       if (process.platform === "win32") say(`- When your shell is PowerShell, start every command that pipes text to the nest with ${UTF8} — Windows PowerShell otherwise sends each non-ASCII character as "?".`);
       say(`- One question at most, and only when you cannot go on: ${beeCmd(u, "question")} queen|user|env "<question>" — then stop. queen: a choice inside the job, or what the person meant. user: a step only they may allow. env: the environment is broken.`);
       if (t.kind === "scout") {

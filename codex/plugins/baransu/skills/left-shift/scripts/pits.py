@@ -27,7 +27,10 @@ ASKED = "asked-and-waited"
 FRONT_WAIT = "front-wait"
 DECLINED = "user-declined"
 ONLY_THE_USER_ENDS_IT = (ASKED, DECLINED)
-REFUSED_WITHOUT_A_CHECK = ("auto-mode-denied", "removal-needs-approval", "blocked-sleep")
+REFUSED_WITHOUT_A_CHECK = (
+    "auto-mode-denied", "removal-needs-approval", "blocked-sleep", "command-needs-approval", "write-needs-approval",
+    "outside-the-working-folders",
+)
 FEWEST_CLEAN = 30
 LUCK = 0.05 - 1e-9
 SAMPLES = 10
@@ -49,6 +52,10 @@ FIXED_NAMES = (
     (re.compile(r"denied by the Claude Code auto mode|auto mode classifier gave no verdict"), "auto-mode-denied"),
     (re.compile(r"This command would remove a"), "removal-needs-approval"),
     (re.compile(r"Blocked: sleep"), "blocked-sleep"),
+    (re.compile(r"^(?:This|A|\w+) [^\n]{0,200}?(?:requires? approval|can't be checked before it runs|cannot be resolved statically)"
+                r"|^This command changes directory before running"), "command-needs-approval"),
+    (re.compile(r"^Claude requested permissions to "), "write-needs-approval"),
+    (re.compile(r"was blocked\. For security, Claude Code may only"), "outside-the-working-folders"),
     (re.compile(r"Node\.js v[\d.]+ is not installed"), "node-version-is-not-installed"),
 )
 MISSING_TOOL = re.compile(

@@ -10,11 +10,11 @@
   "synced": {
    "files": {
     "plugins/baransu/skills/_shared/nest.md": "0a6e0fc8e5bb91d3c2afdcfde8f211ded44574ee438d9eecd1f1bca581cb675c",
-    "plugins/baransu/skills/_shared/scripts/nest/nest.mjs": "1f82aca1a633131580b3ccd7a76bf022f73305353e6316db2adcd6c5c58dd44e",
-    "plugins/baransu/skills/swarm/SKILL.md": "c1c5c0950857658b1717f10ae7ecf947ed3f5e2e021995d1926397c3c7d783e4"
+    "plugins/baransu/skills/_shared/scripts/nest/nest.mjs": "72a6173c537e498877667c89cdb2205c131f2cf2c20763d1e16dafba506ae96b",
+    "plugins/baransu/skills/swarm/SKILL.md": "18454ba2e5a897e817cef2b3a1e0f38ab35b6f2eacde6db2937cb356d97f46a9"
    },
-   "head": "d81dcc73c797e87807692c3b9f2984657ce2e6ea",
-   "when": "2026-12-23T05:11:44+00:00"
+   "head": "8b0b5a3350112954fdc8c569c5d4c75c7304c487",
+   "when": "2026-12-23T07:23:54+00:00"
   }
  }
 }
