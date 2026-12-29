@@ -1,85 +1,89 @@
 ---
 name: design-principle
 compatibility: Designed for Claude Code; ported to Codex.
-description: "When the user picks, refuses or corrects something for a reason that would hold across this whole project, or wants agents to know what they care about here, open this, and leave it where the next agent will meet it."
+description: "When the user picks, refuses or corrects something for a reason that would hold across this whole project, or wants agents to know what they are after here, open this before you write a rule or a check: talk until the goal behind it is clear, then leave the next agent a way to reach it without them."
 ---
 
-# design-principle — said once, and the next stranger chooses as the owner would
+# design-principle — where we are going, how we choose on the way, how we know
 
-Asked to choose between two things, an agent mostly picks what the owner wants. It goes wrong in the middle of other work, where nothing tells it that it is choosing: it settles a tone, a shape, a place to stop, and never knows there was a question. What the owner taught the last agent does not help, because this one has not met it, and may be another program altogether.
+What an owner is after decides the work, and it lives in one head. Every agent who comes aboard is new. It never heard what was said to the last one, and it settles a hundred small things a day without noticing that any of them was a question.
 
-So the project keeps a few sentences where every agent meets them, some as it starts and some as it comes to one kind of work: how the owner chooses here, and how they can tell that it came out right. Those are one sentence, read twice. Before the work it says how to choose; after the work it says whether this is it. Kept apart they drift, into a principle nobody can find in the result and a check nobody remembers the reason for.
+A ship sent out alone needs three things from whoever sends her. Where she is bound: that is the goal. How to choose when wind and water pull apart: that is principle. How to tell where she is: that is verification. The goal is what the voyage is for, and the other two serve it. There are rocks she must never touch and there is always a better way to sail, and both matter only because there is somewhere to get to. Without a goal a principle is a habit, and a check stands guard over something nobody wanted.
+
+So there are two questions, and the first is not yours to answer alone. Where do they want to get? And with them not there, what will tell the next stranger whether it is getting there?
 
 ## Outcome Contract
 
-- **Outcome**: The project says how its owner chooses and what success is to them, more truly than before and hardly longer; or it is left alone, because what came up was a detail.
-- **Done when**: The sentence stands where Claude Code, Codex and agy all read it, and the owner has seen it word for word; for the whole project, the report is in front of them and only what they picked is written.
-- **Evidence**: What the owner said, refused, undid, had made again, or went to look at before they were satisfied.
-- **Output**: In Traditional Chinese: the sentence as it now stands, the one it replaced, and which part of it is your guess. For the whole project, a short numbered report.
-- **Automation**: ultracode=neutral, loop=not-drivable（the choices are one person's; there is nothing to repeat）
+- **Outcome**: The owner recognizes their goal in what you said, and a stranger can reach for it here without them.
+- **Done when**: They have said that it is theirs; what must never happen is stopped by something you have seen stop it; an agent can find out for itself how near the goal it is; and what neither of those can carry stands in a few words where every agent reads them, or you have said that nothing carries it yet.
+- **Evidence**: What they said, refused, undid or went to look at; and the verification, seen catching what is wrong and passing what is right.
+- **Output**: In Traditional Chinese: first the talk; afterwards the goal, how to choose on the way, how it is known, and how good it is so far.
+- **Automation**: ultracode=neutral, loop=not-drivable（what is wanted is one person's to say）
 - **Telemetry**: on invocation, append one selection record per `../_shared/selection-telemetry.md`.
 
-## A sentence worth keeping
+## Where do you want to get?
 
-It holds judgment, the part of the work no check can do for an agent. It may be about beauty, about how to think, about what this business is really for, about how the system is cut at its largest, about how a thing should feel in the hand. Three kinds decide something:
+People seldom know what they want until they meet something that is not it. That is why this mostly begins with something that just happened, and why what happened is the way in and not the subject. A wrong number on a screen may be about a customer who installs a thing once and never has to ask. Listen for that. When there is only an idea in the air and nothing to meet yet, `$baransu:try-it` makes something to meet.
 
-- a **trade**: which of two good things gives way to the other;
-- a **default**: what to do when nobody said, and what would be reason enough to do otherwise;
-- a **line**: what is not given up, whatever it costs. There are very few.
+Say back the goal you heard, as the one it is for would see it on the day it came out right, and what you think gives way for it. Say which part you made up, the reason most of all, since they hardly ever give one. Hear, too, whether they are telling you of something that must never happen or of something that should keep getting better. It is often both in one breath, and later they ask for different things. Then lean on it. Carry it to a place where it costs something else they love, and ask whether they would still hold on. What they answer there tells you more than their agreeing did, and usually changes what you heard.
 
-Each says why, and ends with its bar: what someone would see, hear or feel when it came out right, or what the owner would go and check. If the work could clear the bar and still lose what mattered, the bar is wrong. “Quality matters” is none of the three: it tells nobody what to do.
+It is found when they recognize it, not when you have argued it well, and until then there is nothing to build. If they have left you alone with it, take the reading you trust most and mark your guesses.
 
-They stand in the order they win, lines first, and what `AGENTS.md` says wins over a page. So where a sentence stands is part of what it says. When two of them pull an agent apart and the owner has not said which holds, the order is your guess, and you say so.
+Two who drift off together feel no drift. The water around them is as still as if they lay at anchor, and the further out they are, the surer they sound to each other. Nothing inside the talk can tell you, and nothing inside it can tell them. So hold even the words you both love as the last thing that was said, and not as the thing itself. What happened at the beginning was there before either of you spoke, and it has not moved.
 
-If every file were rewritten and every tool replaced, would it still be right? If not, it is a detail. A detail goes out of date and then leads agents wrong with the owner's authority behind it, so it stays where details live: the work itself, a README, `$baransu:left-shift`. What a machine can check is given to the machine, through a type, a test or `$baransu:lint`, and only what the machine cannot see is left to a sentence. There is often an idea behind the detail, and that is what to take.
+`$baransu:think` is how the owner climbs up to look, whenever they choose to. When they do, do not defend the place you had reached. Come up with empty hands, and let what is seen from there be the first thing you know.
 
-Make a sentence truer before you add one. What just happened is usually a case that an existing sentence covers badly: rewrite it so that the old cases and the new one both come out right. Add one only when none of them is about this. Few is what makes them read; when two would send an agent the same way, they are one.
+## What will tell the next stranger?
 
-Stay close to the owner's own words. They seldom say why, so write the reason you believe and tell them it is a guess: a wrong reason in front of them is corrected in a few words, a missing one never is.
+This one is yours. They have said where they want to get, and which rope you pull is nothing to ask them about.
 
-Then read it as the stranger will, once on the next open piece of work here and once on a job nearby that it could turn aside. It should change the first and leave the second alone.
+Most of the way a stranger goes right with nothing from you, and further every year. Which part that is cannot be guessed, by you least of all; `$baransu:try-it` puts one on the water and shows you. Leave that part alone, since telling an agent what it would have done anyway only makes it read more and heed less. What is left is yours: where it went wrong and never knew, where it stopped because the work looked done, with the goal still a long way off. At each of those places find what would tell it. A machine that looks tells everyone the same and costs nothing until it is asked: something this project already runs, a type, a linter, `$baransu:lint`, a test where the thing has to be run to be seen. Next best is work laid out so that it comes right by itself, and `$baransu:left-shift` knows how. Words come last. Every agent pays to read them and each takes them its own way, so they are for what only a mind can carry: how to think, what is beautiful, roughly which way.
 
-## Where it stands
+For what must never happen, it has to stop her. Run something into it and see it hold, then see good work pass. It speaks only to the one who touches it, and says why and which way instead. One that can be slipped round is worse than none, because nobody watches the water there any more.
 
-`AGENTS.md` at the project's root is what every agent reads as it starts, so it holds only two things: a short account of what this project is after and what holds whatever the work is, and a table of the moments when there is more to read. The sentences themselves stand in `.agent/<situation>.md`, one file for each kind of moment.
+For what should keep getting better, stopping is no help; she needs to see. Give the stranger something it can do for itself, as often as it likes, that shows how far there is to go: use the thing the way the one it is for will use it, take the measure in bad weather too, lay the new piece beside the one the owner loved. Then it can go on alone until it is there. Without that it stops when it runs out of ideas, and calls that done.
+
+Find out where you are before you say where to go. And what is learned on the way comes back, or the next stranger has to learn it again. Whoever has measured that it got further moves the mark. What the goal is, and what is loved, stay the owner's to say; and whenever they are truly satisfied, that is where the next stranger starts from: nothing sinks below it again, and the goal is as far ahead as it was. That is how a project comes to know its owner better with use.
+
+Taste cannot be measured. Put a check on it and what you get is work that passes the check. What tells a stranger there is the finished piece, and a few words beside it.
+
+## The few words
+
+One page for each kind of work, `.agent/<situation>.md`, with the goal first, because the rest is read by its light:
 
 ```markdown
-## How we choose here
+Goal: <what it is when it has come out right, as the one it is for would see it>.
 
-<Two to four sentences: what this is for, and how to choose everywhere in it.>
+- Never <what>, because <why>.
+- We would rather <this> than <that>, because <why>.
 
-When you are about to settle something nobody settled for you, you are choosing. What you were asked to do comes first; then find the moment below and read its page before you start, and look at the result through it once more before you call it done. Where two of these pull apart, the one that stands first holds.
+To see where you are: <the command to run, the way to use it, the piece to lay beside it>.
+So far: <how good the best one is: a number, or finished work the owner loved, by path>.
+Measured it further? Write that above.
+```
+
+Write down only what would still be true if every file were rewritten and every tool replaced; anything less grows old and then leads strangers wrong in the owner's name. What just happened mostly makes words that already stand truer, and seldom needs its own. What something else has come to carry leaves the page, and so does what a stranger now does well unasked. Where two pull apart, the one that stands first wins. What the owner refused is not shown, because a stranger learns from that just as fast.
+
+Codex and agy read `AGENTS.md` as they start, and Claude Code reads `CLAUDE.md`, which therefore carries the line `@AGENTS.md`. None of them opens `.agent/` by itself, so `AGENTS.md` says what the project is for and names the moment that leads to each page:
+
+```markdown
+## Where we are going, and how we choose
+
+<Two to four sentences: what this is for, and what gives way to what everywhere in it.>
+
+When you settle something nobody settled for you, you are choosing. What you were asked to do comes first; then read the page for what you are about to do, before you start, and see where you are once more before you call it done.
 
 | When you are about to | Read |
 |---|---|
-| <the moment> | `.agent/<situation>.md` |
+| <the moment, as someone about to do it would recognize it> | `.agent/<situation>.md` |
 ```
 
-No agent opens `.agent/` by itself, so the moment in the table is the trigger. Name it the way someone about to do that work would recognize it, “make or change anything that moves on screen”, not a topic such as “animation”.
+Agents are who these are for, so English will do; what they say is told to the owner in Traditional Chinese. What was said in the talk stays there.
 
-A page holds sentences in these forms, the ones that win first, and under each the finished work the owner approved that shows it, by path, because a stranger learns a feeling faster from a piece than from words. What they refused is not named: a stranger learns from that just as fast. It is no place for steps or settings:
+## The whole project at once
 
-```markdown
-- Never <what>, because <why>. It has held when <what someone would check>.
-- We would rather <this> than <that>, because <why>. It has come out right when <what someone would see, hear, feel or check>.
-  Shown by: `<path>`
-- Unless <reason enough>, <what to do>, because <why>. It has come out right when <…>.
-```
+The owner has been showing what they are after all along: in what they undid, refused and had made again, more than in what they let pass. It is in the work, its history, and their own messages in past conversations here (`~/.claude/projects/`, `~/.codex/sessions/`; agy's cannot be read, so say so). Bring the few goals you would stand behind, what shows each, and how a stranger could tell today whether it is getting there. Bring also what has gone old. Then the talk begins.
 
-Codex and agy read `AGENTS.md`; Claude Code reads `CLAUDE.md` instead, so that file carries the line `@AGENTS.md`. Create whichever is missing. The line hands Claude everything else in `AGENTS.md` too: read both first, and tell the owner if they disagree. Write in the language of the file you join, or in the owner's when the file is new.
+## When nobody asked
 
-Most agents who read these came for something else, and colleagues read them too. What the owner said in a conversation stays in the conversation; only the sentence goes in.
-
-## Something just happened
-
-The owner calls this after a choice, a refusal, a correction or a piece they liked, or says outright that something holds for the whole project. Either is their consent: find the idea behind what happened, write it, and show it. The work it came from goes on.
-
-## The whole project
-
-Called on the project, or with nothing before it to take an idea from. Look for what the owner has already shown: what they undid, refused or had made again says more than what they let pass. It is in the work itself, the history, the documents, and their own messages in past conversations about this project (Claude Code's under `~/.claude/projects/`, Codex's under `~/.codex/sessions/`; agy's cannot be read, so say so). A message there that another agent wrote is not the owner speaking.
-
-Report the few sentences you would stand behind, each as it would be written, with what shows it and how sure you are. Name each sentence already there that has become untrue or was a detail all along, and any two that pull against each other, with the one you think gives way. Then let them pick, and write only that.
-
-## Nobody called
-
-You noticed it yourself while doing something else. Finish that work, then say in one line the sentence you think you heard and that `$baransu:design-principle` keeps it. A yes is as good as the call. Silence is a no: leave it, and do not bring it up again.
+You may hear it while doing something else. Finish that, then say in one line what you think you heard and that `$baransu:design-principle` is where it is settled. Silence is a no.

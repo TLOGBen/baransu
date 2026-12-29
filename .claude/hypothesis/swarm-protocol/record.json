@@ -11,10 +11,10 @@
    "files": {
     "plugins/baransu/skills/_shared/nest.md": "134f93c8135e8075ae3d46b20f29eadb009ece73a9f6aa9c7358386183264abb",
     "plugins/baransu/skills/_shared/scripts/nest/nest.mjs": "511ba33ae7e09f1204cd4bda2696a2e8fb35c1743af9bc7431b93cd3c8063366",
-    "plugins/baransu/skills/swarm/SKILL.md": "d730049fd62d0bdf00b265afc8834d73df7261a145d91a3770d4fc5b745966b4"
+    "plugins/baransu/skills/swarm/SKILL.md": "85b690d0f0e84d6d7d7f311110197bfcfcbfcb4eeb24b23ca34d82569de3c3cc"
    },
-   "head": "dddddc08b91ae242a147adb517d2c97e21306d8b",
-   "when": "2026-12-23T09:09:21+00:00"
+   "head": "a0f71775afdd9b178c7b248d93f3613c7d6199cb",
+   "when": "2026-12-29T06:33:37+00:00"
   }
  }
 }

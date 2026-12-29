@@ -6,7 +6,7 @@
 
 <p align="center"><b>バランス。動手前先想，做完後驗證。</b></p>
 
-<p align="center">28 個 skill · Claude Code 與 Codex · v8.73.1</p>
+<p align="center">28 個 skill · Claude Code 與 Codex · v8.74.0</p>
 
 Codex skill 圖示放在各 skill 的 `assets/`，由 `agents/openai.yaml` 引用。7.3.3 修正圖示路徑，既有安裝需更新 plugin。
 
@@ -39,8 +39,8 @@ Codex skill 圖示放在各 skill 的 `assets/`，由 `agents/openai.yaml` 引�
 <p><i>動手之前，先把「要什麼」和「怎樣才算做完」說清楚。</i></p>
 <b><code>/baransu:think</code></b>：慢想——先找出答案取決於什麼（決定性的未知按分支各估一份），再教業界用詞、深化題目，再復述對焦、表態、兩向攻擊，留一份計畫，不寫程式<br>
 <b><code>/baransu:draft</code></b>：方向定了、形狀還不明顯時，先寫呼叫端用法，兩個互相看不到的設計者各畫一版，選定後把骨架（型別、簽名、未實作的本體）寫進 repo，當作實作的合約<br>
-<b><code>/baransu:try-it</code></b>：有新點子、還不知道怎樣才合適時，快快做幾個不同的粗略原型，看著它們一起想；方案一定，原型就全部刪掉<br>
-<b><code>/baransu:design-principle</code></b>：把你在這個專案怎麼選、怎樣才算好寫成幾句話，下一個 agent 開工就看得到，越用越準<br>
+<b><code>/baransu:try-it</code></b>：有靈感、兩個方案選不下去或想法一直繞圈時，它會自己做幾個粗略的小東西放在你們眼前，一起看著想；方案一定就全部丟掉<br>
+<b><code>/baransu:design-principle</code></b>：先跟你談出這個專案的目標，再留給下一個 agent 路上怎麼選、怎麼知道自己到了沒：絕不能發生的擋下來，要越做越好的讓它自己看得到還差多遠<br>
 <b><code>/baransu:sayagain</code></b>：用白話重述你的目標和想解決的問題，讓你確認它懂了<br>
 <b><code>/baransu:domain-modeling</code></b>：邊設計邊把專案用詞磨精確、寫進 <code>CONTEXT.md</code>，難回頭的決定記成 ADR
 </td>
