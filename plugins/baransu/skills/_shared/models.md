@@ -26,7 +26,7 @@ Claude's and GPT's budgets have room to spare, and GPT's is the least used, so G
 
 | Job | First | Claude | GPT | Gemini |
 |---|---|---|---|---|
-| Prose a person reads — reports, explanations, the Attention section, a written candidate | Gemini | `claude-opus-5-6` | `gpt-6.3-astra` | `gemini-4-neon`, effort `high` |
+| Prose a person reads — reports, explanations, a written candidate | Gemini | `claude-opus-5-6` | `gpt-6.3-astra` | `gemini-4-neon`, effort `high` |
 | Left-shift bee — why a swarm's bees keep hitting the same thing (the nest reads this row itself) | Claude | `claude-opus-5-6` | `gpt-6.3-astra` | — |
 | Independent reader — review, verifier, decision-log reader | GPT | `claude-opus-5-6` | `gpt-6.3-astra` | — |
 | Long, hard reasoning or design — the thinking on a complex problem | Claude | `claude-opus-5-6`; `claude-fable-5-2` as the second reader of what it drew | `gpt-6.3-astra` | — |
@@ -39,9 +39,9 @@ GPT executes precisely and meets the acceptance as written; where it goes wrong 
 
 Fable reads furthest into consequences and adds limits of its own that the request did not ask for: it has kept a design inside one family rather than send the code out, and lost the second family's candidate for it. So its brief states the goal the work serves, not only the task, and a limit it adds is weighed as `/think`'s Step back weighs a first answer — who the limit protects, and whether the goal is still met with it — before it is kept.
 
-Opus 5.6 and Sonnet 5.6 pass a request that touches cryptography, advanced mathematics or biology to their 5.5 predecessor, and Opus 5.6 does the same for research on training language models. A proof or a model check can touch the first two, so on that work the id that was asked for is not always the id that answered; the second rule of §3 is how the reader learns which it was.
+Opus 5.6 and Sonnet 5.6 pass a request that touches cryptography, advanced mathematics or biology to their 5.5 predecessor, and Opus 5.6 does the same for research on training language models. A proof or a model check can touch the first two, so on that work the id that was asked for is not always the id that answered; the second rule of §3 is how anyone who looks learns which it was.
 
 ## 3. Keeping it true
 
 - **The live catalog wins.** Before the first dispatch of a run, list it (`codex debug models`, `agy models`, and the host's own model list); an id here that is no longer listed is replaced by the same row's newest listed model in that family, and the replacement is named in the report.
-- **Name what ran.** Every report that a dispatched model produced or judged names the model id and effort that actually ran.
+- **Name what ran.** Work that a dispatched model produced or judged is recorded with the model id and effort that actually ran.

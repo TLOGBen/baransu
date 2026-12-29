@@ -60,7 +60,7 @@ A path that holds such a place only deeper down, such as `.`, is let through.
 | `units` | one row per bee: its task, harness, model, effort, pass, its keeper's process id, when it was born, last spoke and ended, and why |
 | `reports` | what bees and the nest wrote about a task: type `report`, `question` or `check`, the attempt, the unit, and whether a command has acted on it (`read`) |
 | `finds` | what scouts found: the place (`file`, `line` of the first cite), the text, the kind, every cite with its quote, its named `fields`, the model that wrote it, and the reviewer's unit, verdict and reason |
-| `decisions` | the decision log, and which rows the user has been shown |
+| `decisions` | the decision log |
 | `gates` | the checks run before a find or a report is taken |
 | `models` | for each harness and model, how many bees in a row ended having done nothing, and whether it is taken out |
 | `bumps` | each command of a bee that was refused or failed, as the bee's own output shows it: the unit, a name for the trouble with paths and numbers taken out, the command, what came back, and the left-shift task that looked at it |
@@ -83,7 +83,7 @@ A bee's output can only go to a file while it runs, so `logs/<unit>.*` exists fo
 
 ## What `run` does
 
-Every three seconds, in one transaction: it settles each bee that has ended or gone silent, then fills the free seats. No bee starts on a task or a path that another bee's process is still on. It returns, with the status line, the board and the new decision rows, as soon as one of these is true: a bee asked a question; a task became a gap; a task reported and has no acceptance command; a model was taken out; a task has no model left; nothing is running and nothing can start; every task is verified or a gap. Bees still working go on working; the next `run` finds them. A nest has one `run`: a second one takes over, and the first ends at its next step and says so.
+Every three seconds, in one transaction: it settles each bee that has ended or gone silent, then fills the free seats. No bee starts on a task or a path that another bee's process is still on. It returns, with the status line and the board, as soon as one of these is true: a bee asked a question; a task became a gap; a task reported and has no acceptance command; a model was taken out; a task has no model left; nothing is running and nothing can start; every task is verified or a gap. Bees still working go on working; the next `run` finds them. A nest has one `run`: a second one takes over, and the first ends at its next step and says so.
 
 Settling a bee whose task it still owns:
 
@@ -138,6 +138,6 @@ The task protocol is model-checked in this repo's `.claude/hypothesis/swarm-prot
 | `resume` | `ResumeAfterUser`; `AnswerLead`, which sets `env_fixed` for env | the answer goes into the task; the bee that carries on reads it in its brief. With no `Free(w)` the step waits in the nest and `run` (filling) takes it before it starts a `ready` task |
 | `accept` | `Take` on `ev`, `Verify`, then `Promote` / `Cascade`; `AcceptLeaving` while the bee that reported is still leaving | refused without an unread report (R1) |
 | `fail` | `FailNow` while the task's bee lives; otherwise `Take` on `noev`, `Retry` or `FailAttempt` | ends the task's bee first, and is refused when it does not stop |
-| `show` | reads only; what `Compact` recovers from; `MarkPathWait` | `can start` lists `Startable` tasks, longest chain behind first (R12); a `ready` task's `waits for` is `Holder(t)`, worked out each time rather than stored, so it is never stale |
+| `show` | reads only; what `Compact` recovers from; `MarkPathWait` | the goal comes first, as `set goal` took it; `can start` lists `Startable` tasks, longest chain behind first (R12); a `ready` task's `waits for` is `Holder(t)`, worked out each time rather than stored, so it is never stale |
 | `split` | not in the model | the model treats the parts as `AddTask`. It takes a task not yet ended — `ready`, `waiting`, `blocked`, or `running` once its bee has left an unread report |
 | — | `StartJob`, `JobDone`, `Report`, `Leave`, `Vanish` | the bee's own steps; the program never acts for a bee |

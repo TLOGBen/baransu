@@ -1,7 +1,7 @@
 ---
 name: try-it
 compatibility: Designed for Claude Code; ported to Codex.
-description: "When an idea turns up, someone wonders “what if” or “should we”, two options keep trading places, or the thinking goes round in circles, don't argue it out and don't wait to be asked: open this and put something rough in front of you both, to think with and then throw away."
+description: "When an idea turns up, someone wonders “what if” or wants to try something, two options keep trading places, or the thinking goes round in circles, don't argue it out and don't wait to be asked: open this and put something rough in front of you both, to think with and then throw away."
 ---
 
 # try-it — a paper boat
@@ -35,12 +35,12 @@ Ask what would have to be true for this to suit, and start with what is least li
 
 One boat three times over is still one boat, so let them differ in kind. When the question is A or B, do not only build A and B and compare how they look. Find the moment where the two would part, and try them there; often neither was the question, and a third way is standing in plain sight. Any tool, skill or model will do, and so will a sketch, ten seconds of sound, a paragraph, or a conversation acted out. Keep it rough. Polish hides the question and makes a boat hard to let go.
 
-Words meant for agents float in every reading, because you already know what they mean. Their water is a stranger at work. Send two on the same real errand, one with the words and one without, tell neither what you are looking for, and look at what they made and not at what they say of it. Where both come out alike, the words were never needed, however true they are. One stranger may be luck; send another pair before you believe it.
+Words meant for agents float in every reading, because you already know what they mean. Their water is a stranger at work. Send two on the same real errand, each in its own copy, one with the words and one without, tell neither what you are looking for, and look at what they made and not at what they say of it. Hold each up to what the owner is after, not to the other. Where the one without got there, the words were never needed, however true they are; where the one with them did not, it is not words that will do it. One stranger may be luck; send another pair before you believe it.
 
 Look yourself before you show it, and let the first change the next. Then put the pieces in front of the owner, before your words about them, beside what is there now, since a thing that is fine alone can be wrong in its place. Say what each ruled out or left standing. What they say back is the next boat.
 
 ## Let it go
 
-When the owner settles on a form, or drops the idea, say what suits in a sentence or two that would make sense to someone who never saw a piece. Say only what does suit: describing the others hands them on. Then delete every piece, the one they liked included, and say so. Making it for real is a new start from that sentence, and if the sentence holds beyond this idea, `$baransu:design-principle` is where it belongs.
+When the owner settles on a form, or drops the idea, say what suits in a sentence or two that would make sense to someone who never saw a piece. Say only what does suit: describing the others hands them on. Then delete every piece, the one they liked included, and say so. Making it for real is a new start from that sentence, and if the sentence holds beyond this idea, `$baransu:principle` is where it belongs.
 
-What can be shown in the conversation needs no file. The rest lives outside the project, in the one place this project ever has for it, `try-it/<project folder name>/` in the system's temporary directory, along with whatever your tools leave behind. Most ideas are never settled, only forgotten, so clear out what an earlier one left there before you begin.
+What can be shown in the conversation needs no file. The rest lives outside the project, along with whatever your tools leave behind, in a new folder you make straight under the system's temporary directory, its name beginning with `try-it-`. Most ideas are never settled, only forgotten, so before you begin, clear out the ones there that nobody has touched for a day; a fresher one may be another conversation still thinking.

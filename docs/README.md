@@ -27,7 +27,7 @@ baransu 是一個簡單的練習：把「該輕的任務走輕量路徑、該重
 | [構想](skills/plan.md) | [`/think`](skills/plan.md#think) | 動手前審議，留下一份計畫，不寫程式 |
 | | [`/draft`](skills/plan.md#draft) | 動手前先畫骨架：兩版獨立設計，選定後寫成實作的合約 |
 | | [`/try-it`](skills/plan.md#try-it) | 想法繞圈時，放個粗略的東西在眼前一起看，看過就丟 |
-| | [`/design-principle`](skills/plan.md#design-principle) | 先談出目標，再讓下一個 agent 不用你在旁邊也走得到：原則、驗證，最後才是幾句話 |
+| | [`/principle`](skills/plan.md#principle) | 先談出目標，再讓下一個 agent 不用你在旁邊也走得到：原則、驗證，最後才是幾句話 |
 | [驗證](skills/verify.md) | [`/review`](skills/verify.md#review) | 乾淨 context 獨立重驗任何產出 |
 | | [`/hunt`](skills/verify.md#hunt) | 從症狀追到根因，確認後才修 |
 | | [`/prove-it`](skills/verify.md#prove-it) | 實際跑一次，證明說有問題的真的有問題、說完成的真的完成；「所有情況」的宣稱讀 `/hypothesis` 的假說 |

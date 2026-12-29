@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, seq INTEGER, json TEXT);
 CREATE TABLE IF NOT EXISTS units (id TEXT PRIMARY KEY, task TEXT, harness TEXT, model TEXT, effort TEXT, pass TEXT, pid INTEGER, born INTEGER, seen INTEGER, died INTEGER, cause TEXT);
 CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY, task TEXT, attempt INTEGER, unit TEXT, type TEXT, who TEXT, body TEXT, at INTEGER, read INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS finds (id INTEGER PRIMARY KEY, task TEXT, unit TEXT, model TEXT, file TEXT, line INTEGER, body TEXT, kind TEXT, cites TEXT, fields TEXT, at INTEGER, judge TEXT, verdict TEXT, reason TEXT);
-CREATE TABLE IF NOT EXISTS decisions (id INTEGER PRIMARY KEY, ts TEXT, phase TEXT, decision TEXT, why TEXT, evidence TEXT, result TEXT, shown INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS decisions (id INTEGER PRIMARY KEY, ts TEXT, phase TEXT, decision TEXT, why TEXT, evidence TEXT, result TEXT);
 CREATE TABLE IF NOT EXISTS gates (id TEXT PRIMARY KEY, at TEXT, cmd TEXT);
 CREATE TABLE IF NOT EXISTS output (unit TEXT PRIMARY KEY, body TEXT);
 CREATE TABLE IF NOT EXISTS bumps (id INTEGER PRIMARY KEY, unit TEXT, name TEXT, act TEXT, said TEXT, look TEXT);
@@ -256,10 +256,9 @@ const status = () => {
     ` · free seats ${Math.max(0, Number(meta("seats") ?? 0) - n("running"))}` + (can.length ? ` · can start: ${can.join(", ")}` : "") + ` · laid out at ${meta("head") ?? "no commit"}` + (f ? `\n${f}` : "")
   );
 };
-const newRows = () => {
-  const rows = all("SELECT * FROM decisions WHERE shown = 0 ORDER BY id");
-  exec("UPDATE decisions SET shown = 1 WHERE shown = 0");
-  return rows.length ? `\n\ndecisions since the last report:\n${table(["time", "phase", "decision", "why", "evidence", "result"], rows.map((r) => [r.ts.slice(11, 16), r.phase, r.decision, r.why, r.evidence, r.result]))}` : "";
+const decisionTable = () => {
+  const rows = all("SELECT * FROM decisions ORDER BY id");
+  return rows.length ? `\ndecisions:\n${table(["time", "phase", "decision", "why", "evidence", "result"], rows.map((r) => [r.ts.slice(0, 16).replace("T", " "), r.phase, r.decision, r.why, r.evidence, r.result]), Infinity)}` : "";
 };
 
 const modelList = (models, what) => {
@@ -833,7 +832,7 @@ if (cmd === "run") {
     if (meta("run") !== turn) return;
     meta("run", "");
     load();
-    say(`\n${status()}\n\n${boardTable()}${newRows()}`);
+    say(`\n${status()}\n\n${boardTable()}`);
   });
   flush();
   process.exit(0);
@@ -1009,12 +1008,13 @@ tx(() => {
     const waiting = tasks.filter(awaitsUser);
     const reports = all("SELECT DISTINCT task FROM reports WHERE read = 0").map((r) => r.task);
     const down = all("SELECT key FROM models WHERE down = 1").map((r) => r.key);
+    if (meta("goal")) say(`The job: ${meta("goal")}\n`);
     say(`${status()}\n\n${boardTable()}`);
     for (const t of waiting) say(`\nwaiting on the user (${t.id}): ${t.awaits.question}`);
     if (reports.length) say(`\nunread reports: ${reports.join(", ")}`);
     if (down.length) say(`\nmodels taken out: ${down.join(", ")}`);
     if (meta("summary")) say(`\nsummary:\n${meta("summary")}`);
-    say(newRows());
+    say(decisionTable());
     return;
   } else refuse(`unknown command ${cmd}\n${USAGE}`);
   save();

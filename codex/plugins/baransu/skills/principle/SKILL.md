@@ -1,10 +1,10 @@
 ---
-name: design-principle
+name: principle
 compatibility: Designed for Claude Code; ported to Codex.
 description: "When the user picks, refuses or corrects something for a reason that would hold across this whole project, or wants agents to know what they are after here, open this before you write a rule or a check: talk until the goal behind it is clear, then leave the next agent a way to reach it without them."
 ---
 
-# design-principle — where we are going, how we choose on the way, how we know
+# principle — where we are going, how we choose on the way, how we know
 
 What an owner is after decides the work, and it lives in one head. Every agent who comes aboard is new. It never heard what was said to the last one, and it settles a hundred small things a day without noticing that any of them was a question.
 
@@ -27,7 +27,7 @@ People seldom know what they want until they meet something that is not it. That
 
 Say back the goal you heard, as the one it is for would see it on the day it came out right, and what you think gives way for it. Say which part you made up, the reason most of all, since they hardly ever give one. Hear, too, whether they are telling you of something that must never happen or of something that should keep getting better. It is often both in one breath, and later they ask for different things. Then lean on it. Carry it to a place where it costs something else they love, and ask whether they would still hold on. What they answer there tells you more than their agreeing did, and usually changes what you heard.
 
-It is found when they recognize it, not when you have argued it well, and until then there is nothing to build. If they have left you alone with it, take the reading you trust most and mark your guesses.
+It is found when they recognize it, not when you have argued it well. Until then you hold a guess: with them there, keep talking; without them, go by it and call it one.
 
 Two who drift off together feel no drift. The water around them is as still as if they lay at anchor, and the further out they are, the surer they sound to each other. Nothing inside the talk can tell you, and nothing inside it can tell them. So hold even the words you both love as the last thing that was said, and not as the thing itself. What happened at the beginning was there before either of you spoke, and it has not moved.
 
@@ -62,7 +62,7 @@ So far: <how good the best one is: a number, or finished work the owner loved, b
 Measured it further? Write that above.
 ```
 
-Write down only what would still be true if every file were rewritten and every tool replaced; anything less grows old and then leads strangers wrong in the owner's name. What just happened mostly makes words that already stand truer, and seldom needs its own. What something else has come to carry leaves the page, and so does what a stranger now does well unasked. Where two pull apart, the one that stands first wins. What the owner refused is not shown, because a stranger learns from that just as fast.
+Write down only what would still be true if every file were rewritten and every tool replaced; anything less grows old and then leads strangers wrong in the owner's name. What just happened mostly makes words that already stand truer, and seldom needs its own. What something else has come to carry leaves the page, and so does what a stranger now does well unasked. What the owner refused is not shown, because a stranger learns from that just as fast.
 
 Codex and agy read `AGENTS.md` as they start, and Claude Code reads `CLAUDE.md`, which therefore carries the line `@AGENTS.md`. None of them opens `.agent/` by itself, so `AGENTS.md` says what the project is for and names the moment that leads to each page:
 
@@ -71,7 +71,7 @@ Codex and agy read `AGENTS.md` as they start, and Claude Code reads `CLAUDE.md`,
 
 <Two to four sentences: what this is for, and what gives way to what everywhere in it.>
 
-When you settle something nobody settled for you, you are choosing. What you were asked to do comes first; then read the page for what you are about to do, before you start, and see where you are once more before you call it done.
+When you settle something nobody settled for you, you are choosing. What you were asked to do comes first; then read the page for what you are about to do, before you start, and see where you are once more before you call it done. Where two lines pull apart, the one that stands first wins.
 
 | When you are about to | Read |
 |---|---|
@@ -86,4 +86,4 @@ The owner has been showing what they are after all along: in what they undid, re
 
 ## When nobody asked
 
-You may hear it while doing something else. Finish that, then say in one line what you think you heard and that `$baransu:design-principle` is where it is settled. Silence is a no.
+You may hear it while doing something else. Finish that, then say in one line what you think you heard and that `$baransu:principle` is where it is settled. Silence is a no.

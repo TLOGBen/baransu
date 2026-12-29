@@ -6,7 +6,7 @@
 
 <p align="center"><b>バランス。動手前先想，做完後驗證。</b></p>
 
-<p align="center">28 個 skill · Claude Code 與 Codex · v8.74.0</p>
+<p align="center">28 個 skill · Claude Code 與 Codex · v8.75.0</p>
 
 Codex skill 圖示放在各 skill 的 `assets/`，由 `agents/openai.yaml` 引用。7.3.3 修正圖示路徑，既有安裝需更新 plugin。
 
@@ -40,7 +40,7 @@ Codex skill 圖示放在各 skill 的 `assets/`，由 `agents/openai.yaml` 引�
 <b><code>/baransu:think</code></b>：慢想——先找出答案取決於什麼（決定性的未知按分支各估一份），再教業界用詞、深化題目，再復述對焦、表態、兩向攻擊，留一份計畫，不寫程式<br>
 <b><code>/baransu:draft</code></b>：方向定了、形狀還不明顯時，先寫呼叫端用法，兩個互相看不到的設計者各畫一版，選定後把骨架（型別、簽名、未實作的本體）寫進 repo，當作實作的合約<br>
 <b><code>/baransu:try-it</code></b>：有靈感、兩個方案選不下去或想法一直繞圈時，它會自己做幾個粗略的小東西放在你們眼前，一起看著想；方案一定就全部丟掉<br>
-<b><code>/baransu:design-principle</code></b>：先跟你談出這個專案的目標，再留給下一個 agent 路上怎麼選、怎麼知道自己到了沒：絕不能發生的擋下來，要越做越好的讓它自己看得到還差多遠<br>
+<b><code>/baransu:principle</code></b>：先跟你談出這個專案的目標，再留給下一個 agent 路上怎麼選、怎麼知道自己到了沒：絕不能發生的擋下來，要越做越好的讓它自己看得到還差多遠<br>
 <b><code>/baransu:sayagain</code></b>：用白話重述你的目標和想解決的問題，讓你確認它懂了<br>
 <b><code>/baransu:domain-modeling</code></b>：邊設計邊把專案用詞磨精確、寫進 <code>CONTEXT.md</code>，難回頭的決定記成 ADR
 </td>
@@ -50,7 +50,7 @@ Codex skill 圖示放在各 skill 的 `assets/`，由 `agents/openai.yaml` 引�
 <td>
 <h3><a href="docs/skills/verify.md">驗證</a></h3>
 <p><i>換一雙乾淨的眼睛看，拿證據說話；乾淨的結果也是有效的結果。</i></p>
-<b><code>/baransu:review</code></b>：乾淨 context 的 reviewer 只讀不跑，找出每一個跟改動對不上的地方；判「成立」也要附原文，拿不準的列「不確定」，判定照規則算，不改目標<br>
+<b><code>/baransu:review</code></b>：乾淨 context 的 reviewer 只讀不跑，找出哪裡偏離了它本來要做的事、為什麼會偏，同一個根因的收成一個問題；判「成立」也要附原文，拿不準的列「不確定」，判定照規則算，不改目標<br>
 <b><code>/baransu:prove-it</code></b>：照使用者的方式實際跑一次，證明說有問題的真的有問題、說完成的真的完成，留下 review 讀得到的執行紀錄<br>
 <b><code>/baransu:hypothesis</code></b>：寫下假說，證明一件難測的事在所有順序、所有輸入下都成立，或重構前後行為一樣、答案已經是最好；先寫下「好」是什麼和要守的規則給你看，不等回覆就往下做，再從上下兩邊逼近：最好可能到哪、已經做到哪、還差多少，定稿後驗證並交出你能自己核對的證書；發現的問題交給 /prove-it 在真 app 重播、/hunt 追原因、紅綠燈修程式；紀錄就是一份 README，寫明涵蓋哪些程式、描述哪個版本，程式改過就重跑或 --maintain<br>
 <b><code>/baransu:hunt</code></b>：從症狀追到根因，指到 file:line 才動手修

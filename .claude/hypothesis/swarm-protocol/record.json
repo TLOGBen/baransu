@@ -9,12 +9,12 @@
   },
   "synced": {
    "files": {
-    "plugins/baransu/skills/_shared/nest.md": "134f93c8135e8075ae3d46b20f29eadb009ece73a9f6aa9c7358386183264abb",
-    "plugins/baransu/skills/_shared/scripts/nest/nest.mjs": "511ba33ae7e09f1204cd4bda2696a2e8fb35c1743af9bc7431b93cd3c8063366",
-    "plugins/baransu/skills/swarm/SKILL.md": "85b690d0f0e84d6d7d7f311110197bfcfcbfcb4eeb24b23ca34d82569de3c3cc"
+    "plugins/baransu/skills/_shared/nest.md": "f2f9a33d418cb2dc6c3f3a41ec6f12704aaecfe80ddd76ad86f334363ff43298",
+    "plugins/baransu/skills/_shared/scripts/nest/nest.mjs": "afc66654405dc9df2aa0a961473a8d8e92991a48ab2b38dfb4c820f2f6f4ce16",
+    "plugins/baransu/skills/swarm/SKILL.md": "21395f011870d5255a8fb179c47d3e28d5204e215b456bb7190bba49aade2f9b"
    },
-   "head": "a0f71775afdd9b178c7b248d93f3613c7d6199cb",
-   "when": "2026-12-29T06:33:37+00:00"
+   "head": "80471d4b512706869e22e7e02eba2d4787998aca",
+   "when": "2026-12-29T08:00:51+00:00"
   }
  }
 }
