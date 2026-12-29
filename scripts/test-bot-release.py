@@ -1,3 +1,4 @@
+import json
 import runpy
 import tempfile
 import unittest
@@ -21,18 +22,34 @@ class ReleaseTest(unittest.TestCase):
     def test_package(self):
         source = gate["ROOT"] / "dist/baransu-bot.zip"
         with zipfile.ZipFile(source) as archive:
-            version = gate["json"].loads(archive.read("plugin.json"))["version"]
+            version = json.loads(archive.read("plugin.json"))["version"]
             inspect = gate["inspect_package"]
             self.assertTrue(inspect(source, version)["guides"])
             with self.assertRaises(ValueError):
                 inspect(source, version + "-other")
             with tempfile.TemporaryDirectory() as tmp:
                 bad = Path(tmp) / "broken.zip"
-                with zipfile.ZipFile(bad, "w") as out:
-                    for name in archive.namelist():
-                        out.writestr(name, b"" if name.endswith("/guide.md") else archive.read(name))
-                with self.assertRaises(ValueError):
-                    inspect(bad, version)
+                base = "skills/baransu-bot/"
+                guide = base + "references/principle/guide.md"
+                self.assertIn(guide, archive.namelist())
+                for mode in ("move", "omit-with-index", "alter"):
+                    with self.subTest(mode=mode):
+                        with zipfile.ZipFile(bad, "w") as out:
+                            for name in archive.namelist():
+                                data = archive.read(name)
+                                if name == guide:
+                                    if mode == "move":
+                                        name = name.replace("references/", "misplaced/")
+                                    elif mode == "omit-with-index":
+                                        continue
+                                    else:
+                                        data += b"changed"
+                                if mode == "omit-with-index" and name == base + "SKILL.md":
+                                    data = b"".join(line for line in data.splitlines(True)
+                                                    if not line.startswith(b"- /principle "))
+                                out.writestr(name, data)
+                        with self.assertRaisesRegex(ValueError, "differs from source"):
+                            inspect(bad, version)
 
 
 if __name__ == "__main__":

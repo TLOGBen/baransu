@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import re
+import runpy
 import zipfile
 from pathlib import Path
 
@@ -31,6 +32,12 @@ def inspect_package(path, version):
         manifest = json.loads(archive.read("plugin.json"))
         if manifest["name"] != "baransu-bot" or manifest["version"] != version:
             raise ValueError("Unexpected package identity or version")
+        expected, source_version, _ = runpy.run_path(str(ROOT / "scripts/build-bot.py"))["package"]()
+        if source_version != version or set(names) != expected.keys():
+            raise ValueError("Package inventory differs from source")
+        for name, content in expected.items():
+            if archive.read(name) != content.encode("utf-8"):
+                raise ValueError(f"Package content differs from source: {name}")
         entry = archive.read(BASE + "SKILL.md").decode()
         guides = sorted(n for n in names if n.endswith("/guide.md") and n.count("/") == 4)
         indexed = re.findall(r"^- /([a-z0-9-]+) — ", entry, re.M)
