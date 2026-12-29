@@ -11,6 +11,15 @@ on:
       - "scripts/verify-*.py"
       - "Makefile"
       - ".github/workflows/bot-release-check.yml"
+  pull_request:
+    paths:
+      - "plugins/baransu/**"
+      - "codex/plugins/baransu/**"
+      - "bot/**"
+      - "scripts/build-bot.py"
+      - "scripts/verify-*.py"
+      - "Makefile"
+      - ".github/workflows/bot-release-check.yml"
   workflow_dispatch:
     inputs:
       private_bot_version:
