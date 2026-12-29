@@ -8,7 +8,7 @@ import re
 import sys
 from pathlib import Path
 
-DESCRIPTION = 'verify-codex-parity.py — 手動維護的 Codex 版與 Claude 版逐檔配對檢查。\n\nCodex 版（codex/plugins/baransu/）是手動維護的；本腳本只檢查「結構上沒有漏同步」：\n\n  1. plugins/baransu/skills/** 每個檔案在 codex/plugins/baransu/skills/** 有同路徑對應，\n     反之亦然；CODEX_ONLY 樣式（skill 內的 agents/openai.yaml 與 assets/icon-*.png）允許只存在於 Codex 版。\n  2. Claude 版 plugin.json 與 Codex 版 .codex-plugin/plugin.json 的 version 相同；Codex 版根目錄不能有帶 agent-plugins $schema 的 plugin.json（Codex 會因此不載入 hook）。\n  3. Codex 版的 hooks/lint.mjs 第一行記的原始碼雜湊，等於 lint 引擎與各 adapter 現在的原始碼\n     （plugins/baransu/hooks/{engine,util,adapters/codex,adapters/process,adapters/agy}/ 的 .ts）；agy 版的 agy/lint.mjs 記同一個雜湊。\n     不等就是改了原始碼沒重跑 make codex-lint agy-lint。\n  4. 兩份登記檔（Codex 的 hooks/hooks.json、agy 的 hooks.json）裡呼叫 lint.mjs 的項目都登記了 timeout；adapter 靠它決定寫回期限。\n\n內容是否正確移植不在本腳本範圍——那是 /codex-skill-transfer 稽核的工作（慣例見 docs/development.md）。\n\n用法：\n  python3 scripts/verify-codex-parity.py                       # repo 預設路徑\n  python3 scripts/verify-codex-parity.py <claude-plugin> <codex-plugin>   # fixture 測試用\n  python3 scripts/verify-codex-parity.py --lint-hash           # 印出原始碼雜湊（make codex-lint 寫進 lint.mjs）\n\nExit：0 = 配對一致；1 = 有漂移（一次列出全部）；2 = 檔案無法解析。\n標準函式庫 only。\n'
+DESCRIPTION = 'verify-codex-parity.py — 手動維護的 Codex 版與 Claude 版逐檔配對檢查。\n\nCodex 版（codex/plugins/baransu/）是手動維護的；本腳本只檢查「結構上沒有漏同步」：\n\n  1. plugins/baransu/skills/** 每個檔案在 codex/plugins/baransu/skills/** 有同路徑對應，\n     反之亦然；CODEX_ONLY 樣式（skill 內的 agents/openai.yaml 與 assets/icon-*.png）允許只存在於 Codex 版。\n  2. Claude 版 plugin.json 與 Codex 版 .codex-plugin/plugin.json 的 version 相同；Codex 版根目錄若有帶 agent-plugins $schema 的 plugin.json，要在自己的 extensions."com.openai".hooks 登記 hook（只有這樣 Codex 才會載入；0.175 起支援）。\n  3. Codex 版的 hooks/lint.mjs 第一行記的原始碼雜湊，等於 lint 引擎與各 adapter 現在的原始碼\n     （plugins/baransu/hooks/{engine,util,adapters/codex,adapters/process,adapters/agy}/ 的 .ts）；agy 版的 agy/lint.mjs 記同一個雜湊。\n     不等就是改了原始碼沒重跑 make codex-lint agy-lint。\n  4. 兩份登記檔（Codex 的 hooks/hooks.json、agy 的 hooks.json）裡呼叫 lint.mjs 的項目都登記了 timeout；adapter 靠它決定寫回期限。\n\n內容是否正確移植不在本腳本範圍；兩版可以不同的地方由 .claude/lint/sets/local/repo.toml 的 codex-* 檢查管。\n\n用法：\n  python3 scripts/verify-codex-parity.py                       # repo 預設路徑\n  python3 scripts/verify-codex-parity.py <claude-plugin> <codex-plugin>   # fixture 測試用\n  python3 scripts/verify-codex-parity.py --lint-hash           # 印出原始碼雜湊（make codex-lint 寫進 lint.mjs）\n\nExit：0 = 配對一致；1 = 有漂移（一次列出全部）；2 = 檔案無法解析。\n標準函式庫 only。\n'
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CLAUDE = REPO_ROOT / "plugins" / "baransu"
@@ -51,6 +51,18 @@ def read_version(manifest: Path) -> str | None:
         print(f"無法解析 {manifest}：{exc}")
         sys.exit(2)
 
+def drops_hooks(root_manifest: Path) -> bool:
+    try:
+        manifest = json.loads(root_manifest.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"無法解析 {root_manifest}：{exc}")
+        sys.exit(2)
+    if "agent-plugins.org" not in str(manifest.get("$schema")):
+        return False
+    extensions = manifest.get("extensions")
+    openai = extensions.get("com.openai") if isinstance(extensions, dict) else None
+    return not (isinstance(openai, dict) and openai.get("hooks"))
+
 def check(claude_plugin: Path, codex_plugin: Path) -> list[str]:
     v: list[str] = []
     claude = skill_files(claude_plugin / "skills")
@@ -64,8 +76,8 @@ def check(claude_plugin: Path, codex_plugin: Path) -> list[str]:
             v.append(f"Codex 版多出（Claude 版沒有）：skills/{rel}")
     cv = read_version(claude_plugin / ".claude-plugin" / "plugin.json")
     root_manifest = codex_plugin / "plugin.json"
-    if root_manifest.is_file() and "agent-plugins.org" in root_manifest.read_text(encoding="utf-8"):
-        v.append("Codex 版根目錄的 plugin.json 帶 agent-plugins 的 $schema：Codex 會因此不載入 hooks/hooks.json，lint 不會跑")
+    if root_manifest.is_file() and drops_hooks(root_manifest):
+        v.append('Codex 版根目錄的 plugin.json 帶 agent-plugins 的 $schema，卻沒有在 extensions."com.openai".hooks 登記 hook：Codex 不會載入 hooks/hooks.json，lint 不會跑')
     xv = read_version(codex_plugin / ".codex-plugin" / "plugin.json")
     if cv != xv:
         v.append(f"version 不一致：Claude {cv!r} vs Codex {xv!r}")

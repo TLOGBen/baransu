@@ -127,7 +127,6 @@ on = ["post:edit", "pre:commit"]
 severity = "error"
 scope = "diff"
 folder = "codex/plugins/baransu/skills"
-ignores = ["codex/plugins/baransu/skills/codex-skill-transfer/**"]
 forbid = 'spawn_agent|fork_turns|request_user_input|Port Adapter'
 message = "Codex 版不寫執行環境的工具名或 Port Adapter 段：派 agent 寫出 TOML 路徑、說開一個看不到對話的 subagent；要使用者決定的事用一句白話寫：照你建議的做下去，說出選了什麼；要他授權的只扣住那一步，其他照做（_shared/loop-contract.md §2）"
 
@@ -136,7 +135,7 @@ on = ["post:edit", "pre:commit"]
 severity = "error"
 scope = "diff"
 folder = "codex/plugins/baransu"
-forbid = '\.claude/(archived|design|draft|draw|evolve|health|hunt-report|learn|read|review|think|tmp|write)\b'
+forbid = '\.claude/(archived|design|draft|draw|health|hunt-report|learn|read|review|think|tmp|write)\b'
 message = "Codex 版的 skill 把自己的檔案存在 .codex/ 底下；寫成 .claude/，程式會找不到、考題會判錯。兩版共用的 .claude/lint、.claude/verify、.claude/swarm 照留"
 
 [check.show-me-user-only]

@@ -6,7 +6,7 @@
 
 <p align="center"><b>バランス。動手前先想，做完後驗證。</b></p>
 
-<p align="center">28 個 skill · Claude Code 與 Codex · v8.75.1</p>
+<p align="center">25 個 skill · Claude Code 與 Codex · v8.76.0</p>
 
 Codex skill 圖示放在各 skill 的 `assets/`，由 `agents/openai.yaml` 引用。7.3.3 修正圖示路徑，既有安裝需更新 plugin。
 
@@ -41,8 +41,7 @@ Codex skill 圖示放在各 skill 的 `assets/`，由 `agents/openai.yaml` 引�
 <b><code>/baransu:draft</code></b>：方向定了、形狀還不明顯時，先寫呼叫端用法，兩個互相看不到的設計者各畫一版，選定後把骨架（型別、簽名、未實作的本體）寫進 repo，當作實作的合約<br>
 <b><code>/baransu:try-it</code></b>：有靈感、兩個方案選不下去或想法一直繞圈時，它會自己做幾個粗略的小東西放在你們眼前，一起看著想；方案一定就全部丟掉<br>
 <b><code>/baransu:principle</code></b>：先跟你談出這個專案的目標，再留給下一個 agent 路上怎麼選、怎麼知道自己到了沒：絕不能發生的擋下來，要越做越好的讓它自己看得到還差多遠<br>
-<b><code>/baransu:sayagain</code></b>：用白話重述你的目標和想解決的問題，讓你確認它懂了<br>
-<b><code>/baransu:domain-modeling</code></b>：邊設計邊把專案用詞磨精確、寫進 <code>CONTEXT.md</code>，難回頭的決定記成 ADR
+<b><code>/baransu:sayagain</code></b>：用白話重述你的目標和想解決的問題，讓你確認它懂了
 </td>
 </tr>
 <tr>
@@ -89,9 +88,7 @@ Codex skill 圖示放在各 skill 的 `assets/`，由 `agents/openai.yaml` 引�
 <b><code>/baransu:wrap</code></b>：歸檔工作檔、commit、push、清理 worktree<br>
 <b><code>/baransu:swarm</code></b>：很多蜜蜂、一隻蜂后：工作記在一個 SQLite 巢裡，三家模型的蜜蜂無頭啟動，有空位就派、太大就拆，驗收由巢自己跑<br>
 <b><code>/baransu:health</code></b>：體檢專案的 agent 配置與 AI 可維護性，依證據與風險、不依 repo 大小；同一個錯一直被糾正時，找出那類錯、在 repo 裡用結構或檢查擋掉，並在過去出錯那一版證明擋得住<br>
-<b><code>/baransu:left-shift</code></b>：解完問題，把修法移到下一個 agent 一定會經過的最早那一步，讓它第一次就做對<br>
-<b><code>/baransu:evolve</code></b>：對固定標準一輪輪磨 SKILL.md，把肇事條文重寫成正面定義而非加規則，找回不輸、花費不增才保留<br>
-<b><code>/baransu:codex-skill-transfer</code></b>：Claude／Codex 雙版本的移植對照與對齊檢查
+<b><code>/baransu:left-shift</code></b>：解完問題，把修法移到下一個 agent 一定會經過的最早那一步，讓它第一次就做對
 </td>
 </tr>
 </table>

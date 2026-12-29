@@ -69,5 +69,4 @@ Present each candidate with its files, the problem, the change in plain words, w
 - Whether to build it, or which direction → `/think`; it takes a stance and never writes code.
 - A change whose shape the code already dictates → implement under `../_shared/tdd.md`.
 - Judging a finished change → `/review`.
-- Settling the domain's terms → `/domain-modeling`.
 - A picture of the structure as it is → `/show-me` or `/draw`.

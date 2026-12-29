@@ -11,7 +11,6 @@
 .claude/dev/
 .claude/think/
 .claude/draft/
-.claude/evolve/
 .claude/review/
 .claude/swarm/
 .claude/hunt-report/
@@ -20,7 +19,6 @@
 .codex/dev/
 .codex/think/
 .codex/draft/
-.codex/evolve/
 .codex/review/
 .codex/swarm/
 .codex/hunt-report/

@@ -1,6 +1,6 @@
 {
   "name": "baransu",
-  "version": "8.75.1",
+  "version": "8.76.0",
   "description": "バランス — deliberate before executing, verify after. Governance skills covering the full development lifecycle.",
   "author": {
     "name": "ben.tsai",
@@ -25,17 +25,5 @@
     "logo": "./assets/logo.png",
     "logoDark": "./assets/logo-dark.png",
     "brandColor": "#C2452D"
-  },
-  "extensions": {
-    "com.openai": {
-      "interface": {
-        "displayName": "Baransu",
-        "shortDescription": "バランス — deliberate before executing, verify after. Governance skills covering the full development lifecycle.",
-        "composerIcon": "./assets/icon.png",
-        "logo": "./assets/logo.png",
-        "logoDark": "./assets/logo-dark.png",
-        "brandColor": "#C2452D"
-      }
-    }
   }
 }

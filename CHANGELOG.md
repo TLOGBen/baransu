@@ -2,6 +2,21 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [8.76.0] - 2026-12-29
+
+### Removed
+
+- 拿掉三個 skill，28 個變 25 個，Claude 版和 Codex 版都是：
+  - `/evolve`，連同它專用的兩個 agent 和 `scripts/nightly-evolve.workflow.js`。想知道一句寫給 agent 的話有沒有用，用 `/try-it`。
+  - `/domain-modeling`。原本要把「先定名詞再切」併進 `/draft`，試了才知道不用：同一個虛構的洗衣店案子交給四個 agent 切，兩個多讀這一步、兩個沒有，四份都把舊系統的「帳戶」拆成送洗的人、付錢的人、能看的人，切出來的模組也差不多。
+  - `/codex-skill-transfer`。這幾個月沒有人用過。兩版可以差在哪，由 `make parity-check` 和 `.claude/lint/` 的 `codex-*` 檢查管。
+- `/wrap` 不再歸檔 `.claude/evolve/`。
+
+### Fixed
+
+- `make parity-check` 不再擋下 Codex 現在建議的根目錄 `plugin.json`。Codex 0.175 起，這種設定檔只要在自己的 `extensions."com.openai".hooks` 登記，hook 就會載入，所以只擋沒登記的。
+- Codex 版的 `.codex-plugin/plugin.json` 拿掉重複的 `extensions` 介面設定。Codex 只讀最外層的 `interface`。
+
 ## [8.75.1] - 2026-12-29
 
 ### Fixed

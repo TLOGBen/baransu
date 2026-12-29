@@ -1,8 +1,8 @@
-# 維運家族：wrap · swarm · health · lint · left-shift · evolve · codex-skill-transfer
+# 維運家族：wrap · swarm · health · lint · left-shift
 
 <img src="../images/family-ops.png" width="320" alt="維運家族概念圖">
 
-> 讓工作跑完、收好每一輪、照顧工具本身：派蜜蜂、收工、體檢、磨 skill、兩個平台對齊。
+> 讓工作跑完、收好每一輪、照顧工具本身：派蜜蜂、收工、體檢、把錯擋在前面。
 
 [← 回文件索引](../README.md)
 
@@ -172,66 +172,3 @@ python3 "<skill>/scripts/pits.py" --replay <file.py>
 **不適用**　追查這次為什麼失敗 → `/hunt`；在專案裡寫一條檢查 → `/lint`；體檢專案的 agent 配置 → `/health`。
 
 **非互動驅動**　`loop=not-drivable`。
-
----
-
-## `/evolve`
-
-Claude Code：`/baransu:evolve`　Codex：`$baransu:evolve`
-
-**用途**　把既有 SKILL.md 對著固定標準一輪輪磨好，只保留確有改進的改動。
-
-**什麼時候用**
-- 想改善、評分或演化一份既有的 SKILL.md。
-- 像這樣說就好：「skills/weekly-report 那個 skill 常常漏步驟，幫我把它改好」「weekly-report 的 SKILL.md 太囉嗦了，縮短，但效果不能變差」。
-
-**運作方式**　只能向前轉的棘輪，每一處改動都沿「現象 → 影響 → 根源 → 基石 → 驗證」追到底：
-- 固定 9 維評分標準（第 3 維：正面定義勝過補上的禁止句；第 4 維：每條都講清楚誰對什麼做事；第 5 維 Economy：同樣的決定，短的贏）。
-- 每輪 diagnostician 交一筆 finding——觀察到的現象、它害到使用者的哪個結果、肇事條文與它當初要解的問題，再寫一份不含答案、不含案例字眼的 brief；找不到時 `finding: none` 是合法結果。
-- 三位互相看不到的種子作者照同一份 brief 各寫一版基石（新增、刪除、合併、修改或保持，並寫一行為什麼選這種），洗牌後由一位全新的評審盲選，只有勝者往下走。
-- 機械閘：只加不刪的候選，只有在沒有任何條文解釋得了這個現象時才放行；新增的字含考題的禁用字就退回；勝者再過結構閘。
-- 能實跑的 skill 用固定的考試範本、已知答案的考題各考兩次：答案只給評分的人，考生和種子作者都看不到；兩次的一致性、雜訊範圍、時間和 token 都記下來。
-- 三位全新的盲評 judge 判定為嚴格進步，而且找回不輸、花費不增（超出雜訊才算數），才保留，否則還原快照；沒經過考試的刪除與合併標「未經消融」。
-- 否證判準：一條條文規定的工作只花時間、換不到結果，就證明這個看法不對——拿掉它，而不是再加強；下一次從最近一個已知可行的 checkpoint（之前的快照，或使用者指定的簡單對照組）重新看它怎麼做，再換方向出發。
-- 每個決定在 `decisions.tsv` 記一行並附證據，收尾時對帳；有 held-out 題目就用它驗證；寫回原檔要你點頭，沒有事先授權時其他都做完，只留 diff 等你採納。
-
-**產出**　`.claude/evolve/<slug>/` 演化包：`report.md`、`results.tsv`、`log.md`、`decisions.tsv`、有 held-out 題目時的 `held-out.md`、有考試時的 `exam/`、收斂曲線與成果卡 `card.html`（零採納時可省略成果卡並在 `report.md` 註記）。
-
-**不適用**
-- 從零撰寫新的 SKILL.md → 直接撰寫，那是 authoring 不是演化
-- 決定一個 skill 該不該存在 → `/think` 存廢判決（Kill / Keep / Pivot）
-
-**非互動驅動**　`loop=drivable`。
-
----
-
-## `/codex-skill-transfer`
-
-Claude Code：`/baransu:codex-skill-transfer`　Codex：`$baransu:codex-skill-transfer`
-
-**用途**　Claude 版與 Codex 版並列手動維護時，即時查兩邊的官方文件和 Codex 原始碼，用來移植或檢查是否對齊。skill 裡只有方法，以及一份官方沒寫的事實清單；不再附對照表和轉換腳本。
-
-**什麼時候用**
-- 一份 skill、plugin 或 marketplace 同時有 Claude Code 與 OpenAI Codex 兩份手動維護的版本，要檢查是否對齊或要移植。
-- Claude→Codex 欄位對照問題：`disable-model-invocation`、context fork、`ARGUMENTS`、`plugin.json` 等。
-- 像這樣說就好：「skills/weekly-report 我在 Codex 上也想用，幫我弄一份」「我們有一份 Claude 的 skill 和一份 Codex 的，幫我看 Codex 那份有沒有跟上」。
-
-**三種模式**
-
-| 模式 | 做什麼 |
-|---|---|
-| Audit（預設） | 唯讀；輸入一對 Claude／Codex 目錄，輸出落差報告 |
-| Port | 依要求修改 Codex 版，改完再做一次 Audit |
-| Question | 回答單一對照問題，附來源 |
-
-**做法**　先列出來源實際有哪些元件，記下 `claude --version` 和 Codex 最新 release tag；每種元件去對應的官方頁查，官方文件沒寫的去讀該 tag 的 Codex 原始碼；照 repo 自己的鏡像慣例；只改結構、不改內容，防慣性的停點要搬到 Codex 也停得住的地方。每條規則都附網址或 `path@tag`，查不到就標待查，不憑記憶補。
-
-**產出**　繁中對照報告（一致／需修正／刻意省略／降級風險／待查），以及依要求修改後的 Codex 版。
-
-**不適用**
-- 反向移植（Codex→Claude）
-- 沒有 Claude 對應版本、全新撰寫的 Codex skill
-
-**存續條款**　這個 skill 帶一條附帶條件：若選用遙測連續三個月零使用，就退役。
-
-**非互動驅動**　`loop=assisted`。

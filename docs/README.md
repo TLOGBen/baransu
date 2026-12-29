@@ -2,7 +2,7 @@
 
 [← 回首頁](../README.md)
 
-baransu 是一個簡單的練習：把「該輕的任務走輕量路徑、該重的決策不省思考」這套平衡哲學，包成一個 Claude Code plugin（另有手動維護的 Codex 版）。共 28 個 skill，每個都有清楚的觸發界線——什麼能省、什麼一定要做。
+baransu 是一個簡單的練習：把「該輕的任務走輕量路徑、該重的決策不省思考」這套平衡哲學，包成一個 Claude Code plugin（另有手動維護的 Codex 版）。共 25 個 skill，每個都有清楚的觸發界線——什麼能省、什麼一定要做。
 
 首頁只講概念；這裡放完整參考。
 
@@ -18,7 +18,7 @@ baransu 是一個簡單的練習：把「該輕的任務走輕量路徑、該重
 
 ## Skill 參考
 
-28 個 skill 分成五個家族。每頁列出每個 skill 的用途、可以怎麼說、參數、產出位置與不適用的情況。
+25 個 skill 分成五個家族。每頁列出每個 skill 的用途、可以怎麼說、參數、產出位置與不適用的情況。
 
 參數（flag）是捷徑，不是唯一的入口：每個 flag 旁邊都寫了「什麼情況會自動開」，沒打 flag 時 skill 會自己判斷，開的那一刻說一次「自動開啟 --x：理由」。你打了就一定開，你說不要就一定不開。會把資料送出這台機器的 flag（`/read` 的 `--use-proxy`）只在它的安全條件內自動開，而且送出前先說：只限這次自己從公開搜尋找到的網址，你貼的網址不會自動送。規則寫在 `plugins/baransu/skills/_shared/auto-flags.md`。
 
@@ -47,8 +47,6 @@ baransu 是一個簡單的練習：把「該輕的任務走輕量路徑、該重
 | | [`/health`](skills/ops.md#health) | 體檢專案的 agent 配置與 AI 可維護性 |
 | | [`/lint`](skills/ops.md#lint) | 抓到一次的錯寫成檢查，mod 在改檔、commit、收尾時自動跑 |
 | | [`/left-shift`](skills/ops.md#left-shift) | 解完問題，找出該改哪一步，讓下一個 agent 第一次就做對 |
-| | [`/evolve`](skills/ops.md#evolve) | 用減法棘輪一輪輪磨好一份 SKILL.md |
-| | [`/codex-skill-transfer`](skills/ops.md#codex-skill-transfer) | Claude／Codex 雙版本的對照與對齊檢查 |
 
 呼叫方式：Claude Code 用 `/baransu:<name>`，Codex 用 `$baransu:<name>`。每個 skill 的設計約束寫在它自己的 `plugins/baransu/skills/<name>/SKILL.md`。
 
@@ -58,13 +56,11 @@ repo 根目錄目前沒有授權檔。以下子模組 vendored 自第三方專�
 
 - `/draw`：`plugins/baransu/skills/draw/NOTICE.md`（diagram、map、手繪動畫等來源與授權清單），各子目錄另附 `LICENSE`。
 - `/ui`：`plugins/baransu/skills/ui/NOTICE.txt`。
-- `/domain-modeling`：`plugins/baransu/skills/domain-modeling/NOTICE.txt`（MIT，Matt Pocock），授權全文在同目錄 `LICENSE.txt`。
-- `/codex-skill-transfer`：SKILL.md frontmatter 標示 `license: Apache-2.0`。
 - `/why`、`/how`、`/teach-me`：改編自 Cursor pstack 的 why、how、teach（MIT，Lauren Tan），各自的 `NOTICE.md` 附出處與授權全文。
 - `/show-me`：改編自 HumanLayer skills 的 show-me（MIT，HumanLayer），`plugins/baransu/skills/show-me/NOTICE.md` 附出處與授權全文。
 - `/what-now`：改編自 Cursor pstack 的 ketchup（MIT，Lauren Tan），`plugins/baransu/skills/what-now/NOTICE.md` 附出處與授權全文。
 - `/prove-it`：改編自 Cursor pstack 的 create-verification-skill、maintain-verification-skill（MIT，Lauren Tan），`plugins/baransu/skills/prove-it/NOTICE.md` 附出處與授權全文。
-- `/lint`、`/evolve`：只取構想、不含原文，各自的 `NOTICE.md` 致謝來源。
+- `/lint`：只取構想、不含原文，`plugins/baransu/skills/lint/NOTICE.md` 致謝來源。
 - `/hypothesis`：早期版本改編自 Cursor pstack 的 create-formal-verification-skill、maintain-formal-verification-skill（Lauren Tan）；之後已整份重寫，不再含原文，`plugins/baransu/skills/hypothesis/NOTICE.md` 只留致謝。
 - `/draft`：改編自 Cursor pstack 的 architect、arena（MIT，Lauren Tan），mattpocock/skills 的 codebase-design、improve-codebase-architecture（MIT，Matt Pocock），以及 ponytail（MIT，DietrichGebert），`plugins/baransu/skills/draft/NOTICE.md` 附出處與授權全文。
 - `/write`：去 AI 腔的部分規則改編自 Cursor pstack 的 unslop，技術寫作規則（`references/technical-writing.md`）改編自 technical-writing（MIT），見 `plugins/baransu/skills/write/NOTICE.md`。
