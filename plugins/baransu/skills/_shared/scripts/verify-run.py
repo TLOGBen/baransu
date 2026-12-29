@@ -23,7 +23,7 @@ import tomllib
 from pathlib import Path
 from types import SimpleNamespace
 
-VERSION = "1"
+VERSION = "2"
 QUICK_LIMIT = 420
 QUICK_TIER_LIMIT = 600
 FULL_TIMEOUT = 3600
@@ -80,8 +80,8 @@ def load(root):
         ("codex-replays", root / ".codex" / "prove-it" / "replays"),
     )
     for kind, base in trees:
-        for path in sorted(base.glob("*/check.toml")):
-            folder = path.parent
+        for folder in sorted({p.parent for name in ("check.toml", RECORD) for p in base.glob(f"*/{name}")}):
+            path = folder / "check.toml"
             try:
                 data = tomllib.loads(path.read_text(encoding="utf-8"))
             except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
@@ -106,6 +106,9 @@ def load(root):
                     error = "tier must be quick or full"
                 seen.add(cid)
                 checks.append(SimpleNamespace(kind=kind, cid=cid, folder=folder, spec=spec, error=error))
+            for cid, entry in read_records(folder).items():
+                if cid not in seen and isinstance(entry, dict) and entry.get("admitted"):
+                    checks.append(SimpleNamespace(kind=kind, cid=cid, folder=folder, spec={}, error=f"admitted in {RECORD}, gone from check.toml"))
     kinds = {}
     for c in checks:
         kinds.setdefault(c.folder.name, set()).add(c.kind)
@@ -135,19 +138,19 @@ def code_files(root, c, names):
     own = rel(root, c.folder) + "/"
     return {n: content_hash(root / n) for n in sorted(names) if not n.startswith(own)}
 
-def read_records(c):
+def read_records(folder):
     try:
-        data = json.loads((c.folder / RECORD).read_text(encoding="utf-8"))
+        data = json.loads((folder / RECORD).read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}
 
 def read_record(c, key):
-    entry = read_records(c).get(c.cid)
+    entry = read_records(c.folder).get(c.cid)
     return entry.get(key) if isinstance(entry, dict) else None
 
 def write_record(root, c, key, value):
-    data = read_records(c)
+    data = read_records(c.folder)
     data.setdefault(c.cid, {})[key] = value
     (c.folder / RECORD).write_text(json.dumps(data, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
     return rel(root, c.folder / RECORD)
@@ -307,11 +310,13 @@ def summary(states, ungated=()):
     for s in states + list(ungated):
         counts[s] = counts.get(s, 0) + 1
     codes = [STATE_EXIT.get(s, 2) for s in states] + [1 for s in ungated if s == "failing"]
-    code = 1 if 1 in codes else 2 if 2 in codes else 0
+    nothing_checked = not set(counts) - {"draft"}
+    code = 1 if 1 in codes else 2 if 2 in codes or nothing_checked else 0
     parts = ", ".join(f"{v} {k}" for k, v in counts.items()) or "no checks"
     quiet = [s for s in ungated if s != "failing"]
     aside = f" ({len(quiet)} draft or full, not counted)" if quiet else ""
-    print(f"{len(states) + len(ungated)} checks: {parts} -> exit {code}{aside}")
+    empty = "; nothing admitted was checked" if nothing_checked else ""
+    print(f"{len(states) + len(ungated)} checks: {parts}{empty} -> exit {code}{aside}")
     return code
 
 def full_tier(c):

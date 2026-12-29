@@ -25,12 +25,12 @@ One line per check: `<state> <id> <seconds>s <promise>`.
 
 - `ok` — passed on the files as they are now.
 - `failing` — the judge said no; the log path and its tail follow.
-- `broken-judge` — the check could not run: a missing tool, a timeout, covers that match no file.
+- `broken-judge` — the check could not run: a missing tool, a timeout, covers that match no file, or a check once admitted that is gone from `check.toml`.
 - `never-run` — no stamp yet.
 - `draft` — not admitted yet; listed, never counted.
 - `stale` — covered files changed since `synced`, the code the judge was last brought in step with, or since the last run; each is listed with which, and `judge` marks a file of the check itself.
 
-Exit 0: all ok. Exit 1: some check is failing. Exit 2: something is stale, never run or broken, and nothing is failing. `status` counts admitted quick checks, and a full check only when it failed.
+Exit 0: all ok. Exit 1: some check is failing. Exit 2: something is stale, never run, broken or lost, or nothing admitted was there to check, and nothing is failing. `status` counts admitted quick checks, and a full check only when it failed.
 
 A judge exits 1 only when the promise is broken, and catches its own crashes and exits 2: an uncaught Python exception also exits 1, and the runner would report it as broken code.
 
@@ -40,5 +40,6 @@ A judge exits 1 only when the promise is broken, and catches its own crashes and
 - `stale` since the last run, or `never-run`: run `quick` (or `full` for that check) and read again.
 - `stale` since `synced`: the judge describes older code, and no run clears it. Bring it in step with <`/baransu:hypothesis --maintain <area>` | prove-it `--maintain`>, then `python .claude/verify/run.py sync <id>` records that it now describes these files.
 - A missing tool: install it; the runner never does.
+- A lost check: bring it back from git.
 
 The contract behind these rules is baransu's `_shared/regression.md`.

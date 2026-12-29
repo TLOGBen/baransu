@@ -65,7 +65,8 @@ A person writes what only a person knows in `check.toml`; the runner writes what
 hash of every covered file outside the check's own folder — and `admitted` — when, the runs, that
 they were identical, the slowest run's seconds. `run.py sync` writes the first, `run.py admit` the
 second. A check with no `admitted` record is a **draft**: listed, never counted, never run by
-`quick` or `full` unless named.
+`quick` or `full` unless named. A check given up on purpose leaves both files at once; one that is
+still `admitted` in the record and gone from `check.toml` was lost, and is reported as `broken-judge`.
 
 ## 4. The runner and its exit codes
 
@@ -87,9 +88,10 @@ saying so.
   says so.
 - `admit <id>` — see §5.
 
-Every subcommand exits **0** when every check it counts passed on the files as they are now and
-those files are the ones recorded at `sync`, **1** when a judge said no, **2** when a judge or tool
-is missing or stale, a check never ran, or a stamp no longer matches the code. 1 wins over 2.
+Every subcommand exits **0** when it found at least one admitted check, and every check it counts
+passed on the files as they are now and those files are the ones recorded at `sync`, **1** when a judge said no, **2** when a judge or tool
+is missing or stale, a check never ran, a stamp no longer matches the code, or nothing admitted was
+there to check. 1 wins over 2.
 `status` counts admitted quick checks, and a `full` check only when it failed: a recorded failure
 never ships, and a slow tier's staleness is the schedule's to clear. What a new session does,
 without reading the runner:
@@ -99,7 +101,9 @@ without reading the runner:
 - **2** — the judge is behind. `stale` since the stamp, or `never-run`: run `quick` (or `full`) and
   read again. `stale` since `synced`: the judge describes older code and no run clears it; bring
   it in step — `/baransu:hypothesis --maintain` for a model, prove-it `--maintain` for a replay —
-  and `sync` it, which nothing else does. A missing tool: install it; the runner does not.
+  and `sync` it, which nothing else does. A missing tool: install it; the runner does not. A lost
+  check: bring it back from git. When the last check was given up on purpose, the runner and its two
+  lint checks (§8) go with it.
 
 ## 5. Admission
 

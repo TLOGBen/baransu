@@ -2,6 +2,13 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [8.75.1] - 2026-12-29
+
+### Fixed
+
+- 驗證執行器 `run.py` 什麼都沒檢查時不再算通過。以前它只看有沒有壞的，檢查整批不見、或只剩還沒收錄的草稿，照樣回報通過，`/wrap` 也就放行。現在至少要有一項收錄過的檢查才算通過。
+- 收錄過的檢查從 `check.toml` 消失時，`run.py` 會點名是哪一項。以前少了一項，剩下的都過就是全過。整個資料夾一起刪掉的它看不出來，要看 git 的改動；全部刪光則會擋下來。
+
 ## [8.75.0] - 2026-12-29
 
 ### Changed
