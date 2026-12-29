@@ -1,59 +1,65 @@
-#!/usr/bin/env python3
-"""Create a public, non-sensitive summary for the Baransu Bot release check."""
-from __future__ import annotations
-import hashlib, json, os, re, sys
+"""Public build summary and offline version gate for the private publisher."""
+import hashlib
+import json
+import os
+import re
+import zipfile
 from pathlib import Path
+
 ROOT = Path(__file__).resolve().parents[1]
-PLUGIN_MANIFEST = ROOT / "codex/plugins/baransu/.codex-plugin/plugin.json"
-BOT_ARCHIVE = ROOT / "dist/baransu-bot.zip"
-SUMMARY = ROOT / "dist/bot-release-summary.json"
-SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
-def version_tuple(value: str) -> tuple[int, int, int]:
-    match = SEMVER.fullmatch(value)
-    if not match:
-        raise ValueError(f"not a strict semantic version: {value!r}")
-    return tuple(int(part) for part in match.groups())
-def main() -> int:
-    manifest = json.loads(PLUGIN_MANIFEST.read_text(encoding="utf-8"))
-    source_version = str(manifest["version"])
-    version_tuple(source_version)
-    if not BOT_ARCHIVE.is_file():
-        raise SystemExit("dist/baransu-bot.zip is missing; run make ship-check first")
-    digest = hashlib.sha256(BOT_ARCHIVE.read_bytes()).hexdigest()
-    private_version = os.environ.get("PRIVATE_BOT_VERSION", "").strip()
-    private_state = "not-checked"
-    detail = ("Private Bot was not inspected by public CI. Run this workflow manually "
-              "with the currently observed private Bot version before publishing.")
-    if private_version:
-        version_tuple(private_version)
-        if version_tuple(source_version) > version_tuple(private_version):
-            private_state, detail = "behind", "The private Bot version is older than the source release."
-        elif version_tuple(source_version) == version_tuple(private_version):
-            private_state, detail = "same", "The private Bot version matches the source release; do not republish."
-        else:
-            private_state, detail = "ahead", "The private Bot version is newer than this source release; investigate before publishing."
-    summary = {"source_version": source_version, "archive": "dist/baransu-bot.zip",
-               "archive_sha256": digest, "private_bot_check": private_state, "detail": detail}
-    SUMMARY.parent.mkdir(exist_ok=True)
-    SUMMARY.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"source_version={source_version}")
-    print(f"archive_sha256={digest}")
-    print(f"private_bot_check={private_state}")
-    print(detail)
-    step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
-    if step_summary:
-        with open(step_summary, "a", encoding="utf-8") as out:
-            out.write("## Baransu Bot release check\n\n")
-            out.write(f"- Source version: `{source_version}`\n")
-            out.write(f"- Archive SHA-256: `{digest}`\n")
-            out.write(f"- Private Bot check: **{private_state}**\n")
-            out.write(f"- {detail}\n")
-            if private_state == "behind":
-                out.write("\n**Action required:** inspect the verified package and update the same USER/PRIVATE Bot through Plugin Creator.\n")
-    return 0
+MANIFEST = "codex/plugins/baransu/.codex-plugin/plugin.json"
+BASE = "skills/baransu-bot/"
+STABLE = re.compile(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}")
+
+
+def decision(source, installed):
+    if not STABLE.fullmatch(source):
+        return "non-release"
+    if not installed:
+        return "not-checked"
+    if not STABLE.fullmatch(installed):
+        raise ValueError("Invalid installed release")
+    target, current = (tuple(map(int, v.split("."))) for v in (source, installed))
+    return "behind" if target > current else "same" if target == current else "ahead"
+
+
+def inspect_package(path, version):
+    with zipfile.ZipFile(path) as archive:
+        names = archive.namelist()
+        if len(set(names)) != len(names) or archive.testzip():
+            raise ValueError("Invalid archive")
+        manifest = json.loads(archive.read("plugin.json"))
+        if manifest["name"] != "baransu-bot" or manifest["version"] != version:
+            raise ValueError("Unexpected package identity or version")
+        entry = archive.read(BASE + "SKILL.md").decode()
+        guides = sorted(n for n in names if n.endswith("/guide.md") and n.count("/") == 4)
+        indexed = re.findall(r"^- /([a-z0-9-]+) — ", entry, re.M)
+        if sorted(indexed) != sorted(n.split("/")[-2] for n in guides):
+            raise ValueError("Guide inventory differs from entry")
+        if not guides or f"## Baransu {version}\n" not in entry:
+            raise ValueError("Missing versioned entry or guides")
+        for name in guides:
+            if not archive.read(name).strip() or f"- /{name.split('/')[-2]} — " not in entry:
+                raise ValueError("Guide missing from entry")
+    return {"source_version": version, "archive_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            "guides": guides}
+
+
+def main():
+    version = json.loads((ROOT / MANIFEST).read_text(encoding="utf-8"))["version"]
+    dist = ROOT / "dist"
+    summary = inspect_package(dist / "baransu-bot.zip", version)
+    state = decision(version, os.environ.get("PRIVATE_BOT_VERSION"))
+    summary.update(commit=os.getenv("GITHUB_SHA"), event=os.getenv("GITHUB_EVENT_NAME"),
+                   ref=os.getenv("GITHUB_REF"), private_bot_check=state)
+    (dist / "bot-release-summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    report = (f"Baransu Bot {version} | {len(summary['guides'])} guides | "
+              f"private_bot_check={state} | sha256 {summary['archive_sha256']}")
+    print(report)
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as output:
+            print(report, "\n\nBuild only. Private publication and runtime checks run separately.", file=output)
+
+
 if __name__ == "__main__":
-    try:
-        raise SystemExit(main())
-    except (OSError, KeyError, json.JSONDecodeError, ValueError) as exc:
-        print(f"release check failed: {exc}", file=sys.stderr)
-        raise SystemExit(1)
+    main()
