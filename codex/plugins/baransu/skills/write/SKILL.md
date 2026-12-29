@@ -1,6 +1,6 @@
 ---
 name: write
-description: "When something has to be written for people to read, or a text is clumsy, has typos or sounds like AI, open this before you touch it, and get it right."
+description: "When something has to be written or said to people, someone has a head full of thoughts and can't get to the point, or a text is clumsy, has typos or sounds like AI, open this before you touch it, and get it right."
 compatibility: Designed for Claude Code; ported to Codex.
 metadata:
   version: 0.1.0-codex
@@ -8,16 +8,18 @@ metadata:
 
 # write — bilingual copywriting assistant
 
-`$baransu:write` mechanically enforces the embedded zh/en copywriting rule sets across the three modes specified in Stage 1 and the Outcome Contract: Refine, Generate, and Proofread.
+A good piece is useful to a particular reader, clear on one pass, and could only have come from this author. The rule sets below take care of the second. The first and third come from the material, so `$baransu:write` looks for the point and for what only the author knows, and says what is missing instead of filling the gap.
+
+Four modes, chosen in Stage 1: Shape turns a heap of thoughts into a piece, Refine works on a finished text, Generate writes from a request, Proofread reports errors.
 
 ---
 
 ## Outcome Contract
 
-- **Outcome**: Per the language prefix (zh/en) or auto-detection, complete one rule-driven refine (Refine), generation (Generate), or document proofread (Proofread), with rule application traceable rule by rule (Refine/Generate) or finding by finding (Proofread).
-- **Done when**: Refine output contains Before/After plus per-rule 修正說明, or for a long text the applied fragments with their rules and the numbered rest (or Generate output carries a format/tone note), and no floor-rule violations remain (zh 5/7/8 禁對仗句/禁排比/禁名詞化; en 5/7 plus the en 8 em-dash ban); or Proofread has written `錯字修改.html` containing the six-column findings table and reported the file path plus a finding count.
-- **Evidence**: The structure of the output body — Refine's Before / After / 修正說明 three sections with rule tags (or the format/tone note attached to the Generate piece), each item cross-checkable against the embedded rule sets; for Proofread, every table row's 錯誤類型 maps to one of the three fixed labels (錯別字／用語不妥／語句不通順) and carries a 建議修正 plus 修改原因.
-- **Output**: The revised or generated piece output in the conversation, or — for Proofread — a self-contained `錯字修改.html` file carrying its own inline styling (it reads no design-system file from the project); operational notifications are Traditional Chinese, content language follows the prefix or detection result.
+- **Outcome**: Per the language prefix (zh/en) or auto-detection, complete one shaping (Shape), rule-driven refine (Refine), generation (Generate), or document proofread (Proofread). The author can see what was done to their words: what was cut (Shape), which rule changed what (Refine), or each finding (Proofread).
+- **Done when**: Shape output opens with the point in one sentence, every fact in the piece comes from the material, and what was cut and what is missing are listed; or Refine output contains Before/After plus per-rule 修正說明, or for a long text the applied fragments with their rules and the numbered rest (or Generate output carries a format/tone note), and no floor-rule violations remain (zh 5/7/8 禁對仗句/禁排比/禁名詞化; en 5/7 plus the en 8 em-dash ban); or Proofread has written `錯字修改.html` containing the six-column findings table and reported the file path plus a finding count.
+- **Evidence**: The structure of the output body — Shape's 重點 / 拿掉的 / 還缺 lines around the piece; Refine's Before / After / 修正說明 three sections with rule tags (or the format/tone note attached to the Generate piece), each item cross-checkable against the embedded rule sets; for Proofread, every table row's 錯誤類型 maps to one of the three fixed labels (錯別字／用語不妥／語句不通順) and carries a 建議修正 plus 修改原因.
+- **Output**: The shaped, revised or generated piece output in the conversation, or — for Proofread — a self-contained `錯字修改.html` file carrying its own inline styling (it reads no design-system file from the project); operational notifications are Traditional Chinese, content language follows the prefix or detection result.
 - **Automation**: ultracode=neutral, loop=drivable（whoever is there: pick what you would recommend, say so, and go on. Which steps wait for the user is in `../_shared/loop-contract.md` §2: read it before the first step that changes anything beyond this skill's own files, and before stopping for the user; §3 too, when /loop, cron or a Workflow drives the run）
 
 ## User-facing language
@@ -25,7 +27,7 @@ metadata:
 **Exception to baransu default**: this skill does not output everything in Traditional Chinese.
 
 - **Operational notifications** (mode detected, fallback used, error messages, rule application summary labels): Traditional Chinese (繁體中文).
-- **Content output** (the revised text in Refine mode; the generated piece in Generate mode): follows the language prefix (`zh` → Chinese, `en` → English) or auto-detection result.
+- **Content output** (the piece in Shape and Generate modes; the revised text in Refine mode): follows the language prefix (`zh` → Chinese, `en` → English) or auto-detection result.
 
 This exception is intentional. The skill's purpose is language-targeted copywriting; forcing all output to Traditional Chinese would defeat its own goal.
 
@@ -44,7 +46,7 @@ Say what the thing does, not how it feels: name the mechanism, the number, or th
 
 Use lists only when the user asks for them or when the content has enough distinct parts that a list makes it clearer. When the user requests minimal formatting, use plain paragraphs without headings, bullets, lists, or bold emphasis. In conversational, personal, or emotional writing, use plain prose.
 
-When the user is clarifying intent or asking a clarification question rather than requesting Refine, Generate, or Proofread, briefly state the understanding and stop. Do not resume a prior writing task or turn the clarification into a test unless the user explicitly asks.
+When the user is clarifying intent or asking a clarification question rather than asking for a piece of writing, briefly state the understanding and stop. Do not resume a prior writing task or turn the clarification into a test unless the user explicitly asks.
 
 ---
 
@@ -58,7 +60,7 @@ When the user is clarifying intent or asking a clarification question rather tha
 
 1. **Spacing**: Add one half-width space between a Chinese character and adjacent half-width ASCII (letters, digits, symbols such as `+`, `%`, `$`). No space before or after full-width punctuation.
 2. **Punctuation**: Use full-width punctuation （，。！？；：「」） inside Chinese sentences. Use half-width punctuation in English-only phrases embedded within Chinese text.
-3. **Numbers**: Use half-width Arabic numerals (123, not 一二三) for quantities, measurements, dates, and percentages.
+3. **Numbers**: Use half-width Arabic numerals (123, not 一二三) for data: measurements, dates, percentages, counts the reader may compare. Everyday counts stay in characters, as people say them (兩個人看、一個畫面、九成).
 4. **Proper nouns**: Preserve original capitalization for brand names, product names, and technical terms (iPhone, GitHub, macOS, Claude Code).
 
 **Standard terms** (not a numbered rule): use the Taiwan government-standard form where models habitually write a variant that reads fine but is non-standard — 介接 (system integration / interfacing), never 界接. Proofread flags the variant as 用語不妥.
@@ -104,7 +106,7 @@ The prefix simultaneously determines the **rule set** and the **output language*
 - preset name (e.g. `voice="yu-guang-zhong"`) → if `references/{name}-voice.md` exists, read it as a stylistic reference; if it does not exist, do not abort and do not silently drop the voice — fall through to the descriptor rule immediately below, using the preset string itself as the stylistic descriptor, and emit the operational notification 「找不到 voice preset {name}，改以字面風格描述套用」. Never substitute a different preset and never ask the user to pick one; the fallback target is fixed. A voice applied via this fallback is bound by exactly the same two semantic classes stated below — the must-not-override floor still applies at every match, and the voice-overridable class remains zh rule 10 only.
 - named author or descriptor (e.g. `voice="和菜頭"` or `voice="像和菜頭那種口語部落格"`) → use the string directly as a stylistic reference
 
-When provided, Refine adjusts wording toward the voice while still applying the rule set. Voice cue is **optional**; when omitted, Refine behaves as before. In Generate and Proofread modes, voice cue is silently ignored.
+When provided, Refine adjusts wording toward the voice while still applying the rule set. Voice cue is **optional**; when omitted, Refine behaves as before. In the other modes, voice cue is silently ignored; Shape keeps the author's own voice.
 
 Rules interact with voice in two semantic classes:
 
@@ -123,7 +125,13 @@ Generate mode is **not** affected by mismatch — the prefix determines the lang
 
 Before classifying a writing operation, check whether the input is only a clarification of intent or a clarification question. If it is, follow the Direct language and response shape rule: hand back the understanding briefly, then wait. Do not classify it as Generate.
 
-Classify the input as **Refine**, **Generate**, or **Proofread**.
+Classify the input as **Shape**, **Refine**, **Generate**, or **Proofread**.
+
+**Shape** when the input is the user's own raw material and what they want is the piece it could become:
+- A voice transcript, scattered notes, or a rambling explanation, with a request such as 整理成一篇、理一下、講重點、我想說的是…, "help me say this", "turn this into".
+- A request for something to be said aloud (講稿、簡報、開場、pitch, talk) that comes with material. The transcript or notes may be a file.
+
+Other people's articles to be digested into notes belong to `$baransu:learn`.
 
 **Refine** when:
 - The input is an existing text body (declarative prose, an email draft, a paragraph, a product description).
@@ -137,13 +145,14 @@ Classify the input as **Refine**, **Generate**, or **Proofread**.
 - The input contains an explicit proofread keyword (校對、校稿、找錯字、抓錯字、挑錯、錯別字、proofread) **paired with** a document or text body to scan.
 - The input is a document file path or inline body whose stated intent is to find errors and produce an error report (not to rewrite the text). The defining signal is **report, don't rewrite**: the user wants a list of what's wrong, where, and why — not a corrected version of the prose.
 
-**Conflict resolution** (highest priority wins): **Proofread > Refine > Generate**.
+**Conflict resolution** (highest priority wins): **Proofread > Refine > Shape > Generate**. An explicit refine keyword keeps the author's order: the text stays Refine even when it rambles, and 修正說明 may say that Shape is available.
 - A proofread keyword paired with a document → **Proofread**, even if a refine keyword is also present (proofreading "report the errors" is a stronger intent signal than "polish this"). Example: 「幫我校對這份文件，找出錯字」→ Proofread.
 - Request-tone phrasing AND a refine keyword paired with an existing text body → **Refine wins** over Generate. The presence of a refine keyword plus existing content signals user intent more reliably than surface grammatical tone. Example: 「幫我潤色這段：[paragraph]」→ Refine.
 
 When genuinely uncertain (no explicit keyword, no clear existing body) → default to **Generate**. Exception: if the sole input is a document file path with no accompanying keyword → **Proofread** (matching the argument-hint `file/path=校對`), never Generate — a file handed to `$baransu:write` is a document to check, not a prompt to generate from. The cost of generating something new is lower than silently discarding user content.
 
 Report classification to the user in one line before proceeding:
+- 「偵測到成形模式（zh／en）」
 - 「偵測到潤色模式（zh／en）」
 - 「偵測到生成模式（zh／en）」
 - 「偵測到校對模式（zh／en）」
@@ -222,6 +231,7 @@ Before generating, read `references/writing-principles.md` — the shared sectio
 | email, 信, 郵件, 電子郵件, letter | Email (subject line + body) |
 | 簡訊, 短訊, SMS, text, message | Short message (≤ 3 sentences) |
 | 貼文, post, caption, 社群 | Social post (concise, platform-neutral) |
+| 講稿, 簡報, 開場, 致詞, pitch, talk, speech | Spoken (read `references/shape.md` § When it will be spoken) |
 | All other topics | Short prose (3–5 sentences) |
 
 **Tone detection** from context:
@@ -243,16 +253,35 @@ When format is not identifiable but the topic is clear, silently default to Shor
 [generated piece]
 
 ---
-格式：[Email／短訊／短文／社群貼文] ｜ 語氣：[正式／輕鬆／中性]
+格式：[Email／短訊／短文／文章／社群貼文／講稿] ｜ 語氣：[正式／輕鬆／中性]
 ```
 
 When generating, also apply the embedded rule set for the detected language while composing — both format rules and anti-AI-voice rules (zh: 對仗句／翻案腔、純裝飾性排比、概念名詞化、飄浮錨點; en: including rule 8's em-dash hard ban) — in addition to the writing principles.
 
 **Material-bound composition**: every sentence must add something new — a fact, an action, a consequence, a condition. Restating the previous sentence in different words is padding, not progression. When the prompt's material is thin, write shorter rather than inflate: length is a target, the material boundary is the floor. Never fabricate precise details (times, places, names, quotes) absent from the prompt — a fabricated specific reads more AI than a plain sentence without one.
 
+**What only the author has**: when the piece is meant to persuade, teach or tell (a post, an article, a talk) and the prompt gives nothing personal to build on, the result will read like anyone's. Deliver it, then add up to three questions under the format line, headed 「補上這些，才會是你的文章」: what happened to them, what they measured, what they would defend. Ask only what would change the piece, each answerable in a sentence. A notice, an email or a message needs none.
+
 ---
 
-## Stage 4 — Execute: Proofread path
+## Stage 4 — Execute: Shape path
+
+Read `references/shape.md`, then `references/writing-principles.md` (the shared section and the detected language's section), and `references/technical-writing.md` when the piece is technical. Compose with the embedded rule set as in Generate, taking the format label and the tone from its two tables; without a tone signal, keep the register the author speaks in. The floor rules hold here too, and so does the ban on invented details.
+
+```
+**重點：** [one sentence]
+
+[the piece]
+
+---
+格式：[…] ｜ 語氣：[…]（講稿加：約 N 秒）
+拿掉的：[what was left out, briefly enough to ask for it back]
+還缺：[up to three questions only the author can answer, and any second point set aside, facts that do not line up; omit the line when nothing is missing]
+```
+
+---
+
+## Stage 5 — Execute: Proofread path
 
 Proofread does not rewrite the document — it **reports** errors as a reviewable table and renders that table to a self-contained HTML file. The primary target is Traditional Chinese (Taiwan) text; en input is supported for the typo / word-choice subset.
 
@@ -261,4 +290,4 @@ Proofread does not rewrite the document — it **reports** errors as a reviewabl
 - Never invent a page number — when a finding's page cannot be determined with confidence, write 「—」.
 - Write target: `.codex/write/錯字修改.html` (create `.codex/write/` if absent); if `.codex/write/錯字修改.html` already exists, write to `錯字修改-<YYYYMMDD-HHMMSS>.html` in the same directory instead, and report the actual path written in the completion notification.
 
-**When Proofread mode is detected, read `references/proofread.md` before executing Stage 4.** It holds the full procedure: source acquisition with page tracking, the error taxonomy with Taiwan-usage anchors, the six-field record spec, the HTML render spec, and the completion-report templates.
+**When Proofread mode is detected, read `references/proofread.md` before executing Stage 5.** It holds the full procedure: source acquisition with page tracking, the error taxonomy with Taiwan-usage anchors, the six-field record spec, the HTML render spec, and the completion-report templates.

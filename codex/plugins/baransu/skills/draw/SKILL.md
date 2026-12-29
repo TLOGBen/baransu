@@ -79,7 +79,7 @@ A map always uses the diagram system; structure plus one hard-to-see behaviour i
 
 | Before | Do → Done |
 |---|---|
-| `lookup.py --step choose-approach` | → `docs/brief.md` `Approach:`, `When:` (needs-page, seek-overlay, webgl, 3d, pipes, import, track, loop, full, …), values only — prose goes on `Why:` |
+| `lookup.py --step choose-approach` | → `docs/brief.md` `Approach:`, `When:` (needs-page, repository when it describes code you can read, seek-overlay, webgl, 3d, pipes, import, track, loop, full, …), values only — prose goes on `Why:` |
 | `lookup.py --step mech-size` *(mechanism)* | Figure, Hero or Epic by part count and moving systems, not mechanism count; the name only → `Size:` |
 | `lookup.py --step brief-and-status-line` | → `docs/brief.md`; send the 開工狀態行, keep building |
 | `lookup.py --step progress-notes` | `date` per step, a progress line past twice a step's share → `docs/progress.md` |
@@ -201,6 +201,7 @@ Rules: `references/lanes/diagram.md`.
 
 | Before | Do → Done |
 |---|---|
+| `lookup.py --step code-evidence` *(repository)* | the arrows, found in the code; without a line behind it, dashed and 「待確認」 → `docs/evidence.md` |
 | `lookup.py --step diagram-import --value format=<format>` *(import)* | redraw, never convert → `docs/fidelity_ledger.md` |
 | `lookup.py --step diagram-brand` *(brand)* | → `docs/skin.md` |
 | `lookup.py --step diagram-semantic-pattern` *(behaviour-pattern)* | one pattern, before the type |
@@ -220,6 +221,7 @@ Rules: `references/lanes/map.md`.
 
 | Before | Do → Done |
 |---|---|
+| `lookup.py --step code-evidence` *(repository)* | the arrows, found in the code; without a line behind it, dashed and 「待確認」 → `docs/evidence.md` |
 | `lookup.py --step map-author --value type=<diagram_type>` | → `candidate.json`, `meta.output` `<slug>.map.html` |
 | `lookup.py --step map-repository` *(repository)* | pinned commit, sources on nodes |
 | `lookup.py --step map-viewer` *(viewer-features)* | only the requested features |

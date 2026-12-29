@@ -546,6 +546,10 @@ def check(index: dict) -> list[str]:
             problems.append(f"{e['id']}: flagged whole without a whole_reason")
     for f, i, text in unreached_headings(index["topics"]):
         problems.append(f"{f}:{i + 1}: heading {text!r} is reached by no topic")
+    for step in load_steps()["steps"]:
+        for tid in step.get("lookup_before", []):
+            if "{" not in tid and tid.lower() not in seen:
+                problems.append(f"steps.json {step['id']}: {tid} is not in the index")
     return problems
 
 def reached_lines(topics: list[dict]) -> dict[str, set[int]]:

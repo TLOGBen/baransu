@@ -34,8 +34,8 @@ REF_DEPRECATION_LINE_RE = re.compile(r"已廢除|已移除|deprecated|removed")
 
 REMOVED_NAMES_RE = re.compile(
     r"\b(?:grade|triage|bridge|dev|full_review|seal-agent|seal-guard|style-reviewer|quality-reviewer|architecture-reviewer|security-reviewer|domain-reviewer)\b"
-    r"|\B/(?:execute|contract|seal|book|design)\b(?!/)"
-    r"|\bbaransu:(?:contract|seal|book|design)\b"
+    r"|\B/(?:execute|contract|seal|book|design)\b(?![/-])"
+    r"|\bbaransu:(?:contract|seal|book|design)\b(?!-)"
     r"|STATUS: sealed"
 )
 RESIDUE_SCAN_EXTS = {".md", ".py", ".json"}
@@ -364,6 +364,7 @@ def discover_skills(root: Path) -> list[Path]:
     )
 
 def main(argv: list[str]) -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
     agents_mode = len(argv) >= 3 and argv[1] == "--agents"
     repo_mode = len(argv) < 2
     skills_root = SKILLS_DIR if (repo_mode or agents_mode) else Path(argv[1]).resolve()

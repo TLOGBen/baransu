@@ -6,12 +6,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadPlaywright as findPlaywright, chromiumPath, launchChromium, INSTALL_HINT } from './browser.mjs';
+import { measureText } from './measure-text.mjs';
 
 const argv = process.argv.slice(2);
 const file = argv.find((a) => !a.startsWith('--'));
 const flag = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
-if (!file) { console.error('usage: verify-page.mjs <slug>.html [--out shots] [--selector css] [--phone 400]'); process.exit(2); }
-const HTML = path.resolve(file), OUT = path.resolve(flag('out', 'shots')), SEL = flag('selector', 'figure, .fig'), PHONE = Number(flag('phone', 400));
+if (!file) { console.error('usage: verify-page.mjs <slug>.html [--out shots] [--selector css] [--phone 400] [--text]'); process.exit(2); }
+const HTML = path.resolve(file), OUT = path.resolve(flag('out', 'shots')), SEL = flag('selector', 'figure, .fig'), PHONE = Number(flag('phone', 400)), TEXT = argv.includes('--text');
 fs.mkdirSync(OUT, { recursive: true });
 
 async function loadPlaywright() {
@@ -37,6 +38,7 @@ try {
     for (let i = 0; i < count; i++) await figs.nth(i).screenshot({ path: path.join(OUT, `${scheme}-fig-${i + 1}.png`) });
     await page.screenshot({ path: path.join(OUT, `${scheme}-page.png`), fullPage: true });
     report.schemes[scheme] = { figures: count, hscroll: await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth) };
+    if (TEXT) (report.text ||= {})[scheme] = await measureText(page, { contrastOnly: scheme === 'dark' });
     await page.close();
   }
   const page = await browser.newPage({ viewport: { width: PHONE, height: 800 }, reducedMotion: 'reduce' });
@@ -44,6 +46,7 @@ try {
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(OUT, 'phone-page.png'), fullPage: true });
   report.phone = { width: PHONE, hscroll: await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth) };
+  if (TEXT) report.text.phone = await measureText(page, { touch: true });
 } finally {
   await browser.close();
 }

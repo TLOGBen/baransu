@@ -1,6 +1,6 @@
-# Proofread procedure — $baransu:write Stage 4
+# Proofread procedure — $baransu:write Stage 5
 
-Full execution detail for the Proofread path. Read this file when Proofread mode is detected, before executing Stage 4. The SKILL.md body stub restates the red lines (report-don't-rewrite, never invent a page number, the three fixed labels, the `.codex/write/` target); this file holds the procedure.
+Full execution detail for the Proofread path. Read this file when Proofread mode is detected, before executing Stage 5. The SKILL.md body stub restates the red lines (report-don't-rewrite, never invent a page number, the three fixed labels, the `.codex/write/` target); this file holds the procedure.
 
 ## 1. Acquire the source (page tracking is mandatory)
 
@@ -46,7 +46,7 @@ A proofreading table is analysis output, not a visual, so it never routes throug
 1. **Palette / type**: use a clean, modern, light-theme palette (neutral paper background, one restrained accent, system-ui / serif reading font), inlined into a `<style>` block so the file opens standalone. Proofread carries its own styling; it reads no design-system file from the project.
 2. **Structure**: a single self-contained HTML document — a header (document title + scan summary: total findings and a per-type count), then one `<table>` with the six columns in this order: 頁數 ｜ 段落／上下文 ｜ 原文內容 ｜ 錯誤類型 ｜ 建議修正 ｜ 修改原因. Render 錯誤類型 as a color-coded badge (one hue per label) and wrap the problematic span in 原文內容 with `<mark>` so it stands out. Keep the reading column comfortable and the table zebra-striped for scanability.
 3. **No validate-output.ts**: that gate enforces SVG presence and long-form section structure, neither of which applies to a report table. Do not run it; do not add a decorative SVG just to satisfy a gate that is not invoked here.
-4. **Write target**: `.codex/write/錯字修改.html` (create `.codex/write/` if absent). Write the full file in one operation. If `.codex/write/錯字修改.html` already exists (a prior proofread of a possibly different document), do NOT silently clobber it: write to `.codex/write/錯字修改-<YYYYMMDD-HHMMSS>.html` instead (the collision scheme defined in SKILL.md Stage 4 — timestamp suffixes stay collision-proof under concurrent runs) and report the renamed path in the completion line, so an earlier report is never lost.
+4. **Write target**: `.codex/write/錯字修改.html` (create `.codex/write/` if absent). Write the full file in one operation. If `.codex/write/錯字修改.html` already exists (a prior proofread of a possibly different document), do NOT silently clobber it: write to `.codex/write/錯字修改-<YYYYMMDD-HHMMSS>.html` instead (the collision scheme defined in SKILL.md Stage 5 — timestamp suffixes stay collision-proof under concurrent runs) and report the renamed path in the completion line, so an earlier report is never lost.
 
 ## 5. Completion report (Traditional Chinese)
 

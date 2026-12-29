@@ -27,13 +27,22 @@ If the brief does not identify what the product or subject matter is, identify i
 
 ## Design principles
 
-For web designs, the hero is the first thing viewers will see. Open with the most characteristic thing in the subject's world, in the form that is most appropriate: a headline, an image, an animation, a live demo, an interactive moment, or other treatments. Be deliberate with your choice: a big number with a small label, supporting stats, and a gradient accent is the default treatment, so only use it if that's truly the best option.
+What the visitor does on the page decides its form, before any style does:
+- They come to look (a portfolio, photographs, a launch): the work fills the screen and the interface steps back.
+- They come to read (an article, documentation): the text column, and a quick way to the part they need, are the design.
+- They come to work (a tool, a dashboard, a form): dense but calm, each result beside the control that made it, every state drawn, and one view per task when tasks differ — swatches to browse, a list to compare and copy.
+
+One polished marketing look over all three is itself a tell of a generated page.
+
+On a page people come to look at, the hero is the first thing they see. Open with the most characteristic thing in the subject's world, in the form that is most appropriate: a headline, an image, an animation, a live demo, an interactive moment, or other treatments. Be deliberate with your choice: a big number with a small label, supporting stats, and a gradient accent is the default treatment, so only use it if that's truly the best option.
 
 Typography carries the personality of the page. You don't need a different typeface for display or headline text and body content: use one family or two, and if two, make them clearly distinct.
 
-Choose your typefaces deliberately, not the default families you would reach for on any other project, and set a clear type scale following the default guidance of The Elements of Typographic Style with intentional weights, widths, and spacing. When type is used as a headline or visual element, use the type treatment itself as an active part of the design, not a neutral delivery vehicle for the content.
+Choose your typefaces deliberately, not the default families you would reach for on any other project, and set a clear type scale following the default guidance of The Elements of Typographic Style with intentional weights, widths, and spacing. A page in Chinese is carried by its Chinese face, so that is the one to choose first. When type is used as a headline or visual element, use the type treatment itself as an active part of the design, not a neutral delivery vehicle for the content.
 
-Default to line lengths of less than 80 characters. Serif typefaces can have slightly longer line lengths; give serif body text slightly more line-height than a sans-serif.
+Distance carries the structure: the gap between groups is at least twice the gap inside one, and a heading sits closer to the text it introduces than to the text above it. Get the grouping right with space alone before reaching for a rule, a border or a card.
+
+Set running text to be read to the end: Latin lines under 80 characters, Chinese lines of 35–45, line height looser as lines get longer and tighter as type gets larger. Read `references/typesetting.md` before setting running text or any Chinese; it holds the starting values, line breaking, mixed Chinese and Latin, and font loading.
 
 Avoid these default typographic treatments; they are the commonest tells of a generated page:
 - Accenting just a single word or phrase in a headline, like putting one word in italic/bold or a different color.
@@ -52,14 +61,14 @@ For calibration, AI-generated design right now clusters around some traits:
 1. a warm cream background (near #F4F1EA) with a high-contrast serif display and a terracotta or warm-clay accent (often near #D97757 — Anthropic's own Claude-interaction accent, so on a user's brief it reads as a tell);
 2. a near-black background with a single bright acid-green or vermilion accent;
 3. a broadsheet-style layout with hairline rules, zero border-radius, and dense newspaper-like columns;
-4. the SaaS-card kit: content chopped into identical rounded cards, one border-radius on everything regardless of hierarchy, the same soft grey shadow (rgba(0,0,0,.1)) under each, and gradient washes as decoration;
+4. the SaaS-card kit: content chopped into identical rounded cards, one border-radius on everything regardless of hierarchy, the same soft grey shadow (rgba(0,0,0,.1)) under each, gradient washes (blue to violet above all), glows and frosted glass as decoration, and a hairline divider between every two blocks;
 5. template chrome that appears whatever the subject: a tracked-out ALL-CAPS eyebrow label above every heading; meta strings joined with middle dots ('A · B · C'); labels built as 'WORD — fragment' with a spaced em dash; tinted near-black (#0B0B0B, #111) standing in for black; a monospace face for small data labels; a '→' appended to link and button text.
 
 All traits are legitimate for some briefs, but they are defaults rather than choices, and they appear regardless of subject. Where the brief pins down a visual direction, follow it exactly — the brief's own words always win, including when it asks for one of these looks. Where it leaves an axis free, don't spend that freedom on one of these defaults. As with a hired human designer, there's often a careful balance between doing what you're good at and taking each project as a chance to experiment and learn.
 
 Work in two passes. First, brainstorm a short design plan based on the client's design brief: create a compact token system with color, type, layout, and principles.
 - Color: describe the core base palette as 4–6 named hex values.
-- Type: the typefaces and their roles.
+- Type: the typefaces and their roles, each role with its size, weight, line height and line length.
 - Layout: a layout concept, using one-sentence prose descriptions and ASCII wireframes to ideate and compare. Include alignment guidance; should the content be left aligned, center aligned, justified?
 - Principles: the high-level guidance for what makes this page unique.
 
@@ -69,7 +78,7 @@ When writing the code, be careful of structuring your CSS selector specificities
 
 ## Restraint and self-critique
 
-Spend your boldness in one place. Let one element be the memorable thing, keep everything around it quiet and disciplined, and cut any decoration that does not serve the brief. Build to a quality floor without announcing it: responsive down to mobile, visible keyboard focus, reduced motion respected, visually accessible, harmonious color palettes. Critique your own work as you build, taking screenshots to review if your environment supports it — a picture is worth 1000 tokens. Consider Chanel's advice: before leaving the house, take a look in the mirror and remove one accessory. Human creatives have memory and always try to do something new, so if you have a space to quickly jot down notes about what you've tried, it can help you in future passes.
+Spend your boldness in one place. Let one element be the memorable thing, keep everything around it quiet and disciplined, and cut any decoration that does not serve the brief. Build to a quality floor without announcing it: responsive down to mobile, visible keyboard focus, reduced motion respected, harmonious color palettes, text contrast of at least 4.5:1 (3:1 for large type), and touch targets of at least 44 × 44 px however small the icon inside looks. Critique your own work as you build, taking screenshots to review if your environment supports it — a picture is worth 1000 tokens. Consider Chanel's advice: before leaving the house, take a look in the mirror and remove one accessory. Human creatives have memory and always try to do something new, so if you have a space to quickly jot down notes about what you've tried, it can help you in future passes.
 
 ## The idea, the argument, and looking at the result
 
@@ -89,9 +98,9 @@ Competitor test: put the nearest real competitor into the sentence; if it still 
 
 **Fill what restraint empties.** Removing ornament is only half the job. A page that has lost its labels, rules and cards and gained nothing in their place reads as thin, and a richer page with a few tells beats an empty page without them. Fill the space ornament leaves with one of four things only: scale (make the main thing larger), the full content, a real picture of the subject's world, or a field of flat colour. Leave a screen empty on purpose at most once per page. Full content means every section the brief asks for delivers its information completely and at a readable size — the whole menu with prices, each room with its details, the price with what it includes. Where the brief leaves gaps, sample details (dish names, room names, project titles) are expected so the design is seen at full density; list them in the closing message for the user to confirm. On the `$baransu:draw` hand-off path (§ Pages built around $baransu:draw pieces), sample details come only from the facts in `docs/ui_brief.md`. Proof is never invented: no customers, testimonials, reviews, press, logos or business figures the brief does not give.
 
-**Looking is required.** The screenshot critique in § Restraint is not optional here. Critique from screenshots, never from the code — you wrote the code, so you will read your intentions into it. Take them with `node "<draw>/scripts/motion/verify-page.mjs" <file>.html --out <dir>` (§ Browser checks), open `light-page.png` and `phone-page.png`, and run each of these checks on its own, marking it pass or fail.
+**Looking is required.** The screenshot critique in § Restraint is not optional here. Critique from screenshots, never from the code — you wrote the code, so you will read your intentions into it. Take them with `node "<draw>/scripts/motion/verify-page.mjs" <file>.html --out <dir> --text` (§ Browser checks), open `light-page.png` and `phone-page.png`, and run each of these checks on its own, marking it pass or fail.
 
-Checks: one-second focus · squint · cover the name · left edges · neighbouring sections · fullness · phone
+Checks: one-second focus · squint · cover the name · left edges · neighbouring sections · fullness · phone · reading
 
 - One-second focus: glance at the first screen; there is exactly one answer to "what did I see", it is not "a website", and the brief's first question is answered there at desktop and phone width.
 - Squint: at thumbnail size every screen reads 6 : 3 : 1 — a quiet stage, a leading middle, one focus that can be found — not many similar medium masses; the focus of the first screen is the main story's.
@@ -100,6 +109,7 @@ Checks: one-second focus · squint · cover the name · left edges · neighbouri
 - Neighbouring sections: name each section's layout in one word; no word repeats back to back.
 - Fullness: every screen is a composed poster carrying content, and at most one is a deliberate rest.
 - Phone: the phone page is a composition of its own and its first screen is still one clear thing; a wide figure, table or code block is restacked, wrapped or redrawn for the phone, never left to scroll sideways inside its block, because a screenshot and most visitors read that as cut off.
+- Reading: read the body text from first line to last at both widths, looking at where the lines break. Then go through `text` in the script's report — contrast, touch targets, line length, line height, stranded last characters, page language — which a screenshot cannot show you; each entry is fixed or is a choice you can defend.
 
 Fix at most the three most important failures, take the screenshots again and re-run the checks; stop after two rounds and name in the closing message any check that still fails. On an existing UI, answer a fullness failure with scale or colour only, never with new content. When no browser tool in § Browser checks is available, skip this and say so in the closing message.
 
@@ -108,7 +118,7 @@ Fix at most the three most important failures, take the screenshots again and re
 Every screenshot, computed-style read or page check this skill runs goes through one of two kinds of tool, and no other:
 
 - The user's real Chrome, when a tool that drives it is connected (Claude in Chrome). It runs on the user's own profile.
-- `$baransu:draw`'s seeded scripts, run with the draw skill's directory `<draw>` = `../draw` beside this skill: `node "<draw>/scripts/motion/verify-page.mjs" <file>.html --out <dir>` (light and dark screenshots, a phone-width page, console errors, sideways scroll), `node "<draw>/scripts/motion/perf-check.mjs" <file>.html` (frame cost of embedded figures), and `node "<draw>/scripts/motion/grab.mjs" <url> --out <dir>` (a reference site's screenshots plus the fonts and colours it computes). Each starts Chromium through `scripts/motion/browser.mjs` `launchChromium()`.
+- `$baransu:draw`'s seeded scripts, run with the draw skill's directory `<draw>` = `../draw` beside this skill: `node "<draw>/scripts/motion/verify-page.mjs" <file>.html --out <dir>` (light and dark screenshots, a phone-width page, console errors, sideways scroll; `--text` adds the measurements of text and touch targets), `node "<draw>/scripts/motion/perf-check.mjs" <file>.html` (frame cost of embedded figures), and `node "<draw>/scripts/motion/grab.mjs" <url> --out <dir>` (a reference site's screenshots plus the fonts and colours it computes). Each starts Chromium through `scripts/motion/browser.mjs` `launchChromium()`.
 
 Never start a fresh Playwright browser (`chromium.launch()`, a new `launchPersistentContext`), agent-browser, a Playwright MCP or any other browser tool: on Windows, Chromium on a fresh profile probes the account with a blank-password logon each time it opens a tab, and a handful of those lock the user's Windows account; the draw scripts seed the profile so the probe never runs. When neither kind of tool is available, skip the screenshot and say so in the closing message.
 
@@ -155,7 +165,7 @@ The user usually asks `$baransu:draw` ("draw X", "show me and draw it"), not thi
 2. Design the page with the plan-review-build-critique process above; ground it in the subject the way any brief is grounded. State the plan in the conversation, then build — do not wait for a reply.
 3. Embed each piece, choosing per piece: an `<iframe>` (the default; it keeps the piece's styles and scripts isolated — size it to the piece's aspect and pass the page's theme through when the piece reads one), or the piece's markup and script lifted into the page when the page needs one shared document (scope its CSS under a wrapper so neither side restyles the other, and keep one copy of any shared script). Finalized maps always use an iframe referencing the exact checked map file; never lift or rewrite their runtime. Films go in as `<video>` with the poster `$baransu:draw` rendered.
 4. Keep each piece's own look. Its palette, line weight, motion and internal layout were decided by `$baransu:draw` for that piece; the page sets the frame around it — spacing, captions, surrounding type, the page palette — and never restyles the inside. When the page palette and a piece clash, adjust the page, or say in the closing message which piece should be redrawn and why.
-5. Check the page as a whole: phone width with no sideways scroll, both colour schemes, every embedded piece loading and responding, reduced motion respected. Run `node "<draw>/scripts/motion/verify-page.mjs" <page-name>.html --out shots` and `node "<draw>/scripts/motion/perf-check.mjs" <page-name>.html` from the output folder (§ Browser checks) and fix the page until both pass.
+5. Check the page as a whole: phone width with no sideways scroll, both colour schemes, every embedded piece loading and responding, reduced motion respected. Run `node "<draw>/scripts/motion/verify-page.mjs" <page-name>.html --out shots --text` and `node "<draw>/scripts/motion/perf-check.mjs" <page-name>.html` from the output folder (§ Browser checks) and fix the page until both pass.
 6. For maps, additionally operate zoom, pointer drag/pan and node information where available inside the actual embedded frame at the desktop and phone widths required by the page brief. Record the actions, resulting state changes and page/frame overflow; screenshots and the two scripts alone are not interaction proof. Use the seeded browser helper (§ Browser checks). Compare every piece's SHA-256 with its hand-off hash after assembly and record equality in `docs/ui_brief.md`. A piece changed by draw must pass its lane check again before a new hash is accepted. Name unavailable checks as unverified.
 7. Close as below, listing the page file and the embedded piece paths; the closing message also says which pieces the page uses, how each is embedded, and the two check results.
 

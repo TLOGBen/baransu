@@ -1303,6 +1303,13 @@ Diagram system (vendored diagram-design): types, tokens, primitives, layout, siz
 - `mono-print-customizing-skin` — Customizing the skin — § Customizing the skin
 - `mono-print-constraints-don-t-break-these` — Constraints (don't break these) — § Constraints (don't break these)
 
+### `references/code-evidence.md`
+
+- `code-evidence` — Drawing from code — every arrow has a line behind it — § Drawing from code — every arrow has a line behind it
+- `code-evidence-evidence-each-arrow` — Evidence for each arrow — § Evidence for each arrow
+- `code-evidence-arrow-without-evidence-drawn-as-question` — An arrow without evidence is drawn as a question — § An arrow without evidence is drawn as a question
+- `code-evidence-map` — In a map — § In a map
+
 ## map
 
 Map form (vendored archify): authoring, contracts, finalize and delivery, viewer runtime.

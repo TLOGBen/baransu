@@ -27807,6 +27807,65 @@
    ],
    "file": "references/diagram/presets/mono-print.md",
    "heading": "Constraints (don't break these)"
+  },
+  {
+   "id": "code-evidence",
+   "title": "Drawing from code — every arrow has a line behind it",
+   "area": "diagram",
+   "keywords": [
+    "arrow",
+    "behind",
+    "code",
+    "code-evidence",
+    "drawing",
+    "every",
+    "from",
+    "has",
+    "it",
+    "line"
+   ],
+   "file": "references/code-evidence.md",
+   "heading": "Drawing from code — every arrow has a line behind it"
+  },
+  {
+   "id": "code-evidence-evidence-each-arrow",
+   "title": "Evidence for each arrow",
+   "area": "diagram",
+   "keywords": [
+    "arrow",
+    "code-evidence",
+    "each",
+    "evidence"
+   ],
+   "file": "references/code-evidence.md",
+   "heading": "Evidence for each arrow"
+  },
+  {
+   "id": "code-evidence-arrow-without-evidence-drawn-as-question",
+   "title": "An arrow without evidence is drawn as a question",
+   "area": "diagram",
+   "keywords": [
+    "arrow",
+    "as",
+    "code-evidence",
+    "drawn",
+    "evidence",
+    "question",
+    "without"
+   ],
+   "file": "references/code-evidence.md",
+   "heading": "An arrow without evidence is drawn as a question"
+  },
+  {
+   "id": "code-evidence-map",
+   "title": "In a map",
+   "area": "diagram",
+   "keywords": [
+    "code-evidence",
+    "map"
+   ],
+   "file": "references/code-evidence.md",
+   "heading": "In a map"
   }
  ]
 }

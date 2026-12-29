@@ -10,6 +10,7 @@
 
 .claude/dev/
 .claude/think/
+.claude/draft/
 .claude/evolve/
 .claude/review/
 .claude/swarm/
@@ -18,6 +19,7 @@
 
 .codex/dev/
 .codex/think/
+.codex/draft/
 .codex/evolve/
 .codex/review/
 .codex/swarm/
@@ -36,6 +38,7 @@
 .claude/show-me/
 .codex/show-me/
 .claude/research/
+.agent/try-it/
 .claude/prove-it/records/
 .claude/verify/results/
 .claude/hypothesis/*/model/traces/

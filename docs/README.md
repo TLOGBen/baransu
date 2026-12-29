@@ -2,7 +2,7 @@
 
 [← 回首頁](../README.md)
 
-baransu 是一個簡單的練習：把「該輕的任務走輕量路徑、該重的決策不省思考」這套平衡哲學，包成一個 Claude Code plugin（另有手動維護的 Codex 版）。共 26 個 skill，每個都有清楚的觸發界線——什麼能省、什麼一定要做。
+baransu 是一個簡單的練習：把「該輕的任務走輕量路徑、該重的決策不省思考」這套平衡哲學，包成一個 Claude Code plugin（另有手動維護的 Codex 版）。共 28 個 skill，每個都有清楚的觸發界線——什麼能省、什麼一定要做。
 
 首頁只講概念；這裡放完整參考。
 
@@ -18,7 +18,7 @@ baransu 是一個簡單的練習：把「該輕的任務走輕量路徑、該重
 
 ## Skill 參考
 
-26 個 skill 分成五個家族。每頁列出每個 skill 的用途、可以怎麼說、參數、產出位置與不適用的情況。
+28 個 skill 分成五個家族。每頁列出每個 skill 的用途、可以怎麼說、參數、產出位置與不適用的情況。
 
 參數（flag）是捷徑，不是唯一的入口：每個 flag 旁邊都寫了「什麼情況會自動開」，沒打 flag 時 skill 會自己判斷，開的那一刻說一次「自動開啟 --x：理由」。你打了就一定開，你說不要就一定不開。會把資料送出這台機器的 flag（`/read` 的 `--use-proxy`）只在它的安全條件內自動開，而且送出前先說：只限這次自己從公開搜尋找到的網址，你貼的網址不會自動送。規則寫在 `plugins/baransu/skills/_shared/auto-flags.md`。
 
@@ -26,6 +26,8 @@ baransu 是一個簡單的練習：把「該輕的任務走輕量路徑、該重
 |---|---|---|
 | [構想](skills/plan.md) | [`/think`](skills/plan.md#think) | 動手前審議，留下一份計畫，不寫程式 |
 | | [`/draft`](skills/plan.md#draft) | 動手前先畫骨架：兩版獨立設計，選定後寫成實作的合約 |
+| | [`/try-it`](skills/plan.md#try-it) | 新點子先做一小塊真的試，不限工具 |
+| | [`/design-principle`](skills/plan.md#design-principle) | 把你怎麼選、怎樣算好寫成幾句，下一個 agent 開工就看得到 |
 | [驗證](skills/verify.md) | [`/review`](skills/verify.md#review) | 乾淨 context 獨立重驗任何產出 |
 | | [`/hunt`](skills/verify.md#hunt) | 從症狀追到根因，確認後才修 |
 | | [`/prove-it`](skills/verify.md#prove-it) | 實際跑一次，證明說有問題的真的有問題、說完成的真的完成；「所有情況」的宣稱讀 `/hypothesis` 的假說 |

@@ -61,7 +61,7 @@ Write each rule in plain words — 不能發生, 終究會發生, or 做得到 �
 
 ## 3. What kind of mathematics it is, and its judge
 
-Write one line naming the kind, and when a question mixes kinds, which part is which (a concurrent data structure is order and complexity; a streaming selector is a guaranteed ratio plus bookkeeping state; a plan safe under every delay and finished as early as possible is robust optimization). Check which of the row's tools are installed and run here; when one is missing, use a method of the same kind — for order, an enumerator you write that explores every order within the scope — and say which tool was missing and how to install it.
+Write one line naming the kind, and when a question mixes kinds, which part is which (a concurrent data structure is order and complexity; a streaming selector is a guaranteed ratio plus bookkeeping state; a plan safe under every delay and finished as early as possible is robust optimization). Check which of the row's tools are installed and run here (`../_shared/formal-tools.md` lists them, with where to look and how to install each); when one is missing, use a method of the same kind — for order, an enumerator you write that explores every order within the scope — and say which tool was missing and how to install it.
 
 **Send the second derivation now, sealed** — a fresh agent in the background, briefed only as `references/second-derivation.md` sets out. It attacks the claim straight from the source and tries to beat the proven bound, and writes everything to one result file that stays closed until §6. Its job is the one no other check here does: to find a wrong translation of the problem into mathematics, or a better answer.
 
