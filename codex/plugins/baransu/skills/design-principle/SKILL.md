@@ -8,7 +8,7 @@ description: "When the user picks, refuses or corrects something for a reason th
 
 Asked to choose between two things, an agent mostly picks what the owner wants. It goes wrong in the middle of other work, where nothing tells it that it is choosing: it settles a tone, a shape, a place to stop, and never knows there was a question. What the owner taught the last agent does not help, because this one has not met it, and may be another program altogether.
 
-So the project keeps a few sentences where every agent meets them, some as it starts and some as it comes to one kind of work: how the owner chooses here, and how they can tell that it came out right. Those are one sentence, read twice. Before the work it says what gives way to what; after the work it says whether this is it. Kept apart they drift, into a principle nobody can find in the result and a check nobody remembers the reason for.
+So the project keeps a few sentences where every agent meets them, some as it starts and some as it comes to one kind of work: how the owner chooses here, and how they can tell that it came out right. Those are one sentence, read twice. Before the work it says how to choose; after the work it says whether this is it. Kept apart they drift, into a principle nobody can find in the result and a check nobody remembers the reason for.
 
 ## Outcome Contract
 
@@ -21,9 +21,17 @@ So the project keeps a few sentences where every agent meets them, some as it st
 
 ## A sentence worth keeping
 
-It says which of two good things gives way to the other, why, and what someone would see, hear or feel when it came out right, or what the owner would go and check. It may be about beauty, about how to think, about what this business is really for, about how the system is cut at its largest, about how a thing should feel in the hand. “Quality matters” gives way to nothing, so it decides nothing. If the work could pass the second half and still lose what mattered, the second half is wrong.
+It holds judgment, the part of the work no check can do for an agent. It may be about beauty, about how to think, about what this business is really for, about how the system is cut at its largest, about how a thing should feel in the hand. Three kinds decide something:
 
-If every file were rewritten and every tool replaced, would it still be right? If not, it is a detail. A detail goes out of date and then leads agents wrong with the owner's authority behind it, so it stays where details live: the work itself, a README, `$baransu:lint`, `$baransu:left-shift`. There is often an idea behind the detail, and that is what to take.
+- a **trade**: which of two good things gives way to the other;
+- a **default**: what to do when nobody said, and what would be reason enough to do otherwise;
+- a **line**: what is not given up, whatever it costs. There are very few.
+
+Each says why, and ends with its bar: what someone would see, hear or feel when it came out right, or what the owner would go and check. If the work could clear the bar and still lose what mattered, the bar is wrong. “Quality matters” is none of the three: it tells nobody what to do.
+
+They stand in the order they win, lines first, and what `AGENTS.md` says wins over a page. So where a sentence stands is part of what it says. When two of them pull an agent apart and the owner has not said which holds, the order is your guess, and you say so.
+
+If every file were rewritten and every tool replaced, would it still be right? If not, it is a detail. A detail goes out of date and then leads agents wrong with the owner's authority behind it, so it stays where details live: the work itself, a README, `$baransu:left-shift`. What a machine can check is given to the machine, through a type, a test or `$baransu:lint`, and only what the machine cannot see is left to a sentence. There is often an idea behind the detail, and that is what to take.
 
 Make a sentence truer before you add one. What just happened is usually a case that an existing sentence covers badly: rewrite it so that the old cases and the new one both come out right. Add one only when none of them is about this. Few is what makes them read; when two would send an agent the same way, they are one.
 
@@ -38,9 +46,9 @@ Then read it as the stranger will, once on the next open piece of work here and 
 ```markdown
 ## How we choose here
 
-<Two to four sentences: what this is for, and what gives way to what everywhere in it.>
+<Two to four sentences: what this is for, and how to choose everywhere in it.>
 
-When you are about to settle something nobody settled for you, you are choosing. What you were asked to do comes first; then find the moment below and read its page before you start, and look at the result through it once more before you call it done.
+When you are about to settle something nobody settled for you, you are choosing. What you were asked to do comes first; then find the moment below and read its page before you start, and look at the result through it once more before you call it done. Where two of these pull apart, the one that stands first holds.
 
 | When you are about to | Read |
 |---|---|
@@ -49,11 +57,13 @@ When you are about to settle something nobody settled for you, you are choosing.
 
 No agent opens `.agent/` by itself, so the moment in the table is the trigger. Name it the way someone about to do that work would recognize it, “make or change anything that moves on screen”, not a topic such as “animation”.
 
-A page holds sentences in this form, and under each the pieces the owner approved or refused that show it, by path, because a stranger learns a feeling faster from a piece than from words. It is no place for steps or settings:
+A page holds sentences in these forms, the ones that win first, and under each the finished work the owner approved that shows it, by path, because a stranger learns a feeling faster from a piece than from words. What they refused is not named: a stranger learns from that just as fast. It is no place for steps or settings:
 
 ```markdown
+- Never <what>, because <why>. It has held when <what someone would check>.
 - We would rather <this> than <that>, because <why>. It has come out right when <what someone would see, hear, feel or check>.
   Shown by: `<path>`
+- Unless <reason enough>, <what to do>, because <why>. It has come out right when <…>.
 ```
 
 Codex and agy read `AGENTS.md`; Claude Code reads `CLAUDE.md` instead, so that file carries the line `@AGENTS.md`. Create whichever is missing. The line hands Claude everything else in `AGENTS.md` too: read both first, and tell the owner if they disagree. Write in the language of the file you join, or in the owner's when the file is new.
