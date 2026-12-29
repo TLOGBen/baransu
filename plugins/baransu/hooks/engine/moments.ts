@@ -415,12 +415,16 @@ export async function worktreeCleanup<H>(look: Look<H>, c: Check): Promise<Findi
       .filter(Boolean),
   )
   const out: Finding[] = []
+  let main = ''
   let path = ''
   for (const line of list.split(/\r?\n/)) {
-    if (line.startsWith('worktree ')) path = line.slice(9)
+    if (line.startsWith('worktree ')) {
+      path = line.slice(9)
+      main ||= path
+    }
     if (line.startsWith('branch ')) {
       const b = line.slice(7).replace('refs/heads/', '')
-      if (path.replace(/\\/g, '/') !== root && merged.has(b))
+      if (path !== main && path.replace(/\\/g, '/') !== root && merged.has(b))
         out.push({ id: c.id, ...level(c), text: `${path}（${b}）：${c.message}` })
     }
   }

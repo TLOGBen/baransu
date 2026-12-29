@@ -2,8 +2,7 @@
 
 ## Prerequisites
 
-- Python 3.8 or later
-- pip3
+- uv
 - git
 - gh CLI (optional; needed for private GitHub repo access)
 
@@ -12,24 +11,17 @@
 Run these to verify the environment is ready:
 
 ```bash
-python3 --version
-pip3 --version  # or: python3 -m pip --version
-python3 -m markitdown --version 2>&1 | grep -v onnxruntime | head -1
+uv --version
+markitdown --version 2>&1 | grep -v onnxruntime | head -1
 grep -qi microsoft /proc/version && echo "WSL2 detected" || echo "Not WSL2"
 ```
 
-Expected: Python 3.8+, pip present, markitdown version printed, "WSL2 detected".
+Expected: uv and markitdown versions printed, "WSL2 detected".
 
 ## markitdown Installation
 
 ```bash
-pip3 install markitdown
-```
-
-Or run the bundled helper script:
-
-```bash
-bash scripts/install-deps.sh
+uv tool install --managed-python --python 3.14 "markitdown[docx,pdf,pptx,xlsx,xls,outlook]"
 ```
 
 ## Chrome Setup
@@ -50,14 +42,6 @@ This is non-fatal. Suppress with:
 markitdown "file.html" -o output.md 2>/dev/null
 # or filter selectively:
 markitdown "file.html" -o output.md 2>&1 | grep -v onnxruntime
-```
-
-### pip not found
-
-Try the module form:
-
-```bash
-python3 -m pip install markitdown
 ```
 
 ### gh CLI not installed

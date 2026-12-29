@@ -12,32 +12,19 @@ Use this file only if Claude Code is running **natively in PowerShell** (uncommo
 
 ### Prerequisites
 
-- Python 3.8 or later — install from [python.org](https://python.org) or via the Microsoft Store.
+- uv: `winget install astral-sh.uv`
 
 ### Self-Check Commands
 
 ```powershell
-py --version
-py -m pip --version
-py -m markitdown --version
+uv --version
+markitdown --version
 ```
 
 ### markitdown Installation
 
 ```powershell
-py -m pip install markitdown
-```
-
-Or:
-
-```powershell
-python -m pip install markitdown
-```
-
-Or run the bundled Windows helper script:
-
-```powershell
-scripts\install-deps.bat
+uv tool install --managed-python --python 3.14 "markitdown[docx,pdf,pptx,xlsx,xls,outlook]"
 ```
 
 ---

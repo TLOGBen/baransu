@@ -28,8 +28,8 @@ type Value = readonly Atom[]
 type Word = { readonly atoms: Value; readonly more: boolean }
 type Token = Word | { readonly op: string }
 
-const DELETES = new Set(['rm', 'rmdir', 'rd', 'del', 'erase', 'unlink', 'ri', 'remove-item', 'rimraf'])
-const MOVES = new Set(['mv', 'move', 'mi', 'move-item'])
+export const DELETES = new Set(['rm', 'rmdir', 'rd', 'del', 'erase', 'unlink', 'ri', 'remove-item', 'rimraf'])
+export const MOVES = new Set(['mv', 'move', 'mi', 'move-item'])
 const RENAMES = new Set(['ren', 'rni', 'rename-item'])
 const GOES = new Set(['cd', 'chdir', 'pushd', 'sl', 'set-location', 'push-location'])
 const GOES_BACK = new Set(['popd', 'pop-location'])

@@ -5,7 +5,7 @@ import type { Engine, Lint, Ports } from './ports'
 import { runsAt } from './scope/evaluate'
 import type { Occurrence, RedoKind } from './scope/types'
 import { readActs } from './reading'
-import { commitDirs, deletedPaths, destructivePreview, gitWrites, isGitWrite, pushRefs, removedWorktrees, writesFiles, type PreviewLine } from './shell'
+import { commitDirs, deletedPaths, destructivePreview, gitWrites, isGitWrite, pushRefs, removedWorktrees, removesAfterOtherWork, writesFiles, type PreviewLine } from './shell'
 import { cardOf, CORRECTION, hanShare, japanese, MOMENT, render, restateNote, scripts, skillCard, slipHead, summarize } from './text'
 import { settle, STOP_HOLDS, type AfterKey, type Settled, type TimingKey } from './timing'
 import type {
@@ -891,9 +891,10 @@ async function callBefore<H>(
         if (s.redo.some(f => f.id === explain?.id)) redo.push('explain')
         const once = pre.filter(f => f.severity === 'check' || f.id === previewId)
         const onlyPreview = preview.length > 0 && once.every(f => f.id === previewId)
+        const apart = preview.length > 0 && removesAfterOtherWork(command)
         return refuse(
-          { kind: 'check', title: onlyPreview ? '先確認會動到的東西' : '先確認一次', meta: onlyPreview ? 'lint · 刪除前預覽' : `lint · ${label}`, ...withPreview(pre), footer: `確認沒錯，再下一次同樣的${isEdit ? '動作' : '指令'}就會執行` },
-          `${render(isEdit ? 'edit' : gitWrite ? gitMoment : 'bash', isEdit ? file : '', pre)}\n確認沒錯，下一次回應再送一次同樣的動作就會執行。`,
+          { kind: 'check', title: onlyPreview ? '先確認會動到的東西' : '先確認一次', meta: onlyPreview ? 'lint · 刪除前預覽' : `lint · ${label}`, ...withPreview(pre), footer: apart ? '先單獨跑前面的步驟，確認結果對了，再單獨刪除或搬移' : `確認沒錯，再下一次同樣的${isEdit ? '動作' : '指令'}就會執行` },
+          `${render(isEdit ? 'edit' : gitWrite ? gitMoment : 'bash', isEdit ? file : '', pre)}\n${apart ? '刪除或搬移的前面還有別的步驟，那一步沒做對，後面照樣會刪：先單獨跑前面的步驟，確認結果對了，再單獨送刪除或搬移。' : '確認沒錯，下一次回應再送一次同樣的動作就會執行。'}`,
         )
       }
       shownOnce = pre.filter(f => f.severity === 'check' || f.id === previewId)

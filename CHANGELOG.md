@@ -2,6 +2,27 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
+## [8.77.0] - 2026-12-29
+
+### Changed
+
+- 刪除或搬移接在別的步驟後面時（例如 `cp a b; rm a`），刪除清單改成叫 agent 先單獨跑前面那步、確認結果對了，再單獨刪。以前清單只說「再送一次」，另有一條檢查提醒要分開，兩邊說法不同。那條 `destructive-not-alone` 併進清單，拿掉。
+- `/read` 的 markitdown 改用 uv 裝在自己的環境，用自己的 Python 3.14，不再裝進電腦共用的 Python。markitdown 還不支援 Python 3.15，裝在一起會讓整台電腦不能升級。沒有 uv 時會請你先裝。
+- `/lint` 開頭多講一件事：能在環境或專案設定裡先解決的，先在那裡解決，不要靠檢查一直提醒。
+
+### Added
+
+- 直接呼叫 `chromium.launch()` 的檢查，現在 JavaScript（`.js`、`.mjs`、`.cjs`）也擋。以前只擋 TypeScript。
+
+### Fixed
+
+- 在 worktree 裡開工時，`worktree-cleanup` 不再把主資料夾列成可以清掉的 worktree。
+
+### Removed
+
+- 拿掉 `py-utf8-out` 檢查。Python 3.15 起輸出預設就是 UTF-8，不用每支程式自己設定。還在用 3.14 以前的，請設 `PYTHONUTF8=1`。
+- 拿掉 `/read` 的 `install-deps.sh` 和 `install-deps.bat`，改成一行 uv 指令。
+
 ## [8.76.0] - 2026-12-29
 
 ### Removed

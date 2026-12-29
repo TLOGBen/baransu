@@ -10,13 +10,7 @@
 ## Installation
 
 ```bash
-pip install markitdown
-```
-
-Or run the bundled helper:
-
-```bash
-bash scripts/install-deps.sh
+uv tool install --managed-python --python 3.14 "markitdown[docx,pdf,pptx,xlsx,xls,outlook]"
 ```
 
 ---
@@ -63,8 +57,8 @@ cat file.html | markitdown -
 | PowerPoint (.pptx) | Slide text extracted sequentially |
 | Plain text (.txt) | Passed through with minimal transformation |
 | ZIP | Extracts and converts contained files |
-| Images (PNG, JPG, etc.) | Requires OCR extras (`pip install markitdown[ocr]`) |
-| Audio (MP3, WAV, etc.) | Requires audio extras (`pip install markitdown[audio]`) |
+| Images (PNG, JPG, etc.) | Metadata only, unless an OCR plugin is installed |
+| Audio (MP3, WAV, etc.) | Add `audio-transcription` to the extras in the install command |
 
 ---
 

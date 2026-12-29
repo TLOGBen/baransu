@@ -1,5 +1,5 @@
 from = "baransu-preset"
-scripts = ["eol-flip.py", "py-utf8-out.py"]
+scripts = ["eol-flip.py"]
 
 [check.eol-flip]
 severity = "warn"
@@ -8,15 +8,6 @@ on = ["post:edit", "pre:commit", "pre:push"]
 scope = "diff"
 run = ["python", ".claude/lint/scripts/eol-flip.py", "{file}"]
 message = "這個檔的換行整個變了：照原檔的換行寫回（Python 用 open(..., newline='') 或讀寫 bytes），不要讓沒改的行也算改動"
-
-[check.py-utf8-out]
-severity = "warn"
-strict = "warn"
-on = ["post:edit", "pre:commit", "pre:push"]
-scope = "diff"
-ext = ["py"]
-run = ["python", ".claude/lint/scripts/py-utf8-out.py", "{file}"]
-message = "這支 Python 會印出中文：在 main 開頭加 sys.stdout.reconfigure(encoding=\"utf-8\")，Windows 的 cp950 才不會報錯或變亂碼"
 
 [check.json-parses]
 severity = "error"

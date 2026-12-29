@@ -9,11 +9,11 @@
   },
   "synced": {
    "files": {
-    "plugins/baransu/hooks/engine/reading.ts": "43a11a8d8b15328561e0a2b78bbc4698e32d2d99bd8a0ec47d79d0b00744690d",
-    "plugins/baransu/hooks/engine/shell.ts": "370f493a43c06130de6681876686a8f5b552f4a7e60ef8e5b977b0b90de03360"
+    "plugins/baransu/hooks/engine/reading.ts": "a729ac497d6fab92f5dc50b9c904269e4131a361a7979af2598a6fe6b912dbda",
+    "plugins/baransu/hooks/engine/shell.ts": "8405af035c3f82f80f6768f8d1612932302451c03dabe6de8a87e5e875083b57"
    },
-   "head": "d81dcc73c797e87807692c3b9f2984657ce2e6ea",
-   "when": "2026-12-23T06:48:19+00:00"
+   "head": "59bd998d0f41bc1ee021825a8dd0367e59e28908",
+   "when": "2026-12-29T09:16:12+00:00"
   }
  }
 }

@@ -34,15 +34,15 @@ In peek mode every `/tmp/{slug}-*` intermediate that this file or its references
 
 ## Stage 0 — Environment Self-Check
 
-### 1. Python check
+### 1. uv check
 
 Run:
 
 ```bash
-python3 --version 2>/dev/null
+uv --version 2>/dev/null
 ```
 
-If the command fails (exit code non-zero or no output): output 「Python 3.8+ 未安裝，無法繼續。請先安裝 Python: https://python.org」 and stop.
+If the command fails (exit code non-zero or no output): output 「uv 未安裝，無法繼續。請先安裝 uv: https://docs.astral.sh/uv/」 and stop.
 
 ### 2. Platform detection
 
@@ -58,17 +58,20 @@ Run the following checks in order to detect the current platform. Record the res
 Run:
 
 ```bash
-python3 -m markitdown --version 2>/dev/null
+markitdown --version 2>/dev/null
 ```
 
-If this fails (markitdown not installed):
+If this fails (markitdown not installed), install it in an environment of its own, the same way on every platform:
 
-- On Windows: run `"./scripts/install-deps.bat"`
-- On Linux/macOS/WSL2: run `bash "./scripts/install-deps.sh"`
+```bash
+uv tool install --managed-python --python 3.14 "markitdown[docx,pdf,pptx,xlsx,xls,outlook]"
+```
+
+The Python version is named because markitdown lags behind new Python releases: left out, uv takes the newest Python on the machine and may settle for an old markitdown.
 
 If installation succeeds: continue.
 
-If installation fails: read `references/setup/{$PLATFORM}.md` ($PLATFORM lowercased — wsl2 / macos / windows / linux) and attempt its troubleshooting steps; if still failing, output 「markitdown 安裝失敗。請手動執行：pip install markitdown」 and stop.
+If installation fails: read `references/setup/{$PLATFORM}.md` ($PLATFORM lowercased — wsl2 / macos / windows / linux) and attempt its troubleshooting steps; if still failing, output 「markitdown 安裝失敗。請手動執行：uv tool install --managed-python --python 3.14 "markitdown[docx,pdf,pptx,xlsx,xls,outlook]"」 and stop.
 
 ### 4. Chrome check (soft dependency, lazy)
 
@@ -166,10 +169,8 @@ If `raw/{slug}/` already exists (recapture of the same source), do NOT overwrite
 ### 1. Run markitdown
 
 ```bash
-python3 -m markitdown "$READ_ROOT/raw/{slug}/index.{ext}" -o "/tmp/{slug}-convert.md" 2>/dev/null
+markitdown "$READ_ROOT/raw/{slug}/index.{ext}" -o "/tmp/{slug}-convert.md" 2>/dev/null
 ```
-
-Invoke markitdown as `python3 -m markitdown` (matching the Stage 0 §3 check) — never the bare `markitdown` form, which may not be on PATH.
 
 Always use quoted paths. Suppress onnxruntime warnings with `2>/dev/null`.
 
@@ -333,7 +334,6 @@ Non-interactive (loop-driven) runs append the `LOOP_OUTCOME:` terminal line per 
 - **onnxruntime GPU warning**: Non-fatal. Appears on WSL2 with NVIDIA drivers. Use `2>/dev/null` when calling markitdown CLI to suppress.
 - **markitdown accepts file path, not live URL**: After Acquire, always pass `$READ_ROOT/raw/{slug}/index.{ext}` to markitdown — never pass the original URL; applies to ALL input types including PDF.
 - **SPA false positive** (`<div id="root">` in static HTML): upgrading to browser layer will produce richer content. This is acceptable behavior.
-- **Windows environment**: Call `install-deps.bat` not `install-deps.sh`. Platform detection in Stage 0 determines which to call.
 - **Slug collision naming**: Use `_v2`, `_v3` etc. — never `_1`, `_2`. The dedup logic in Stage 3 and index.md use the `_vN` convention consistently.
 - **Clipboard text that is already Markdown**: markitdown will accept it and output may look identical to input. This is normal behavior, not a failure.
 - **Glob expands to zero matches**: Report 「無匹配項目：{pattern}」 immediately. Do not attempt Acquire.

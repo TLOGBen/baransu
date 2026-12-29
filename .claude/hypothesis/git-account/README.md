@@ -9,6 +9,7 @@
 - **規則確認**：已確認（2026-11-19，第 6 種要抓、因此第 2 種也提醒）
 - **涵蓋的對象**：`plugins/baransu/hooks/engine/moments.ts` :: `wrongAccount`、`commonDomain`、`hostOf`、`selfIdentity`、`gitFactsAtCommit`
 - **描述的版本**：base `e79a9088` ＋ 8.50.0 未 commit 的修改（之後這些內容改過，就先重跑再相信）
+- **維護紀錄 2026-12-29** `--maintain`（→ 8.77.0）：`moments.ts` 只改了 `worktreeCleanup`：不再把主資料夾列成可以清掉的 worktree。判斷 commit 作者的部分沒動。分類：沒有影響，模型檔沒有改。
 - **定稿雜湊**（sha256 前 16 碼）：moments.ts `04ae81cc196065ac`；GitAccount.tla `e36b3edacbc9f4e6`；GitAccount.cfg `8e5dd5a27d0f411a`；GitAccount.lean `65ceec74cdfd2308`
 - **重跑**：快速 `python .claude/verify/run.py quick git-account/account`（Lean 加 TLC 一起跑，約 4 秒，第一次冷啟動約 35 秒）；完整：單看 Lean `cd model && lean GitAccount.lean`（約 1 秒；`model/lean-toolchain` 鎖在 v4.35.0，與 lean-work 同版，不用 Mathlib）；單看 TLC `cd model && tlc -workers 1 -deadlock -config GitAccount.cfg GitAccount.tla`（約 3 秒），再跑 `variants/` 兩個，各應被打破一條
 

@@ -49,7 +49,7 @@ Field notes:
 - `source_url`: the original URL or file path that was captured.
 - `title`: page title, filename stem, or best-available description.
 - `captured_at`: ISO 8601 timestamp with timezone at moment of capture.
-- `conversion_tool`: include the actual version number from `python3 -m markitdown --version`.
+- `conversion_tool`: include the actual version number from `markitdown --version`.
 - `slug`: the slug used for this capture's directory name.
 - `platform`: detected platform string (`WSL2`, `Linux`, `macOS`, `Windows`).
 - `acquire_via`: the acquisition lane (`search:web` | `search:gh` | `search:x` | `topic` | `chrome` | `clipboard` | `url` | `local`).

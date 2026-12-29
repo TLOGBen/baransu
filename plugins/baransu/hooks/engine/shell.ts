@@ -1,5 +1,5 @@
 import { relTo } from './check'
-import type { Act, Hole, Place, Reach } from './reading'
+import { DELETES, MOVES, type Act, type Hole, type Place, type Reach } from './reading'
 import type { PathRow } from './types'
 
 const GIT_WRITE = /\bgit\b[^|;&\n]*\b(commit|push)\b/
@@ -73,6 +73,14 @@ export function segments(command: string): string[] {
   }
   out.push(cur)
   return out
+}
+
+const SETS_UP = new Set(['', 'cd', 'set-location', 'sl', 'pushd', 'push-location', 'popd', 'pop-location', 'set', 'export', 'source', '.'])
+const REMOVES = new Set([...DELETES, ...MOVES])
+
+export function removesAfterOtherWork(command: string): boolean {
+  const steps = segments(command).map(s => bare(words(s.trim()))).filter(w => w[1] !== '=').map(w => program(w[0])).filter(p => !SETS_UP.has(p))
+  return steps.some((p, i) => i > 0 && REMOVES.has(p))
 }
 
 export function writesFiles(command: string): boolean {
