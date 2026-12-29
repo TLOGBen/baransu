@@ -1,0 +1,58 @@
+name: Baransu Bot release check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "plugins/baransu/**"
+      - "codex/plugins/baransu/**"
+      - "bot/**"
+      - "scripts/build-bot.py"
+      - "scripts/verify-*.py"
+      - "Makefile"
+      - ".github/workflows/bot-release-check.yml"
+  workflow_dispatch:
+    inputs:
+      private_bot_version:
+        description: "Currently observed USER/PRIVATE Baransu Bot version (optional; not stored)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: baransu-bot-release-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run the release gate
+        run: make ship-check
+      - name: Compare the optional private Bot version
+        env:
+          PRIVATE_BOT_VERSION: ${{ inputs.private_bot_version }}
+        run: python3 scripts/check-bot-release.py
+      - name: Upload verified update package and summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: baransu-bot-${{ github.sha }}
+          path: |
+            dist/baransu-bot.zip
+            dist/bot-release-summary.json
+          if-no-files-found: error
+          retention-days: 14
