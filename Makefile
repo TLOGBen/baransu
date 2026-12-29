@@ -19,5 +19,9 @@ agy-lint:
 bot-check: parity-check
 	python3 scripts/build-bot.py
 
+.PHONY: bot-release-check
+bot-release-check: ship-check
+	python3 scripts/check-bot-release.py
+
 ship-check: test bot-check
 	@echo "== ship-check green (test + parity-check + bot-check)"

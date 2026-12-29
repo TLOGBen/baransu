@@ -1,0 +1,34 @@
+name: Baransu Bot release check
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: make bot-release-check
+      - run: python3 scripts/test-bot-release.py -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: baransu-bot-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            dist/baransu-bot.zip
+            dist/bot-release-summary.json
+          if-no-files-found: error
+          retention-days: 30
