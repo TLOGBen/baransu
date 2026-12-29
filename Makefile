@@ -15,5 +15,9 @@ codex-lint:
 agy-lint:
 	npx -y esbuild@0.25.0 plugins/baransu/hooks/adapters/agy/main.ts --bundle --platform=node --format=esm --target=node18 --legal-comments=none --minify-whitespace --log-level=warning --banner:js='const LINT_SOURCES_SHA256 = "$(LINT_HASH)";' --outfile=plugins/baransu/agy/lint.mjs
 
-ship-check: test parity-check
-	@echo "== ship-check green (test + parity-check)"
+.PHONY: bot-check
+bot-check: parity-check
+	python3 scripts/build-bot.py
+
+ship-check: test bot-check
+	@echo "== ship-check green (test + parity-check + bot-check)"

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-`baransu` is a Claude Code plugin (`plugins/baransu/`) with a hand-maintained Codex copy (`codex/plugins/baransu/`). Run `make ship-check` before finishing; `.claude/lint/` checks the mechanical rules at edit and commit time.
+`baransu` is a Claude Code plugin (`plugins/baransu/`) with a hand-maintained Codex copy (`codex/plugins/baransu/`). Run `make ship-check` before finishing. When releasing the plugin, follow [the Bot release steps](bot/README.md) to sync the generated ChatGPT copy. `.claude/lint/` checks edits and commits.
 
 ## Where we are going, and how we choose
 

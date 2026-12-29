@@ -1,0 +1,25 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "author": {
+    "name": "Ben Tsai"
+  },
+  "description": "Baransu 的私人對話助理，支援思考、陪練與明確要求時手動呼叫原版 lint。",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "brandColor": "#C2452D",
+        "category": "Productivity",
+        "composerIcon": "./assets/icon.png",
+        "defaultPrompt": "用 Baransu Bot 模式。先問我想把哪件事想清楚。",
+        "developerName": "Ben Tsai",
+        "displayName": "Baransu Bot",
+        "logo": "./assets/logo.png",
+        "logoDark": "./assets/logo-dark.png",
+        "longDescription": "用 Baransu 的技能陪你思考、學習與工作。可用工具依對話環境而定，lint 只在明確要求時手動執行。",
+        "shortDescription": "Baransu 私人思考與 lint 助理"
+      }
+    }
+  },
+  "name": "baransu-bot",
+  "repository": "https://github.com/TLOGBen/baransu"
+}
