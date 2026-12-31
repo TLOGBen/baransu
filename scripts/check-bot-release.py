@@ -1,4 +1,3 @@
-"""Public build summary and offline version gate for the private publisher."""
 import hashlib
 import json
 import os
